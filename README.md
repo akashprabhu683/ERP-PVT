@@ -66,8 +66,9 @@ Push code updates directly to faculties' phones without rebuilding native packag
 ---
 
 ### 5. Server-Driven Database Architecture (Supabase / PostgreSQL)
-* **PostgreSQL Schema**: Defined in [`supabase/schema.sql`](file:///c:/Users/Deepak/Projects/ERP/supabase/schema.sql) with tables:
+* **PostgreSQL Schema (8 Tables)**: Defined in [`supabase/schema.sql`](file:///c:/Users/Deepak/Projects/ERP/supabase/schema.sql) with tables:
   * `departments`
+  * `faculties` (Employee ID, name, designation, department)
   * `classes` (Years 1 to 4)
   * `students` (Registration numbers `reg_no`, CDN avatars)
   * `attendance_sessions`

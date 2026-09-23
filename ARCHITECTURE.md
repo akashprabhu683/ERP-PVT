@@ -46,8 +46,9 @@ flowchart TB
     %% BACKEND & DATABASE
     %% ==========================================
     subgraph BackendLayer ["☁️ BACKEND LAYER: SUPABASE (POSTGRESQL)"]
-        subgraph Database ["PostgreSQL Relational DB"]
+        subgraph Database ["PostgreSQL Relational DB (8 Tables)"]
             T_Config[("erp_app_config\n• Lockout hours (24h)\n• OTA version manifest")]
+            T_Faculty[("faculties\n• Employee ID, Name, Title\n• Department ID")]
             T_Dept[("departments\n• CSE, IT, ECE, MECH")]
             T_Class[("classes\n• Name, Year (1-4)")]
             T_Student[("students\n• reg_no (Primary Key)\n• Full Name, Phone, Avatar")]
@@ -139,8 +140,9 @@ flowchart TB
 * **Dynamic Configuration (`erp_app_config`)**:
   * System parameters such as lockout edit windows (`lockout_hours: 24`) and OTA release manifests live in the database.
   * Adjusting a policy in Supabase instantly updates all faculty devices without touching mobile code.
-* **Relational Data Model**:
+* **Relational Data Model (8 Tables)**:
   * `departments`: Academic branches (CSE, IT, ECE, MECH).
+  * `faculties`: Faculty profiles (Employee ID, name, designation, department).
   * `classes`: Class sections tied to Year 1–4 and departments.
   * `students`: Student identity anchored by `reg_no` (Registration Number), legal full name, contact numbers, and avatar URL.
   * `attendance_sessions`: Conducted class lecture instances with date, time slot, and completion status.
