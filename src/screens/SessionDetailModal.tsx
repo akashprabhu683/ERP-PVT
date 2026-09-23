@@ -95,7 +95,7 @@ export const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
                 <View style={styles.row}>
                   <Image source={{ uri: item.avatarUrl }} style={styles.avatar} />
                   <View style={styles.info}>
-                    <Text style={styles.rollNo}>{item.rollNo}</Text>
+                    <Text style={styles.rollNo}>Reg No: {item.regNo}</Text>
                     <Text style={styles.name}>{item.fullName}</Text>
                     {remark ? <Text style={styles.remark}>Note: {remark}</Text> : null}
                   </View>

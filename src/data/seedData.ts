@@ -98,15 +98,14 @@ export const generateStudentsForClass = (classId: string, count: number = 45): S
   const yearDigit = classId.includes('cls-1') ? '24' : classId.includes('cls-2') ? '23' : classId.includes('cls-3') ? '22' : '21';
 
   return Array.from({ length: count }, (_, idx) => {
-    const rollNumStr = (idx + 1).toString().padStart(3, '0');
+    const regNumStr = (idx + 1).toString().padStart(3, '0');
     const name = STUDENT_NAMES[idx % STUDENT_NAMES.length];
     const avatar = AVATAR_URLS[idx % AVATAR_URLS.length];
 
     return {
       id: `stud-${classId}-${idx + 1}`,
       classId,
-      rollNo: `${yearDigit}${prefix}${rollNumStr}`,
-      prnNo: `202${yearDigit}00${rollNumStr}`,
+      regNo: `${yearDigit}${prefix}${regNumStr}`,
       fullName: name,
       email: `${name.toLowerCase().replace(' ', '.')}@university.edu`,
       phone: `+91 98${Math.floor(10000000 + Math.random() * 90000000)}`,

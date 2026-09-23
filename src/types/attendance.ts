@@ -22,8 +22,7 @@ export interface ClassItem {
 export interface Student {
   id: string;
   classId: string;
-  rollNo: string;
-  prnNo: string;
+  regNo: string;
   fullName: string;
   email: string;
   phone: string;

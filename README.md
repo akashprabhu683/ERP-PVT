@@ -34,14 +34,14 @@ Designed for high-speed, single-handed classroom roll-calls using an intuitive *
 ---
 
 ### 2. Classroom Tinder-Style Swipe Deck
-* **Full-Screen Immersion**: Student photo, bold Roll Number (`22CS001`), Name, and PRN.
+* **Full-Screen Immersion**: Student photo, bold Registration Number (`22CS001`), and Name.
 * **Binary Gestures & Actions**:
   * 👉 **Swipe Right**: Mark **Present** (Green `PRESENT` stamp + positive rotation physics).
   * 👈 **Swipe Left**: Mark **Absent** (Red `ABSENT` stamp + negative rotation physics).
   * ⏪ **Undo Button**: Instant rollback to previous card to fix mis-swipes.
   * 🔘 **Bottom Thumb Buttons**: `[ ⏪ Undo ]`  •  `[ 🔴 Absent ]`  •  `[ 🟢 Present ]` for easy one-handed operation.
   * 📳 **Haptic Feedback**: Crisp single click for Present, double vibration for Absent.
-  * 🔍 **Jump to Roll Number Drawer**: Search any student by roll number or name to quickly flip their status for late arrivals.
+  * 🔍 **Jump to Student Drawer**: Search any student by registration number or name to quickly flip their status for late arrivals.
 
 ---
 
@@ -69,7 +69,7 @@ Push code updates directly to faculties' phones without rebuilding native packag
 * **PostgreSQL Schema**: Defined in [`supabase/schema.sql`](file:///c:/Users/Deepak/Projects/ERP/supabase/schema.sql) with tables:
   * `departments`
   * `classes` (Years 1 to 4)
-  * `students` (Roll numbers, PRNs, CDN avatars)
+  * `students` (Registration numbers `reg_no`, CDN avatars)
   * `attendance_sessions`
   * `attendance_records` (with constraint `status IN ('P', 'A')`)
   * `attendance_audit_logs`

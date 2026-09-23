@@ -116,7 +116,7 @@ export const ReviewSheet: React.FC<ReviewSheetProps> = ({
                 <View style={styles.absenteeHeader}>
                   <Image source={{ uri: item.avatarUrl }} style={styles.avatar} />
                   <View style={styles.absenteeInfo}>
-                    <Text style={styles.rollNo}>{item.rollNo}</Text>
+                    <Text style={styles.rollNo}>Reg No: {item.regNo}</Text>
                     <Text style={styles.name}>{item.fullName}</Text>
                   </View>
                   <TouchableOpacity

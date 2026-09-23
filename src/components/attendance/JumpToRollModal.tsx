@@ -32,7 +32,7 @@ export const JumpToRollModal: React.FC<JumpToRollModalProps> = ({
 
   const filtered = students.filter(
     (s) =>
-      s.rollNo.toLowerCase().includes(search.toLowerCase()) ||
+      s.regNo.toLowerCase().includes(search.toLowerCase()) ||
       s.fullName.toLowerCase().includes(search.toLowerCase())
   );
 
@@ -44,7 +44,7 @@ export const JumpToRollModal: React.FC<JumpToRollModalProps> = ({
           <View style={styles.header}>
             <View>
               <Text style={styles.title}>Jump to Student</Text>
-              <Text style={styles.subtitle}>Search by roll number or name for late arrivals</Text>
+              <Text style={styles.subtitle}>Search by Reg No or name for late arrivals</Text>
             </View>
             <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
               <Ionicons name="close" size={22} color={Colors.textSecondary} />
@@ -56,7 +56,7 @@ export const JumpToRollModal: React.FC<JumpToRollModalProps> = ({
             <Ionicons name="search" size={18} color={Colors.textMuted} style={{ marginRight: 8 }} />
             <TextInput
               style={styles.input}
-              placeholder="Search Roll No (e.g. 014) or Name..."
+              placeholder="Search Reg No (e.g. 014) or Name..."
               placeholderTextColor={Colors.textMuted}
               value={search}
               onChangeText={setSearch}
@@ -82,7 +82,7 @@ export const JumpToRollModal: React.FC<JumpToRollModalProps> = ({
                 <View style={styles.row}>
                   <Image source={{ uri: item.avatarUrl }} style={styles.avatar} />
                   <View style={styles.info}>
-                    <Text style={styles.rollNo}>{item.rollNo}</Text>
+                    <Text style={styles.rollNo}>{item.regNo}</Text>
                     <Text style={styles.name}>{item.fullName}</Text>
                   </View>
 

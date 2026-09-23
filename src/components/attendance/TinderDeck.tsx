@@ -203,10 +203,9 @@ export const TinderDeck: React.FC<TinderDeckProps> = ({
             <Image source={{ uri: nextStudent.avatarUrl }} style={styles.cardImage} />
             <View style={styles.cardInfo}>
               <View style={styles.rollBadge}>
-                <Text style={styles.rollText}>{nextStudent.rollNo}</Text>
+                <Text style={styles.rollText}>{nextStudent.regNo}</Text>
               </View>
               <Text style={styles.studentName} numberOfLines={1}>{nextStudent.fullName}</Text>
-              <Text style={styles.prnText}>PRN: {nextStudent.prnNo}</Text>
             </View>
           </View>
         )}
@@ -231,10 +230,9 @@ export const TinderDeck: React.FC<TinderDeckProps> = ({
             <View style={styles.cardInfo}>
               <View style={styles.rollBadge}>
                 <Ionicons name="id-card-outline" size={14} color={Colors.primary} style={{ marginRight: 4 }} />
-                <Text style={styles.rollText}>{currentStudent.rollNo}</Text>
+                <Text style={styles.rollText}>Reg No: {currentStudent.regNo}</Text>
               </View>
               <Text style={styles.studentName} numberOfLines={1}>{currentStudent.fullName}</Text>
-              <Text style={styles.prnText}>PRN: {currentStudent.prnNo}</Text>
 
               <View style={styles.gestureHintRow}>
                 <Text style={styles.hintLeft}>👈 Swipe Absent</Text>

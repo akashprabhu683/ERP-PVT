@@ -54,8 +54,7 @@ CREATE TABLE IF NOT EXISTS classes (
 CREATE TABLE IF NOT EXISTS students (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   class_id UUID REFERENCES classes(id) ON DELETE SET NULL,
-  roll_no TEXT NOT NULL,
-  prn_no TEXT,
+  reg_no TEXT NOT NULL,
   full_name TEXT NOT NULL,
   email TEXT,
   phone TEXT,
