@@ -202,10 +202,13 @@ export const TinderDeck: React.FC<TinderDeckProps> = ({
           <View style={[styles.card, styles.nextCard]}>
             <Image source={{ uri: nextStudent.avatarUrl }} style={styles.cardImage} />
             <View style={styles.cardInfo}>
-              <View style={styles.rollBadge}>
-                <Text style={styles.rollText}>{nextStudent.regNo}</Text>
+              <View style={styles.studentTextGroup}>
+                <Text style={styles.studentName} numberOfLines={1}>{nextStudent.fullName}</Text>
+                <View style={styles.rollBadge}>
+                  <Ionicons name="id-card-outline" size={14} color={Colors.primary} style={{ marginRight: 4 }} />
+                  <Text style={styles.rollText}>Reg No: {nextStudent.regNo}</Text>
+                </View>
               </View>
-              <Text style={styles.studentName} numberOfLines={1}>{nextStudent.fullName}</Text>
             </View>
           </View>
         )}
@@ -228,11 +231,13 @@ export const TinderDeck: React.FC<TinderDeckProps> = ({
 
             {/* Student Info */}
             <View style={styles.cardInfo}>
-              <View style={styles.rollBadge}>
-                <Ionicons name="id-card-outline" size={14} color={Colors.primary} style={{ marginRight: 4 }} />
-                <Text style={styles.rollText}>Reg No: {currentStudent.regNo}</Text>
+              <View style={styles.studentTextGroup}>
+                <Text style={styles.studentName} numberOfLines={1}>{currentStudent.fullName}</Text>
+                <View style={styles.rollBadge}>
+                  <Ionicons name="id-card-outline" size={14} color={Colors.primary} style={{ marginRight: 4 }} />
+                  <Text style={styles.rollText}>Reg No: {currentStudent.regNo}</Text>
+                </View>
               </View>
-              <Text style={styles.studentName} numberOfLines={1}>{currentStudent.fullName}</Text>
 
               <View style={styles.gestureHintRow}>
                 <Text style={styles.hintLeft}>👈 Swipe Absent</Text>
@@ -394,39 +399,50 @@ const styles = StyleSheet.create({
   },
   cardInfo: {
     flex: 1,
-    padding: 18,
+    padding: 16,
     justifyContent: 'space-between',
+    alignItems: 'center',
     backgroundColor: Colors.surface,
   },
-  rollBadge: {
-    flexDirection: 'row',
+  studentTextGroup: {
     alignItems: 'center',
-    alignSelf: 'flex-start',
-    backgroundColor: Colors.primarySoft,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 8,
-  },
-  rollText: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: Colors.primary,
-    letterSpacing: 0.5,
+    justifyContent: 'center',
+    width: '100%',
+    paddingTop: 6,
   },
   studentName: {
     fontSize: 22,
     fontWeight: '800',
     color: Colors.text,
     letterSpacing: -0.3,
-    marginTop: 4,
+    textAlign: 'center',
+    marginBottom: 8,
+  },
+  rollBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    alignSelf: 'center',
+    backgroundColor: Colors.primarySoft,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: 10,
+  },
+  rollText: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: Colors.primary,
+    letterSpacing: 0.6,
   },
   prnText: {
     fontSize: 13,
     color: Colors.textSecondary,
+    textAlign: 'center',
   },
   gestureHintRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
+    width: '100%',
     borderTopWidth: 1,
     borderTopColor: Colors.border,
     paddingTop: 8,
