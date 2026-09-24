@@ -24,12 +24,16 @@ export const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
   visible,
   onClose,
 }) => {
-  const { getStudentsForClass } = useAttendance();
+  const { getStudentsForSection, getStudentsForClass } = useAttendance();
   const [students, setStudents] = React.useState<Student[]>([]);
 
   React.useEffect(() => {
     if (session) {
-      getStudentsForClass(session.classId).then(setStudents);
+      if (session.departmentId && session.year && session.section) {
+        getStudentsForSection(session.departmentId, session.year, session.section).then(setStudents);
+      } else if (session.classId) {
+        getStudentsForClass(session.classId).then(setStudents);
+      }
     }
   }, [session]);
 
@@ -51,7 +55,9 @@ export const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
           {/* Header */}
           <View style={styles.header}>
             <View>
-              <Text style={styles.title}>{session.className} Roster</Text>
+              <Text style={styles.title}>
+                {session.section ? `Section ${session.section}` : session.className} Roster
+              </Text>
               <Text style={styles.subtitle}>
                 {session.departmentName} • {session.sessionDate} at {session.timeSlot}
               </Text>

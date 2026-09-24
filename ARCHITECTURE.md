@@ -21,14 +21,14 @@ flowchart TB
 
         subgraph AttendanceFlow ["Attendance Tab: 3-Step Drilldown Flow"]
             S1["🎓 Step 1: Academic Year Cards\n(1st, 2nd, 3rd, 4th Year)"] --> S2["🏢 Step 2: Department Cards\n(CSE, IT, ECE, MECH)"]
-            S2 --> S3["🏫 Step 3: Class Cards\n(Class A, Class B — No Subjects)"]
+            S2 --> S3["🏫 Step 3: Section Cards\n(Section A, Section B — No Subjects)"]
             S3 --> S4["🃏 Full-Screen Tinder Swipe Deck\n• 👉 Swipe Right: Present (Green Stamp)\n• 👈 Swipe Left: Absent (Red Stamp)\n• ⏪ Undo Stack (Rollback mis-swipes)\n• 🔘 3-Thumb Buttons: [⏪] [🔴] [🟢]\n• 📳 Tactile Haptics (Click / Double Pulse)\n• 🔍 Jump to Reg No Drawer (Late Arrivals)"]
             S4 --> S5["📝 Pre-Submission Review Sheet\n• List of only Absent Students\n• 1-Tap 'Mark Present' Toggle\n• Optional Absent Remarks\n• [Confirm & Submit Attendance]"]
         end
 
         subgraph ClientServices ["Client Engine & Offline Persistence"]
             Ctx["⚡ AttendanceContext\n(Global State Provider)"]
-            LocalDB[("💾 AsyncStorage\n• Offline Session Cache\n• Unsent Sync Queue\n• Student & Class Cache")]
+            LocalDB[("💾 AsyncStorage\n• Offline Session Cache\n• Unsent Sync Queue\n• Student & Section Cache")]
             OTAMgr["🔄 Dual-Mode OTA Update Manager\n• Normal: Silent Background Download\n• Critical: Forced Reload Overlay"]
         end
     end
@@ -46,13 +46,12 @@ flowchart TB
     %% BACKEND & DATABASE
     %% ==========================================
     subgraph BackendLayer ["☁️ BACKEND LAYER: SUPABASE (POSTGRESQL)"]
-        subgraph Database ["PostgreSQL Relational DB (8 Tables)"]
+        subgraph Database ["PostgreSQL Relational DB (7 Tables)"]
             T_Config[("erp_app_config\n• Lockout hours (24h)\n• OTA version manifest")]
             T_Faculty[("faculties\n• Employee ID, Name, Title\n• Department ID")]
             T_Dept[("departments\n• CSE, IT, ECE, MECH")]
-            T_Class[("classes\n• Name, Year (1-4)")]
-            T_Student[("students\n• reg_no (Primary Key)\n• Full Name, Phone, Avatar")]
-            T_Sess[("attendance_sessions\n• Date, Slot, Class, Status")]
+            T_Student[("students\n• reg_no, Dept, Year, Section\n• Full Name, Phone, Avatar")]
+            T_Sess[("attendance_sessions\n• Date, Slot, Dept, Year, Section")]
             T_Rec[("attendance_records\n• Status ('P' or 'A')\n• Remarks, Marked At")]
             T_Audit[("attendance_audit_logs\n• Old/New status, Timestamp")]
         end
@@ -107,15 +106,15 @@ flowchart TB
      * Header with dynamic time greeting (*Dr. Rajesh Sharma, CSE*).
      * Academic date and department badge.
      * Hero call-to-action button: **[ 🚀 Take Attendance Now ]** (switches directly to Attendance).
-     * **Today's Activity Feed**: Displays classes marked today with present/total tallies and one-tap roster inspection.
+     * **Today's Activity Feed**: Displays sections marked today with present/total tallies and one-tap roster inspection.
   2. **📋 Attendance Screen**:
      * **Step 1**: 4 Academic Year Cards (1st, 2nd, 3rd, 4th Year).
      * **Step 2**: Department Cards (CSE, IT, ECE, MECH) with breadcrumb navigation.
-     * **Step 3**: Class Cards (**Class A**, **Class B** — *strictly class-based, no subjects*).
+     * **Step 3**: Section Cards (**Section A**, **Section B** — *strictly section-based, no subjects*).
      * **Tinder Swipe Deck**: 60fps PanResponder physics with rotation angle, Green `PRESENT` stamp, Red `ABSENT` stamp, 3 bottom thumb buttons (`[⏪] [🔴] [🟢]`), tactile haptics, and a search drawer for late arrivals.
      * **Pre-Submission Review Sheet**: Recap showing only absent students with 1-tap toggles to fix mis-swipes before final submission.
   3. **📜 History Screen**:
-     * Chronological list of conducted class attendance sessions.
+     * Chronological list of conducted section attendance sessions.
      * Filterable by Year (*All Years, Year 1, Year 2, Year 3, Year 4*).
      * Modal drilldown to view the full student roster (Present vs Absent badges).
      * CSV attendance report export.
@@ -140,14 +139,14 @@ flowchart TB
 * **Dynamic Configuration (`erp_app_config`)**:
   * System parameters such as lockout edit windows (`lockout_hours: 24`) and OTA release manifests live in the database.
   * Adjusting a policy in Supabase instantly updates all faculty devices without touching mobile code.
-* **Relational Data Model (8 Tables)**:
+* **Relational Data Model (7 Tables)**:
   * `departments`: Academic branches (CSE, IT, ECE, MECH).
   * `faculties`: Faculty profiles (Employee ID, name, designation, department).
-  * `classes`: Class sections tied to Year 1–4 and departments.
-  * `students`: Student identity anchored by `reg_no` (Registration Number), legal full name, contact numbers, and avatar URL.
-  * `attendance_sessions`: Conducted class lecture instances with date, time slot, and completion status.
+  * `students`: Student identity anchored by `reg_no` (Registration Number), permanent department, academic year (1–4), section (`A`, `B`), legal full name, contact numbers, and avatar URL.
+  * `attendance_sessions`: Conducted roll-call instances for a Department, Year, and Section with date, time slot, and completion status.
   * `attendance_records`: Individual student marks enforced by `status CHAR(1) CHECK (status IN ('P', 'A'))` with `ON UPDATE CASCADE`.
   * `attendance_audit_logs`: Audit trail logging who changed an attendance status, previous status, new status, and timestamp.
+  * `erp_app_config`: Remote server configurations and OTA update manifests.
 * **Supabase Storage Buckets**:
   * `student-avatars`: Dedicated S3-compatible bucket storing 400×400 compressed WebP student photos (~30KB each, easily holding 25,000+ students on the free tier).
   * `app-updates`: Hosts OTA JavaScript update bundles (~3MB).
@@ -181,13 +180,35 @@ Allows frontend code updates and UI adjustments to be pushed silently over the a
 ├─────────────────┬──────────────┬───────────────────────┤
 │ Column          │ Type         │ Constraint / Notes    │
 ├─────────────────┼──────────────┼───────────────────────┤
-│ reg_no          │ TEXT         │ PRIMARY KEY           │
-│ class_id        │ UUID         │ REFERENCES classes(id)│
+│ id              │ UUID         │ PRIMARY KEY           │
+│ reg_no          │ TEXT         │ NOT NULL UNIQUE       │
 │ full_name       │ TEXT         │ NOT NULL              │
+│ department_id   │ UUID         │ REFERENCES departments│
+│ year            │ INT          │ CHECK (1 to 4)        │
+│ section         │ TEXT         │ NOT NULL DEFAULT 'A'  │
 │ email           │ TEXT         │ Student Email         │
 │ phone           │ TEXT         │ Personal Mobile       │
 │ parent_phone    │ TEXT         │ Parent Mobile (Alerts)│
 │ avatar_url      │ TEXT         │ CDN URL in Storage    │
+│ created_at      │ TIMESTAMPTZ  │ DEFAULT NOW()         │
+└─────────────────┴──────────────┴───────────────────────┘
+
+┌────────────────────────────────────────────────────────┐
+│              attendance_sessions Table                 │
+├─────────────────┬──────────────┬───────────────────────┤
+│ Column          │ Type         │ Constraint / Notes    │
+├─────────────────┼──────────────┼───────────────────────┤
+│ id              │ UUID         │ PRIMARY KEY           │
+│ faculty_id      │ UUID         │ REFERENCES faculties  │
+│ department_id   │ UUID         │ REFERENCES departments│
+│ year            │ INT          │ CHECK (1 to 4)        │
+│ section         │ TEXT         │ NOT NULL (e.g. 'A')   │
+│ session_date    │ DATE         │ DEFAULT CURRENT_DATE  │
+│ time_slot       │ TEXT         │ NOT NULL              │
+│ status          │ TEXT         │ DEFAULT 'completed'   │
+│ total_students  │ INT          │ Total headcount       │
+│ present_count   │ INT          │ Count of 'P'          │
+│ absent_count    │ INT          │ Count of 'A'          │
 │ created_at      │ TIMESTAMPTZ  │ DEFAULT NOW()         │
 └─────────────────┴──────────────┴───────────────────────┘
 
@@ -197,9 +218,8 @@ Allows frontend code updates and UI adjustments to be pushed silently over the a
 │ Column          │ Type         │ Constraint / Notes    │
 ├─────────────────┼──────────────┼───────────────────────┤
 │ id              │ UUID         │ PRIMARY KEY           │
-│ session_id      │ UUID         │ REFERENCES sessions(id│
-│ student_reg_no  │ TEXT         │ REFERENCES students   │
-│                 │              │ (ON UPDATE CASCADE)   │
+│ session_id      │ UUID         │ REFERENCES sessions   │
+│ student_id      │ UUID         │ REFERENCES students   │
 │ status          │ CHAR(1)      │ CHECK ('P', 'A')      │
 │ remarks         │ TEXT         │ Optional absent note  │
 │ marked_at       │ TIMESTAMPTZ  │ DEFAULT NOW()         │

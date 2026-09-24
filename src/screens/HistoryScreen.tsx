@@ -87,7 +87,7 @@ export const HistoryScreen: React.FC = () => {
               <View style={styles.cardHeader}>
                 <View style={styles.classInfo}>
                   <Text style={styles.className}>
-                    Year {item.year} • {item.className}
+                    Year {item.year} • {item.section ? `Section ${item.section}` : item.className}
                   </Text>
                   <Text style={styles.deptName}>{item.departmentName}</Text>
                 </View>

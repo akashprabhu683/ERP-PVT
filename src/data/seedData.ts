@@ -1,4 +1,4 @@
-import { Department, ClassItem, Student, FacultyProfile, AttendanceSession } from '../types/attendance';
+import { Department, SectionItem, Student, FacultyProfile, AttendanceSession, AcademicYear } from '../types/attendance';
 
 export const INITIAL_FACULTY: FacultyProfile = {
   id: 'fac-101',
@@ -42,30 +42,32 @@ export const INITIAL_DEPARTMENTS: Department[] = [
   },
 ];
 
-export const INITIAL_CLASSES: ClassItem[] = [
+export const INITIAL_SECTIONS: SectionItem[] = [
   // 1st Year
-  { id: 'cls-1-cse-a', departmentId: 'dept-cse', name: 'Class A', year: 1, studentCount: 45, academicYear: '2026-2027' },
-  { id: 'cls-1-cse-b', departmentId: 'dept-cse', name: 'Class B', year: 1, studentCount: 42, academicYear: '2026-2027' },
-  { id: 'cls-1-it-a', departmentId: 'dept-it', name: 'Class A', year: 1, studentCount: 40, academicYear: '2026-2027' },
-  { id: 'cls-1-ece-a', departmentId: 'dept-ece', name: 'Class A', year: 1, studentCount: 44, academicYear: '2026-2027' },
+  { id: 'sec-1-cse-a', departmentId: 'dept-cse', departmentCode: 'CSE', name: 'Section A', section: 'A', year: 1, studentCount: 45 },
+  { id: 'sec-1-cse-b', departmentId: 'dept-cse', departmentCode: 'CSE', name: 'Section B', section: 'B', year: 1, studentCount: 42 },
+  { id: 'sec-1-it-a', departmentId: 'dept-it', departmentCode: 'IT', name: 'Section A', section: 'A', year: 1, studentCount: 40 },
+  { id: 'sec-1-ece-a', departmentId: 'dept-ece', departmentCode: 'ECE', name: 'Section A', section: 'A', year: 1, studentCount: 44 },
 
   // 2nd Year
-  { id: 'cls-2-cse-a', departmentId: 'dept-cse', name: 'Class A', year: 2, studentCount: 45, academicYear: '2026-2027' },
-  { id: 'cls-2-cse-b', departmentId: 'dept-cse', name: 'Class B', year: 2, studentCount: 42, academicYear: '2026-2027' },
-  { id: 'cls-2-it-a', departmentId: 'dept-it', name: 'Class A', year: 2, studentCount: 40, academicYear: '2026-2027' },
-  { id: 'cls-2-mech-a', departmentId: 'dept-mech', name: 'Class A', year: 2, studentCount: 45, academicYear: '2026-2027' },
+  { id: 'sec-2-cse-a', departmentId: 'dept-cse', departmentCode: 'CSE', name: 'Section A', section: 'A', year: 2, studentCount: 45 },
+  { id: 'sec-2-cse-b', departmentId: 'dept-cse', departmentCode: 'CSE', name: 'Section B', section: 'B', year: 2, studentCount: 42 },
+  { id: 'sec-2-it-a', departmentId: 'dept-it', departmentCode: 'IT', name: 'Section A', section: 'A', year: 2, studentCount: 40 },
+  { id: 'sec-2-mech-a', departmentId: 'dept-mech', departmentCode: 'MECH', name: 'Section A', section: 'A', year: 2, studentCount: 45 },
 
   // 3rd Year (Primary Demo Batch)
-  { id: 'cls-3-cse-a', departmentId: 'dept-cse', name: 'Class A', year: 3, studentCount: 45, academicYear: '2026-2027' },
-  { id: 'cls-3-cse-b', departmentId: 'dept-cse', name: 'Class B', year: 3, studentCount: 42, academicYear: '2026-2027' },
-  { id: 'cls-3-it-a', departmentId: 'dept-it', name: 'Class A', year: 3, studentCount: 38, academicYear: '2026-2027' },
-  { id: 'cls-3-ece-a', departmentId: 'dept-ece', name: 'Class A', year: 3, studentCount: 44, academicYear: '2026-2027' },
+  { id: 'sec-3-cse-a', departmentId: 'dept-cse', departmentCode: 'CSE', name: 'Section A', section: 'A', year: 3, studentCount: 45 },
+  { id: 'sec-3-cse-b', departmentId: 'dept-cse', departmentCode: 'CSE', name: 'Section B', section: 'B', year: 3, studentCount: 42 },
+  { id: 'sec-3-it-a', departmentId: 'dept-it', departmentCode: 'IT', name: 'Section A', section: 'A', year: 3, studentCount: 38 },
+  { id: 'sec-3-ece-a', departmentId: 'dept-ece', departmentCode: 'ECE', name: 'Section A', section: 'A', year: 3, studentCount: 44 },
 
   // 4th Year
-  { id: 'cls-4-cse-a', departmentId: 'dept-cse', name: 'Class A', year: 4, studentCount: 40, academicYear: '2026-2027' },
-  { id: 'cls-4-cse-b', departmentId: 'dept-cse', name: 'Class B', year: 4, studentCount: 38, academicYear: '2026-2027' },
-  { id: 'cls-4-it-a', departmentId: 'dept-it', name: 'Class A', year: 4, studentCount: 36, academicYear: '2026-2027' },
+  { id: 'sec-4-cse-a', departmentId: 'dept-cse', departmentCode: 'CSE', name: 'Section A', section: 'A', year: 4, studentCount: 40 },
+  { id: 'sec-4-cse-b', departmentId: 'dept-cse', departmentCode: 'CSE', name: 'Section B', section: 'B', year: 4, studentCount: 38 },
+  { id: 'sec-4-it-a', departmentId: 'dept-it', departmentCode: 'IT', name: 'Section A', section: 'A', year: 4, studentCount: 36 },
 ];
+
+export const INITIAL_CLASSES = INITIAL_SECTIONS;
 
 const STUDENT_NAMES = [
   'Aarav Sharma', 'Ananya Patel', 'Rohan Verma', 'Isha Deshmukh',
@@ -93,9 +95,15 @@ const AVATAR_URLS = [
   'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&q=80&w=400',
 ];
 
-export const generateStudentsForClass = (classId: string, count: number = 45): Student[] => {
-  const prefix = classId.includes('cse') ? 'CS' : classId.includes('it') ? 'IT' : 'EC';
-  const yearDigit = classId.includes('cls-1') ? '24' : classId.includes('cls-2') ? '23' : classId.includes('cls-3') ? '22' : '21';
+export const generateStudentsForSection = (
+  departmentId: string,
+  year: AcademicYear,
+  section: string,
+  count: number = 45
+): Student[] => {
+  const prefix = departmentId.includes('cse') ? 'CS' : departmentId.includes('it') ? 'IT' : 'EC';
+  const yearDigit = year === 1 ? '24' : year === 2 ? '23' : year === 3 ? '22' : '21';
+  const secId = `sec-${year}-${prefix.toLowerCase()}-${section.toLowerCase()}`;
 
   return Array.from({ length: count }, (_, idx) => {
     const regNumStr = (idx + 1).toString().padStart(3, '0');
@@ -103,8 +111,11 @@ export const generateStudentsForClass = (classId: string, count: number = 45): S
     const avatar = AVATAR_URLS[idx % AVATAR_URLS.length];
 
     return {
-      id: `stud-${classId}-${idx + 1}`,
-      classId,
+      id: `stud-${secId}-${idx + 1}`,
+      departmentId,
+      year,
+      section,
+      classId: secId,
       regNo: `${yearDigit}${prefix}${regNumStr}`,
       fullName: name,
       email: `${name.toLowerCase().replace(' ', '.')}@university.edu`,
@@ -115,21 +126,37 @@ export const generateStudentsForClass = (classId: string, count: number = 45): S
   });
 };
 
+export const generateStudentsForClass = (secId: string, count: number = 45): Student[] => {
+  const isCse = secId.includes('cse');
+  const isIt = secId.includes('it');
+  const deptId = isCse ? 'dept-cse' : isIt ? 'dept-it' : 'dept-ece';
+  const year: AcademicYear = secId.includes('-1-') ? 1 : secId.includes('-2-') ? 2 : secId.includes('-3-') ? 3 : 4;
+  const section = secId.endsWith('b') ? 'B' : 'A';
+  return generateStudentsForSection(deptId, year, section, count);
+};
+
 export const INITIAL_STUDENTS_MAP: Record<string, Student[]> = {
-  'cls-3-cse-a': generateStudentsForClass('cls-3-cse-a', 45),
-  'cls-3-cse-b': generateStudentsForClass('cls-3-cse-b', 42),
-  'cls-2-cse-a': generateStudentsForClass('cls-2-cse-a', 45),
-  'cls-1-cse-a': generateStudentsForClass('cls-1-cse-a', 45),
+  'sec-3-cse-a': generateStudentsForSection('dept-cse', 3, 'A', 45),
+  'sec-3-cse-b': generateStudentsForSection('dept-cse', 3, 'B', 42),
+  'sec-2-cse-a': generateStudentsForSection('dept-cse', 2, 'A', 45),
+  'sec-1-cse-a': generateStudentsForSection('dept-cse', 1, 'A', 45),
+  // Legacy aliases
+  'cls-3-cse-a': generateStudentsForSection('dept-cse', 3, 'A', 45),
+  'cls-3-cse-b': generateStudentsForSection('dept-cse', 3, 'B', 42),
+  'cls-2-cse-a': generateStudentsForSection('dept-cse', 2, 'A', 45),
+  'cls-1-cse-a': generateStudentsForSection('dept-cse', 1, 'A', 45),
 };
 
 export const INITIAL_PAST_SESSIONS: AttendanceSession[] = [
   {
     id: 'sess-today-1',
     facultyId: 'fac-101',
-    classId: 'cls-3-cse-a',
-    className: 'Class A',
+    departmentId: 'dept-cse',
     departmentName: 'Computer Science & Engineering',
     year: 3,
+    section: 'A',
+    classId: 'sec-3-cse-a',
+    className: 'Section A',
     sessionDate: new Date().toISOString().split('T')[0],
     timeSlot: '10:05 AM',
     status: 'completed',
@@ -139,19 +166,21 @@ export const INITIAL_PAST_SESSIONS: AttendanceSession[] = [
     createdAt: new Date(Date.now() - 1000 * 60 * 120).toISOString(),
     updatedAt: new Date(Date.now() - 1000 * 60 * 120).toISOString(),
     records: [
-      { id: 'rec-1', sessionId: 'sess-today-1', studentId: 'stud-cls-3-cse-a-2', status: 'A', remarks: 'Unexcused', markedAt: new Date().toISOString() },
-      { id: 'rec-2', sessionId: 'sess-today-1', studentId: 'stud-cls-3-cse-a-7', status: 'A', remarks: 'Fever', markedAt: new Date().toISOString() },
-      { id: 'rec-3', sessionId: 'sess-today-1', studentId: 'stud-cls-3-cse-a-18', status: 'A', markedAt: new Date().toISOString() },
-      { id: 'rec-4', sessionId: 'sess-today-1', studentId: 'stud-cls-3-cse-a-29', status: 'A', markedAt: new Date().toISOString() },
+      { id: 'rec-1', sessionId: 'sess-today-1', studentId: 'stud-sec-3-cse-a-2', status: 'A', remarks: 'Unexcused', markedAt: new Date().toISOString() },
+      { id: 'rec-2', sessionId: 'sess-today-1', studentId: 'stud-sec-3-cse-a-7', status: 'A', remarks: 'Fever', markedAt: new Date().toISOString() },
+      { id: 'rec-3', sessionId: 'sess-today-1', studentId: 'stud-sec-3-cse-a-18', status: 'A', markedAt: new Date().toISOString() },
+      { id: 'rec-4', sessionId: 'sess-today-1', studentId: 'stud-sec-3-cse-a-29', status: 'A', markedAt: new Date().toISOString() },
     ],
   },
   {
     id: 'sess-today-2',
     facultyId: 'fac-101',
-    classId: 'cls-2-cse-a',
-    className: 'Class A',
+    departmentId: 'dept-cse',
     departmentName: 'Computer Science & Engineering',
     year: 2,
+    section: 'A',
+    classId: 'sec-2-cse-a',
+    className: 'Section A',
     sessionDate: new Date().toISOString().split('T')[0],
     timeSlot: '11:30 AM',
     status: 'completed',
@@ -165,10 +194,12 @@ export const INITIAL_PAST_SESSIONS: AttendanceSession[] = [
   {
     id: 'sess-past-1',
     facultyId: 'fac-101',
-    classId: 'cls-3-cse-a',
-    className: 'Class A',
+    departmentId: 'dept-cse',
     departmentName: 'Computer Science & Engineering',
     year: 3,
+    section: 'A',
+    classId: 'sec-3-cse-a',
+    className: 'Section A',
     sessionDate: '2026-09-22',
     timeSlot: '10:00 AM',
     status: 'completed',
@@ -182,10 +213,12 @@ export const INITIAL_PAST_SESSIONS: AttendanceSession[] = [
   {
     id: 'sess-past-2',
     facultyId: 'fac-101',
-    classId: 'cls-3-cse-b',
-    className: 'Class B',
+    departmentId: 'dept-cse',
     departmentName: 'Computer Science & Engineering',
     year: 3,
+    section: 'B',
+    classId: 'sec-3-cse-b',
+    className: 'Section B',
     sessionDate: '2026-09-21',
     timeSlot: '02:00 PM',
     status: 'completed',

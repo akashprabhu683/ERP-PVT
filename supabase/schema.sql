@@ -67,22 +67,14 @@ INSERT INTO faculties (id, employee_id, full_name, title, department_id, email, 
 )
 ON CONFLICT (employee_id) DO NOTHING;
 
--- 4. Classes (Class A, Class B across 1st to 4th year)
-CREATE TABLE IF NOT EXISTS classes (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  department_id UUID REFERENCES departments(id) ON DELETE CASCADE,
-  name TEXT NOT NULL,          -- e.g. 'Class A', 'Class B'
-  year INT NOT NULL CHECK (year BETWEEN 1 AND 4), -- 1st to 4th Year
-  academic_year TEXT NOT NULL DEFAULT '2026-2027',
-  created_at TIMESTAMPTZ DEFAULT NOW()
-);
-
--- 5. Students
+-- 4. Students (Organized by Department, Academic Year, and Section)
 CREATE TABLE IF NOT EXISTS students (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  class_id UUID REFERENCES classes(id) ON DELETE SET NULL,
-  reg_no TEXT NOT NULL UNIQUE,
+  reg_no TEXT NOT NULL UNIQUE,                    -- Registration number (e.g. '22CS001')
   full_name TEXT NOT NULL,
+  department_id UUID REFERENCES departments(id) ON DELETE CASCADE,
+  year INT NOT NULL CHECK (year BETWEEN 1 AND 4), -- 1st, 2nd, 3rd, 4th Year
+  section TEXT NOT NULL DEFAULT 'A',              -- 'A', 'B', 'C', etc.
   email TEXT,
   phone TEXT,
   parent_phone TEXT,
@@ -90,13 +82,15 @@ CREATE TABLE IF NOT EXISTS students (
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
--- 6. Attendance Sessions (One roll-call conducted for a class)
+-- 5. Attendance Sessions (One roll-call conducted for a specific Department, Year, and Section)
 CREATE TABLE IF NOT EXISTS attendance_sessions (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   faculty_id UUID REFERENCES faculties(id) ON DELETE SET NULL,
-  class_id UUID REFERENCES classes(id) ON DELETE CASCADE,
+  department_id UUID REFERENCES departments(id) ON DELETE CASCADE,
+  year INT NOT NULL CHECK (year BETWEEN 1 AND 4),
+  section TEXT NOT NULL,                          -- e.g. 'A', 'B'
   session_date DATE NOT NULL DEFAULT CURRENT_DATE,
-  time_slot TEXT NOT NULL,
+  time_slot TEXT NOT NULL,                        -- e.g. '10:05 AM'
   status TEXT NOT NULL DEFAULT 'completed',
   total_students INT NOT NULL DEFAULT 0,
   present_count INT NOT NULL DEFAULT 0,
@@ -105,7 +99,7 @@ CREATE TABLE IF NOT EXISTS attendance_sessions (
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
--- 7. Individual Student Attendance Records (Pure Binary: 'P' or 'A')
+-- 6. Individual Student Attendance Records (Pure Binary: 'P' or 'A')
 CREATE TABLE IF NOT EXISTS attendance_records (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   session_id UUID REFERENCES attendance_sessions(id) ON DELETE CASCADE,
@@ -116,7 +110,7 @@ CREATE TABLE IF NOT EXISTS attendance_records (
   UNIQUE (session_id, student_id)
 );
 
--- 8. Audit Trail Log (Tracks any change to marked attendance)
+-- 7. Audit Trail Log (Tracks any change to marked attendance)
 CREATE TABLE IF NOT EXISTS attendance_audit_logs (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   session_id UUID REFERENCES attendance_sessions(id) ON DELETE CASCADE,
@@ -131,9 +125,9 @@ CREATE TABLE IF NOT EXISTS attendance_audit_logs (
 -- Indexes for lightning fast queries
 CREATE INDEX IF NOT EXISTS idx_records_session ON attendance_records(session_id);
 CREATE INDEX IF NOT EXISTS idx_records_student ON attendance_records(student_id);
-CREATE INDEX IF NOT EXISTS idx_sessions_class_date ON attendance_sessions(class_id, session_date);
+CREATE INDEX IF NOT EXISTS idx_sessions_dept_year_sec ON attendance_sessions(department_id, year, section, session_date);
 CREATE INDEX IF NOT EXISTS idx_sessions_faculty ON attendance_sessions(faculty_id);
-CREATE INDEX IF NOT EXISTS idx_students_class ON students(class_id);
+CREATE INDEX IF NOT EXISTS idx_students_dept_year_sec ON students(department_id, year, section);
 CREATE INDEX IF NOT EXISTS idx_students_reg_no ON students(reg_no);
 CREATE INDEX IF NOT EXISTS idx_faculties_dept ON faculties(department_id);
 
@@ -141,7 +135,6 @@ CREATE INDEX IF NOT EXISTS idx_faculties_dept ON faculties(department_id);
 ALTER TABLE erp_app_config ENABLE ROW LEVEL SECURITY;
 ALTER TABLE departments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE faculties ENABLE ROW LEVEL SECURITY;
-ALTER TABLE classes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE students ENABLE ROW LEVEL SECURITY;
 ALTER TABLE attendance_sessions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE attendance_records ENABLE ROW LEVEL SECURITY;
@@ -153,7 +146,6 @@ CREATE POLICY "Public read departments" ON departments FOR SELECT USING (true);
 CREATE POLICY "Public read faculties" ON faculties FOR SELECT USING (true);
 CREATE POLICY "Public insert faculties" ON faculties FOR INSERT WITH CHECK (true);
 CREATE POLICY "Public update faculties" ON faculties FOR UPDATE USING (true);
-CREATE POLICY "Public read classes" ON classes FOR SELECT USING (true);
 CREATE POLICY "Public read students" ON students FOR SELECT USING (true);
 CREATE POLICY "Public read sessions" ON attendance_sessions FOR SELECT USING (true);
 CREATE POLICY "Public insert sessions" ON attendance_sessions FOR INSERT WITH CHECK (true);
