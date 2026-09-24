@@ -95,19 +95,49 @@ const AVATAR_URLS = [
   'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&q=80&w=400',
 ];
 
+const SAMPLE_ADDRESSES = [
+  '2, Samiyar Street, Gandhinagar, Avadi, Chennai - 600054',
+  'No 24, Gandhi Road, Tambaram, Chennai - 600045',
+  'Plot 12, Anna Nagar West, Chennai - 600040',
+  '5/18, T. Nagar Main Road, Chennai - 600017',
+  '14, Velachery Bypass Road, Chennai - 600042',
+  '88, GST Road, Chromepet, Chennai - 600044',
+];
+
 export const generateStudentsForSection = (
   departmentId: string,
   year: AcademicYear,
   section: string,
   count: number = 45
 ): Student[] => {
-  const prefix = departmentId.includes('cse') ? 'CS' : departmentId.includes('it') ? 'IT' : 'EC';
+  const prefix = departmentId.includes('cse') ? '104' : departmentId.includes('it') ? '205' : '106';
   const yearDigit = year === 1 ? '24' : year === 2 ? '23' : year === 3 ? '22' : '21';
-  const secId = `sec-${year}-${prefix.toLowerCase()}-${section.toLowerCase()}`;
+  const secId = `sec-${year}-${departmentId}-${section.toLowerCase()}`;
 
   return Array.from({ length: count }, (_, idx) => {
     const regNumStr = (idx + 1).toString().padStart(3, '0');
-    const name = STUDENT_NAMES[idx % STUDENT_NAMES.length];
+    let name = STUDENT_NAMES[idx % STUDENT_NAMES.length];
+    let regNo = `1108${yearDigit}${prefix}${regNumStr}`;
+    let phone = `+91 98${Math.floor(10000000 + Math.random() * 90000000)}`;
+    let parentPhone = `+91 94${Math.floor(10000000 + Math.random() * 90000000)}`;
+    let address = SAMPLE_ADDRESSES[idx % SAMPLE_ADDRESSES.length];
+
+    // Seed real student responses if CSE Year 2/1 Section A
+    if (departmentId.includes('cse') && section === 'A') {
+      if (idx === 0) {
+        name = 'DEEPAK S';
+        regNo = '110824104010';
+        phone = '9342238936';
+        parentPhone = '9360650541';
+        address = '2, Samiyar Street, Gandhinagar, Avadi, Chennai -600054';
+      } else if (idx === 1) {
+        name = 'KARTHICK J';
+        regNo = '110824104031';
+        parentPhone = '8610795811';
+        address = 'No 24';
+      }
+    }
+
     const avatar = AVATAR_URLS[idx % AVATAR_URLS.length];
 
     return {
@@ -116,11 +146,12 @@ export const generateStudentsForSection = (
       year,
       section,
       classId: secId,
-      regNo: `${yearDigit}${prefix}${regNumStr}`,
+      regNo,
       fullName: name,
       email: `${name.toLowerCase().replace(' ', '.')}@university.edu`,
-      phone: `+91 98${Math.floor(10000000 + Math.random() * 90000000)}`,
-      parentPhone: `+91 94${Math.floor(10000000 + Math.random() * 90000000)}`,
+      phone,
+      parentPhone,
+      address,
       avatarUrl: avatar,
     };
   });

@@ -189,6 +189,7 @@ Allows frontend code updates and UI adjustments to be pushed silently over the a
 │ email           │ TEXT         │ Student Email         │
 │ phone           │ TEXT         │ Personal Mobile       │
 │ parent_phone    │ TEXT         │ Parent Mobile (Alerts)│
+│ address         │ TEXT         │ Residential Address   │
 │ avatar_url      │ TEXT         │ CDN URL in Storage    │
 │ created_at      │ TIMESTAMPTZ  │ DEFAULT NOW()         │
 └─────────────────┴──────────────┴───────────────────────┘
