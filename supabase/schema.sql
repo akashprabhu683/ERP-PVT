@@ -26,18 +26,25 @@ ON CONFLICT (key) DO NOTHING;
 CREATE TABLE IF NOT EXISTS departments (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   name TEXT NOT NULL,
-  code TEXT NOT NULL UNIQUE,
+  code TEXT NOT NULL UNIQUE,          -- Abbreviation: e.g. 'CSE', 'IT'
+  dept_code TEXT NOT NULL UNIQUE,     -- 3-digit numeric code from 12-digit Reg No: e.g. '104'
   icon TEXT DEFAULT 'school-outline',
   color TEXT DEFAULT '#3B82F6',
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
--- Seed initial departments
-INSERT INTO departments (id, name, code, icon, color) VALUES
-('a0000000-0000-0000-0000-000000000001', 'Computer Science & Engineering', 'CSE', 'laptop-outline', '#3B82F6'),
-('a0000000-0000-0000-0000-000000000002', 'Information Technology', 'IT', 'globe-outline', '#8B5CF6'),
-('a0000000-0000-0000-0000-000000000003', 'Electronics & Communication', 'ECE', 'hardware-chip-outline', '#EC4899'),
-('a0000000-0000-0000-0000-000000000004', 'Mechanical Engineering', 'MECH', 'cog-outline', '#F59E0B')
+-- Seed initial departments with their 3-digit registration codes
+INSERT INTO departments (id, name, code, dept_code, icon, color) VALUES
+('a0000000-0000-0000-0000-000000000001', 'Computer Science & Engineering', 'CSE', '104', 'laptop-outline', '#3B82F6'),
+('a0000000-0000-0000-0000-000000000002', 'Information Technology', 'IT', '205', 'globe-outline', '#8B5CF6'),
+('a0000000-0000-0000-0000-000000000003', 'Electronics & Communication', 'ECE', '106', 'hardware-chip-outline', '#EC4899'),
+('a0000000-0000-0000-0000-000000000004', 'Electrical & Electronics', 'EEE', '105', 'flash-outline', '#EAB308'),
+('a0000000-0000-0000-0000-000000000005', 'Artificial Intelligence & ML', 'AIML', '243', 'bulb-outline', '#06B6D4'),
+('a0000000-0000-0000-0000-000000000006', 'Artificial Intelligence & DS', 'AIDS', '244', 'analytics-outline', '#14B8A6'),
+('a0000000-0000-0000-0000-000000000007', 'Electronics & Instrumentation', 'E&I', '107', 'speedometer-outline', '#6366F1'),
+('a0000000-0000-0000-0000-000000000008', 'Mechanical Engineering', 'MECH', '114', 'cog-outline', '#F59E0B'),
+('a0000000-0000-0000-0000-000000000009', 'Civil Engineering', 'CIVIL', '103', 'construct-outline', '#10B981'),
+('a0000000-0000-0000-0000-000000000010', 'Aeronautical Engineering', 'AERO', '101', 'airplane-outline', '#64748B')
 ON CONFLICT (code) DO NOTHING;
 
 -- 3. Faculties Table
