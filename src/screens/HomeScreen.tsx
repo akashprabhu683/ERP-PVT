@@ -108,7 +108,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigateToAttendance }
                 <View style={styles.activityCardTop}>
                   <View style={styles.activityTitleGroup}>
                     <Text style={styles.activityClassText}>
-                      Year {session.year} • {session.className}
+                      Year {session.year} • {session.section ? `Section ${session.section}` : session.className}
                     </Text>
                     <Text style={styles.activityDeptText}>{session.departmentName}</Text>
                   </View>

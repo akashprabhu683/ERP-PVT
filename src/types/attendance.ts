@@ -10,24 +10,32 @@ export interface Department {
   color: string;
 }
 
-export interface ClassItem {
-  id: string;
-  departmentId: string;
-  name: string; // e.g. 'Class A', 'Class B'
-  year: AcademicYear;
+export interface SectionItem {
+  id: string;            // e.g. 'sec-cse-3-a'
+  departmentId: string;  // e.g. 'dept-cse'
+  departmentName?: string;
+  departmentCode?: string;
+  year: AcademicYear;    // 1 to 4
+  section: string;       // e.g. 'A', 'B'
+  name: string;          // e.g. 'Section A', 'Section B'
   studentCount: number;
-  academicYear: string;
 }
+
+// Backward-compatibility alias
+export type ClassItem = SectionItem;
 
 export interface Student {
   id: string;
-  classId: string;
+  departmentId: string;
+  year: AcademicYear;
+  section: string;       // e.g. 'A', 'B'
   regNo: string;
   fullName: string;
   email: string;
   phone: string;
   parentPhone: string;
   avatarUrl: string;
+  classId?: string;      // Optional backwards compatibility
 }
 
 export interface AttendanceRecord {
@@ -42,12 +50,12 @@ export interface AttendanceRecord {
 export interface AttendanceSession {
   id: string;
   facultyId: string;
-  classId: string;
-  className: string;
+  departmentId: string;
   departmentName: string;
   year: AcademicYear;
-  sessionDate: string; // YYYY-MM-DD
-  timeSlot: string;    // e.g. '10:05 AM'
+  section: string;       // e.g. 'A', 'B'
+  sessionDate: string;   // YYYY-MM-DD
+  timeSlot: string;      // e.g. '10:05 AM'
   status: 'completed' | 'draft';
   totalStudents: number;
   presentCount: number;
@@ -55,6 +63,8 @@ export interface AttendanceSession {
   createdAt: string;
   updatedAt: string;
   records: AttendanceRecord[];
+  classId?: string;      // Optional backwards compatibility
+  className?: string;    // Optional backwards compatibility
 }
 
 export interface ERPAppConfig {

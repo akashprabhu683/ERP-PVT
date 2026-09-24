@@ -1,11 +1,12 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { AttendanceSession, ClassItem, Department, Student, ERPAppConfig } from '../types/attendance';
+import { AttendanceSession, SectionItem, ClassItem, Department, Student, ERPAppConfig, AcademicYear } from '../types/attendance';
 import {
-  INITIAL_CLASSES,
+  INITIAL_SECTIONS,
   INITIAL_DEPARTMENTS,
   INITIAL_FACULTY,
   INITIAL_PAST_SESSIONS,
   INITIAL_STUDENTS_MAP,
+  generateStudentsForSection,
   generateStudentsForClass,
 } from '../data/seedData';
 import { supabase, isSupabaseConfigured } from '../config/supabase';
@@ -13,7 +14,7 @@ import { supabase, isSupabaseConfigured } from '../config/supabase';
 const KEYS = {
   SESSIONS: '@erp_attendance_sessions_v1',
   STUDENTS: '@erp_students_map_v1',
-  CLASSES: '@erp_classes_v1',
+  SECTIONS: '@erp_sections_v1',
   DEPARTMENTS: '@erp_departments_v1',
   OFFLINE_QUEUE: '@erp_offline_sync_queue_v1',
   CONFIG: '@erp_app_config_v1',
@@ -28,9 +29,9 @@ export const AttendanceStorage = {
         await AsyncStorage.setItem(KEYS.SESSIONS, JSON.stringify(INITIAL_PAST_SESSIONS));
       }
 
-      const existingClasses = await AsyncStorage.getItem(KEYS.CLASSES);
-      if (!existingClasses) {
-        await AsyncStorage.setItem(KEYS.CLASSES, JSON.stringify(INITIAL_CLASSES));
+      const existingSections = await AsyncStorage.getItem(KEYS.SECTIONS);
+      if (!existingSections) {
+        await AsyncStorage.setItem(KEYS.SECTIONS, JSON.stringify(INITIAL_SECTIONS));
       }
 
       const existingDepts = await AsyncStorage.getItem(KEYS.DEPARTMENTS);
@@ -56,34 +57,55 @@ export const AttendanceStorage = {
     }
   },
 
-  async getClasses(year?: number, departmentId?: string): Promise<ClassItem[]> {
+  async getSections(year?: number, departmentId?: string): Promise<SectionItem[]> {
     try {
-      const data = await AsyncStorage.getItem(KEYS.CLASSES);
-      const all: ClassItem[] = data ? JSON.parse(data) : INITIAL_CLASSES;
-      return all.filter((c) => {
-        if (year && c.year !== year) return false;
-        if (departmentId && c.departmentId !== departmentId) return false;
+      const data = await AsyncStorage.getItem(KEYS.SECTIONS);
+      const all: SectionItem[] = data ? JSON.parse(data) : INITIAL_SECTIONS;
+      return all.filter((s) => {
+        if (year && s.year !== year) return false;
+        if (departmentId && s.departmentId !== departmentId) return false;
         return true;
       });
     } catch {
-      return INITIAL_CLASSES;
+      return INITIAL_SECTIONS;
     }
   },
 
-  async getStudentsForClass(classId: string): Promise<Student[]> {
+  // Backward compatibility alias
+  async getClasses(year?: number, departmentId?: string): Promise<ClassItem[]> {
+    return this.getSections(year, departmentId);
+  },
+
+  async getStudentsForSection(departmentId: string, year: AcademicYear, section: string): Promise<Student[]> {
+    const key = `sec-${year}-${departmentId}-${section}`.toLowerCase();
     try {
       const data = await AsyncStorage.getItem(KEYS.STUDENTS);
       const map: Record<string, Student[]> = data ? JSON.parse(data) : INITIAL_STUDENTS_MAP;
-      if (map[classId] && map[classId].length > 0) {
-        return map[classId];
+      if (map[key] && map[key].length > 0) {
+        return map[key];
       }
-      // Generate if not present
-      const generated = generateStudentsForClass(classId, 45);
-      map[classId] = generated;
+      const generated = generateStudentsForSection(departmentId, year, section, 45);
+      map[key] = generated;
       await AsyncStorage.setItem(KEYS.STUDENTS, JSON.stringify(map));
       return generated;
     } catch {
-      return generateStudentsForClass(classId, 45);
+      return generateStudentsForSection(departmentId, year, section, 45);
+    }
+  },
+
+  async getStudentsForClass(classOrSectionId: string): Promise<Student[]> {
+    try {
+      const data = await AsyncStorage.getItem(KEYS.STUDENTS);
+      const map: Record<string, Student[]> = data ? JSON.parse(data) : INITIAL_STUDENTS_MAP;
+      if (map[classOrSectionId] && map[classOrSectionId].length > 0) {
+        return map[classOrSectionId];
+      }
+      const generated = generateStudentsForClass(classOrSectionId, 45);
+      map[classOrSectionId] = generated;
+      await AsyncStorage.setItem(KEYS.STUDENTS, JSON.stringify(map));
+      return generated;
+    } catch {
+      return generateStudentsForClass(classOrSectionId, 45);
     }
   },
 
@@ -160,15 +182,19 @@ export const AttendanceStorage = {
       const queue: AttendanceSession[] = JSON.parse(queueRaw);
       if (queue.length === 0) return { success: true, syncedCount: 0, message: 'All records synced' };
 
-      // In real deployment, iterate and push to Supabase attendance_sessions and attendance_records
       for (const session of queue) {
-        // Example Supabase call
         const { error: sessionError } = await supabase.from('attendance_sessions').upsert({
           id: session.id,
           faculty_id: session.facultyId,
-          class_id: session.classId,
+          department_id: session.departmentId,
+          year: session.year,
+          section: session.section,
           session_date: session.sessionDate,
+          time_slot: session.timeSlot,
           status: session.status,
+          total_students: session.totalStudents,
+          present_count: session.presentCount,
+          absent_count: session.absentCount,
         });
 
         if (sessionError) {
@@ -178,14 +204,52 @@ export const AttendanceStorage = {
 
       // Clear synced items
       await AsyncStorage.removeItem(KEYS.OFFLINE_QUEUE);
-      return { success: true, syncedCount: queue.length, message: `Successfully synced ${queue.length} sessions to Supabase` };
-    } catch (err: any) {
-      return { success: false, syncedCount: 0, message: err?.message || 'Sync failed' };
+      return {
+        success: true,
+        syncedCount: queue.length,
+        message: `Successfully synced ${queue.length} session(s) to server`,
+      };
+    } catch (e: any) {
+      return {
+        success: false,
+        syncedCount: 0,
+        message: e?.message || 'Sync failed, will retry next time',
+      };
+    }
+  },
+
+  async getAppConfig(): Promise<ERPAppConfig> {
+    try {
+      const cached = await AsyncStorage.getItem(KEYS.CONFIG);
+      if (cached) return JSON.parse(cached);
+      return {
+        lockoutHours: 24,
+        latestVersion: '1.0.0',
+        minRequiredVersion: '1.0.0',
+        isCritical: false,
+      };
+    } catch {
+      return {
+        lockoutHours: 24,
+        latestVersion: '1.0.0',
+        minRequiredVersion: '1.0.0',
+        isCritical: false,
+      };
     }
   },
 
   async resetData(): Promise<void> {
-    await AsyncStorage.clear();
-    await this.initialize();
-  }
+    try {
+      await AsyncStorage.multiRemove([
+        KEYS.SESSIONS,
+        KEYS.STUDENTS,
+        KEYS.SECTIONS,
+        KEYS.DEPARTMENTS,
+        KEYS.OFFLINE_QUEUE,
+      ]);
+      await this.initialize();
+    } catch (e) {
+      console.error('Error resetting data', e);
+    }
+  },
 };

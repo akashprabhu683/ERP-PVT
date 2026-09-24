@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { AttendanceSession, ClassItem, Department, FacultyProfile, Student } from '../types/attendance';
+import { AttendanceSession, SectionItem, ClassItem, Department, FacultyProfile, Student, AcademicYear } from '../types/attendance';
 import { AttendanceStorage } from '../services/attendanceStorage';
 import { INITIAL_FACULTY } from '../data/seedData';
 import { otaUpdateManager, OTAUpdateStatus } from '../services/otaUpdateService';
@@ -7,6 +7,7 @@ import { otaUpdateManager, OTAUpdateStatus } from '../services/otaUpdateService'
 interface AttendanceContextType {
   faculty: FacultyProfile;
   departments: Department[];
+  sections: SectionItem[];
   classes: ClassItem[];
   todaySessions: AttendanceSession[];
   allSessions: AttendanceSession[];
@@ -14,7 +15,8 @@ interface AttendanceContextType {
   isSyncing: boolean;
   otaStatus: OTAUpdateStatus;
   refreshData: () => Promise<void>;
-  getStudentsForClass: (classId: string) => Promise<Student[]>;
+  getStudentsForSection: (departmentId: string, year: AcademicYear, section: string) => Promise<Student[]>;
+  getStudentsForClass: (classOrSectionId: string) => Promise<Student[]>;
   saveSession: (session: AttendanceSession) => Promise<void>;
   syncNow: () => Promise<{ success: boolean; message: string }>;
   checkForUpdates: () => Promise<void>;
@@ -28,7 +30,7 @@ const AttendanceContext = createContext<AttendanceContextType | undefined>(undef
 export const AttendanceProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [faculty] = useState<FacultyProfile>(INITIAL_FACULTY);
   const [departments, setDepartments] = useState<Department[]>([]);
-  const [classes, setClasses] = useState<ClassItem[]>([]);
+  const [sections, setSections] = useState<SectionItem[]>([]);
   const [todaySessions, setTodaySessions] = useState<AttendanceSession[]>([]);
   const [allSessions, setAllSessions] = useState<AttendanceSession[]>([]);
   const [pendingSyncCount, setPendingSyncCount] = useState<number>(0);
@@ -44,16 +46,16 @@ export const AttendanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
   const loadData = async () => {
     await AttendanceStorage.initialize();
-    const [depts, clss, today, all, count] = await Promise.all([
+    const [depts, secs, today, all, count] = await Promise.all([
       AttendanceStorage.getDepartments(),
-      AttendanceStorage.getClasses(),
+      AttendanceStorage.getSections(),
       AttendanceStorage.getTodayActivity(),
       AttendanceStorage.getSessions(),
       AttendanceStorage.getPendingSyncCount(),
     ]);
 
     setDepartments(depts);
-    setClasses(clss);
+    setSections(secs);
     setTodaySessions(today);
     setAllSessions(all);
     setPendingSyncCount(count);
@@ -107,14 +109,16 @@ export const AttendanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       value={{
         faculty,
         departments,
-        classes,
+        sections,
+        classes: sections, // Backward compatibility
         todaySessions,
         allSessions,
         pendingSyncCount,
         isSyncing,
         otaStatus,
         refreshData: loadData,
-        getStudentsForClass: (classId) => AttendanceStorage.getStudentsForClass(classId),
+        getStudentsForSection: (deptId, year, sec) => AttendanceStorage.getStudentsForSection(deptId, year, sec),
+        getStudentsForClass: (id) => AttendanceStorage.getStudentsForClass(id),
         saveSession,
         syncNow,
         checkForUpdates,

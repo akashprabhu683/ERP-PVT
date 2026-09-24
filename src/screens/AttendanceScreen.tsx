@@ -10,11 +10,11 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../theme/colors';
-import { AcademicYear, AttendanceSession, AttendanceStatus, ClassItem, Department, Student } from '../types/attendance';
+import { AcademicYear, AttendanceSession, AttendanceStatus, SectionItem, Department, Student } from '../types/attendance';
 import { useAttendance } from '../context/AttendanceContext';
 import { YearCard } from '../components/attendance/YearCard';
 import { DepartmentCard } from '../components/attendance/DepartmentCard';
-import { ClassCard } from '../components/attendance/ClassCard';
+import { SectionCard } from '../components/attendance/SectionCard';
 import { TinderDeck } from '../components/attendance/TinderDeck';
 import { ReviewSheet } from '../components/attendance/ReviewSheet';
 
@@ -23,14 +23,14 @@ interface AttendanceScreenProps {
 }
 
 export const AttendanceScreen: React.FC<AttendanceScreenProps> = ({ onSessionSubmitted }) => {
-  const { departments, classes, todaySessions, faculty, getStudentsForClass, saveSession } = useAttendance();
+  const { departments, sections, todaySessions, faculty, getStudentsForSection, saveSession } = useAttendance();
 
-  // Drilldown steps: 1 = Year, 2 = Dept, 3 = Class
+  // Drilldown steps: 1 = Year, 2 = Dept, 3 = Section
   const [selectedYear, setSelectedYear] = useState<AcademicYear | null>(null);
   const [selectedDept, setSelectedDept] = useState<Department | null>(null);
 
   // Active roll-call state
-  const [activeClass, setActiveClass] = useState<ClassItem | null>(null);
+  const [activeSection, setActiveSection] = useState<SectionItem | null>(null);
   const [activeStudents, setActiveStudents] = useState<Student[]>([]);
   const [isSwipingDeckOpen, setIsSwipingDeckOpen] = useState(false);
   const [isReviewOpen, setIsReviewOpen] = useState(false);
@@ -40,23 +40,27 @@ export const AttendanceScreen: React.FC<AttendanceScreenProps> = ({ onSessionSub
   const [pendingRemarks, setPendingRemarks] = useState<Record<string, string>>({});
 
   // Helper counts
-  const getYearClassCount = (year: AcademicYear) => {
-    return classes.filter((c) => c.year === year).length;
+  const getYearSectionCount = (year: AcademicYear) => {
+    return sections.filter((s) => s.year === year).length;
   };
 
-  const getDeptClassCount = (deptId: string) => {
+  const getDeptSectionCount = (deptId: string) => {
     if (!selectedYear) return 0;
-    return classes.filter((c) => c.year === selectedYear && c.departmentId === deptId).length;
+    return sections.filter((s) => s.year === selectedYear && s.departmentId === deptId).length;
   };
 
-  const availableClassesForStep3 = classes.filter(
-    (c) => c.year === selectedYear && c.departmentId === selectedDept?.id
+  const availableSectionsForStep3 = sections.filter(
+    (s) => s.year === selectedYear && s.departmentId === selectedDept?.id
   );
 
-  // Launch roll call for a class
-  const handleSelectClass = async (classItem: ClassItem) => {
-    const students = await getStudentsForClass(classItem.id);
-    setActiveClass(classItem);
+  // Launch roll call for a section
+  const handleSelectSection = async (sectionItem: SectionItem) => {
+    const students = await getStudentsForSection(
+      sectionItem.departmentId,
+      sectionItem.year,
+      sectionItem.section
+    );
+    setActiveSection(sectionItem);
     setActiveStudents(students);
     setIsSwipingDeckOpen(true);
   };
@@ -86,7 +90,7 @@ export const AttendanceScreen: React.FC<AttendanceScreenProps> = ({ onSessionSub
 
   // Final Submit
   const handleFinalSubmit = async () => {
-    if (!activeClass) return;
+    if (!activeSection) return;
 
     const totalStudents = activeStudents.length;
     const records = activeStudents.map((s) => ({
@@ -104,10 +108,11 @@ export const AttendanceScreen: React.FC<AttendanceScreenProps> = ({ onSessionSub
     const newSession: AttendanceSession = {
       id: `sess-${Date.now()}`,
       facultyId: faculty.id,
-      classId: activeClass.id,
-      className: activeClass.name,
-      departmentName: selectedDept?.name || 'Computer Science',
-      year: activeClass.year,
+      departmentId: activeSection.departmentId,
+      departmentName: selectedDept?.name || 'Computer Science & Engineering',
+      year: activeSection.year,
+      section: activeSection.section,
+      className: activeSection.name,
       sessionDate: new Date().toISOString().split('T')[0],
       timeSlot: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       status: 'completed',
@@ -122,16 +127,20 @@ export const AttendanceScreen: React.FC<AttendanceScreenProps> = ({ onSessionSub
     await saveSession(newSession);
 
     setIsReviewOpen(false);
-    setActiveClass(null);
+    setActiveSection(null);
     setSelectedDept(null);
     setSelectedYear(null);
 
     Alert.alert(
       'Attendance Submitted! 🎉',
-      `Successfully recorded attendance for Year ${newSession.year} ${newSession.className}.\n${presentCount} Present, ${absentCount} Absent.`,
+      `Successfully recorded attendance for ${selectedDept?.code || ''} Year ${newSession.year} ${activeSection.name}.\n${presentCount} Present, ${absentCount} Absent.`,
       [{ text: 'Great', onPress: onSessionSubmitted }]
     );
   };
+
+  const activeTitle = activeSection
+    ? `${selectedDept?.code || ''} • Year ${activeSection.year} • ${activeSection.name}`
+    : '';
 
   return (
     <View style={styles.container}>
@@ -193,34 +202,34 @@ export const AttendanceScreen: React.FC<AttendanceScreenProps> = ({ onSessionSub
         {!selectedYear && (
           <View>
             <Text style={styles.stepTitle}>Select Academic Year</Text>
-            <Text style={styles.stepSubtitle}>Choose the year level to view assigned classes</Text>
+            <Text style={styles.stepSubtitle}>Choose the year level to view sections</Text>
             <View style={{ marginTop: 14 }}>
               <YearCard
                 year={1}
                 title="1st Year"
                 semesterText="Semesters 1 & 2 • Freshmen"
-                activeClassesCount={getYearClassCount(1)}
+                activeClassesCount={getYearSectionCount(1)}
                 onPress={() => setSelectedYear(1)}
               />
               <YearCard
                 year={2}
                 title="2nd Year"
                 semesterText="Semesters 3 & 4 • Sophomores"
-                activeClassesCount={getYearClassCount(2)}
+                activeClassesCount={getYearSectionCount(2)}
                 onPress={() => setSelectedYear(2)}
               />
               <YearCard
                 year={3}
                 title="3rd Year"
                 semesterText="Semesters 5 & 6 • Juniors"
-                activeClassesCount={getYearClassCount(3)}
+                activeClassesCount={getYearSectionCount(3)}
                 onPress={() => setSelectedYear(3)}
               />
               <YearCard
                 year={4}
                 title="4th Year"
                 semesterText="Semesters 7 & 8 • Seniors"
-                activeClassesCount={getYearClassCount(4)}
+                activeClassesCount={getYearSectionCount(4)}
                 onPress={() => setSelectedYear(4)}
               />
             </View>
@@ -239,7 +248,7 @@ export const AttendanceScreen: React.FC<AttendanceScreenProps> = ({ onSessionSub
                 <DepartmentCard
                   key={dept.id}
                   department={dept}
-                  classesCount={getDeptClassCount(dept.id)}
+                  classesCount={getDeptSectionCount(dept.id)}
                   onPress={() => setSelectedDept(dept)}
                 />
               ))}
@@ -247,32 +256,37 @@ export const AttendanceScreen: React.FC<AttendanceScreenProps> = ({ onSessionSub
           </View>
         )}
 
-        {/* STEP 3: Class Cards (NO SUBJECTS) */}
+        {/* STEP 3: Section Cards */}
         {selectedYear && selectedDept && (
           <View>
-            <Text style={styles.stepTitle}>Select Class</Text>
+            <Text style={styles.stepTitle}>Select Section</Text>
             <Text style={styles.stepSubtitle}>
               Year {selectedYear} • {selectedDept.name}
             </Text>
             <View style={{ marginTop: 14 }}>
-              {availableClassesForStep3.length === 0 ? (
+              {availableSectionsForStep3.length === 0 ? (
                 <View style={styles.noClassesCard}>
                   <Ionicons name="folder-open-outline" size={40} color={Colors.textMuted} />
-                  <Text style={styles.noClassesTitle}>No Classes Configured</Text>
+                  <Text style={styles.noClassesTitle}>No Sections Configured</Text>
                   <Text style={styles.noClassesSubtitle}>
-                    No active classes registered under this department yet.
+                    No active sections registered under this department yet.
                   </Text>
                 </View>
               ) : (
-                availableClassesForStep3.map((cls) => {
-                  const todaySession = todaySessions.find((s) => s.classId === cls.id);
+                availableSectionsForStep3.map((sec) => {
+                  const todaySession = todaySessions.find(
+                    (s) =>
+                      s.year === sec.year &&
+                      s.departmentId === sec.departmentId &&
+                      s.section === sec.section
+                  );
 
                   return (
-                    <ClassCard
-                      key={cls.id}
-                      classItem={cls}
+                    <SectionCard
+                      key={sec.id}
+                      sectionItem={sec}
                       todaySession={todaySession}
-                      onPress={() => handleSelectClass(cls)}
+                      onPress={() => handleSelectSection(sec)}
                     />
                   );
                 })
@@ -284,10 +298,10 @@ export const AttendanceScreen: React.FC<AttendanceScreenProps> = ({ onSessionSub
 
       {/* FULL-SCREEN TINDER DECK MODAL */}
       <Modal visible={isSwipingDeckOpen} animationType="slide" onRequestClose={() => setIsSwipingDeckOpen(false)}>
-        {activeClass && (
+        {activeSection && (
           <TinderDeck
             students={activeStudents}
-            className={`Year ${activeClass.year} • ${activeClass.name}`}
+            className={activeTitle}
             onClose={() => setIsSwipingDeckOpen(false)}
             onFinish={handleDeckFinish}
           />
@@ -296,9 +310,9 @@ export const AttendanceScreen: React.FC<AttendanceScreenProps> = ({ onSessionSub
 
       {/* FULL-SCREEN REVIEW & SUBMIT SHEET MODAL */}
       <Modal visible={isReviewOpen} animationType="slide" onRequestClose={() => setIsReviewOpen(false)}>
-        {activeClass && (
+        {activeSection && (
           <ReviewSheet
-            className={`Year ${activeClass.year} • ${activeClass.name}`}
+            className={activeTitle}
             students={activeStudents}
             studentStatuses={pendingStatuses}
             studentRemarks={pendingRemarks}
