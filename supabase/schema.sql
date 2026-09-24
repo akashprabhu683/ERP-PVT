@@ -78,6 +78,7 @@ CREATE TABLE IF NOT EXISTS students (
   email TEXT,
   phone TEXT,
   parent_phone TEXT,
+  address TEXT,
   avatar_url TEXT,
   created_at TIMESTAMPTZ DEFAULT NOW()
 );

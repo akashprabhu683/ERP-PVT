@@ -34,6 +34,7 @@ export interface Student {
   email: string;
   phone: string;
   parentPhone: string;
+  address?: string;
   avatarUrl: string;
   classId?: string;      // Optional backwards compatibility
 }
