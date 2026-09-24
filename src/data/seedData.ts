@@ -172,28 +172,30 @@ export const generateStudentsForSection = (
 ): Student[] => {
   const dept = INITIAL_DEPARTMENTS.find((d) => d.id === departmentId);
   const prefix = dept?.deptCode || '104';
-  const yearDigit = year === 1 ? '24' : year === 2 ? '23' : year === 3 ? '22' : '21';
+  // Year 3 is 2024 batch ('24'), Year 4 is 2023 ('23'), Year 2 is 2025 ('25'), Year 1 is 2026 ('26')
+  const yearDigit = year === 3 ? '24' : year === 4 ? '23' : year === 2 ? '25' : '26';
   const secId = `sec-${year}-${departmentId}-${section.toLowerCase()}`;
 
   return Array.from({ length: count }, (_, idx) => {
-    const regNumStr = (idx + 1).toString().padStart(3, '0');
+    const rollNum = idx + 1;
+    const regNumStr = rollNum.toString().padStart(3, '0');
     let name = STUDENT_NAMES[idx % STUDENT_NAMES.length];
     let regNo = `1108${yearDigit}${prefix}${regNumStr}`;
     let phone = `+91 98${Math.floor(10000000 + Math.random() * 90000000)}`;
     let parentPhone = `+91 94${Math.floor(10000000 + Math.random() * 90000000)}`;
     let address = SAMPLE_ADDRESSES[idx % SAMPLE_ADDRESSES.length];
 
-    // Seed real student responses if CSE Year 2/1 Section A
-    if (departmentId.includes('cse') && section === 'A') {
-      if (idx === 0) {
+    // Seed real student responses in CSE Year 3 Section A at their exact roll numbers
+    if (departmentId.includes('cse') && section === 'A' && year === 3) {
+      if (rollNum === 10) {
         name = 'DEEPAK S';
-        regNo = '110824104010';
+        regNo = `110824104010`;
         phone = '9342238936';
         parentPhone = '9360650541';
         address = '2, Samiyar Street, Gandhinagar, Avadi, Chennai -600054';
-      } else if (idx === 1) {
+      } else if (rollNum === 31) {
         name = 'KARTHICK J';
-        regNo = '110824104031';
+        regNo = `110824104031`;
         parentPhone = '8610795811';
         address = 'No 24';
       }

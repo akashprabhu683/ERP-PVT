@@ -90,6 +90,13 @@ CREATE TABLE IF NOT EXISTS students (
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
+-- Seed initial demo students for Year 3 CSE Section A (2024 Batch)
+INSERT INTO students (reg_no, full_name, department_id, year, section, phone, parent_phone, address, email) VALUES
+('110824104001', 'Aarav Sharma', 'a0000000-0000-0000-0000-000000000001', 3, 'A', '+91 9812345671', '+91 9412345671', 'Plot 12, Anna Nagar West, Chennai - 600040', 'aarav.sharma@university.edu'),
+('110824104010', 'DEEPAK S', 'a0000000-0000-0000-0000-000000000001', 3, 'A', '9342238936', '9360650541', '2, Samiyar Street, Gandhinagar, Avadi, Chennai -600054', 'deepak.s@university.edu'),
+('110824104031', 'KARTHICK J', 'a0000000-0000-0000-0000-000000000001', 3, 'A', '+91 9812345672', '8610795811', 'No 24', 'karthick.j@university.edu')
+ON CONFLICT (reg_no) DO NOTHING;
+
 -- 5. Attendance Sessions (One roll-call conducted for a specific Department, Year, and Section)
 CREATE TABLE IF NOT EXISTS attendance_sessions (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
