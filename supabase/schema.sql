@@ -44,7 +44,7 @@ INSERT INTO departments (id, name, code, dept_code, icon, color) VALUES
 ('a0000000-0000-0000-0000-000000000007', 'Electronics & Instrumentation', 'E&I', '107', 'speedometer-outline', '#6366F1'),
 ('a0000000-0000-0000-0000-000000000008', 'Mechanical Engineering', 'MECH', '114', 'cog-outline', '#F59E0B'),
 ('a0000000-0000-0000-0000-000000000009', 'Civil Engineering', 'CIVIL', '103', 'construct-outline', '#10B981'),
-('a0000000-0000-0000-0000-000000000010', 'Aeronautical Engineering', 'AERO', '101', 'airplane-outline', '#64748B')
+('a0000000-0000-0000-0000-000000000010', 'Aeronautical Engineering', 'AERONAUTICAL', '101', 'airplane-outline', '#64748B')
 ON CONFLICT (code) DO NOTHING;
 
 -- 3. Faculties Table
