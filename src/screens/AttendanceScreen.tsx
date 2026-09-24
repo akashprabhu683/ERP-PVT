@@ -15,8 +15,7 @@ import { useAttendance } from '../context/AttendanceContext';
 import { YearCard } from '../components/attendance/YearCard';
 import { DepartmentCard } from '../components/attendance/DepartmentCard';
 import { SectionCard } from '../components/attendance/SectionCard';
-import { TinderDeck } from '../components/attendance/TinderDeck';
-import { ReviewSheet } from '../components/attendance/ReviewSheet';
+import { RollCallSheet } from '../components/attendance/RollCallSheet';
 
 interface AttendanceScreenProps {
   onSessionSubmitted?: () => void;
@@ -32,12 +31,7 @@ export const AttendanceScreen: React.FC<AttendanceScreenProps> = ({ onSessionSub
   // Active roll-call state
   const [activeSection, setActiveSection] = useState<SectionItem | null>(null);
   const [activeStudents, setActiveStudents] = useState<Student[]>([]);
-  const [isSwipingDeckOpen, setIsSwipingDeckOpen] = useState(false);
-  const [isReviewOpen, setIsReviewOpen] = useState(false);
-
-  // Pending records from swiping
-  const [pendingStatuses, setPendingStatuses] = useState<Record<string, AttendanceStatus>>({});
-  const [pendingRemarks, setPendingRemarks] = useState<Record<string, string>>({});
+  const [isRollCallOpen, setIsRollCallOpen] = useState(false);
 
   // Helper counts
   const getYearSectionCount = (year: AcademicYear) => {
@@ -62,34 +56,14 @@ export const AttendanceScreen: React.FC<AttendanceScreenProps> = ({ onSessionSub
     );
     setActiveSection(sectionItem);
     setActiveStudents(students);
-    setIsSwipingDeckOpen(true);
+    setIsRollCallOpen(true);
   };
 
-  // Called when TinderDeck finishes all cards
-  const handleDeckFinish = (
+  // Called when RollCallSheet submits
+  const handleRollCallFinish = async (
     statuses: Record<string, AttendanceStatus>,
-    remarks: Record<string, string>
+    _remarks: Record<string, string>
   ) => {
-    setPendingStatuses(statuses);
-    setPendingRemarks(remarks);
-    setIsSwipingDeckOpen(false);
-    setIsReviewOpen(true);
-  };
-
-  // Toggle status in ReviewSheet
-  const handleToggleStatusInReview = (studentId: string) => {
-    setPendingStatuses((prev) => {
-      const current = prev[studentId] || 'P';
-      return { ...prev, [studentId]: current === 'P' ? 'A' : 'P' };
-    });
-  };
-
-  const handleUpdateRemarkInReview = (studentId: string, remark: string) => {
-    setPendingRemarks((prev) => ({ ...prev, [studentId]: remark }));
-  };
-
-  // Final Submit
-  const handleFinalSubmit = async () => {
     if (!activeSection) return;
 
     const totalStudents = activeStudents.length;
@@ -97,8 +71,7 @@ export const AttendanceScreen: React.FC<AttendanceScreenProps> = ({ onSessionSub
       id: `rec-${Date.now()}-${s.id}`,
       sessionId: `sess-${Date.now()}`,
       studentId: s.id,
-      status: pendingStatuses[s.id] || 'P',
-      remarks: pendingRemarks[s.id],
+      status: statuses[s.id] || 'P',
       markedAt: new Date().toISOString(),
     }));
 
@@ -126,7 +99,7 @@ export const AttendanceScreen: React.FC<AttendanceScreenProps> = ({ onSessionSub
 
     await saveSession(newSession);
 
-    setIsReviewOpen(false);
+    setIsRollCallOpen(false);
     setActiveSection(null);
     setSelectedDept(null);
     setSelectedYear(null);
@@ -296,33 +269,14 @@ export const AttendanceScreen: React.FC<AttendanceScreenProps> = ({ onSessionSub
         )}
       </ScrollView>
 
-      {/* FULL-SCREEN TINDER DECK MODAL */}
-      <Modal visible={isSwipingDeckOpen} animationType="slide" onRequestClose={() => setIsSwipingDeckOpen(false)}>
+      {/* FULL-SCREEN ROLL CALL LIST MODAL */}
+      <Modal visible={isRollCallOpen} animationType="slide" onRequestClose={() => setIsRollCallOpen(false)}>
         {activeSection && (
-          <TinderDeck
+          <RollCallSheet
             students={activeStudents}
             className={activeTitle}
-            onClose={() => setIsSwipingDeckOpen(false)}
-            onFinish={handleDeckFinish}
-          />
-        )}
-      </Modal>
-
-      {/* FULL-SCREEN REVIEW & SUBMIT SHEET MODAL */}
-      <Modal visible={isReviewOpen} animationType="slide" onRequestClose={() => setIsReviewOpen(false)}>
-        {activeSection && (
-          <ReviewSheet
-            className={activeTitle}
-            students={activeStudents}
-            studentStatuses={pendingStatuses}
-            studentRemarks={pendingRemarks}
-            onToggleStatus={handleToggleStatusInReview}
-            onUpdateRemark={handleUpdateRemarkInReview}
-            onBackToDeck={() => {
-              setIsReviewOpen(false);
-              setIsSwipingDeckOpen(true);
-            }}
-            onSubmit={handleFinalSubmit}
+            onClose={() => setIsRollCallOpen(false)}
+            onFinish={handleRollCallFinish}
           />
         )}
       </Modal>
