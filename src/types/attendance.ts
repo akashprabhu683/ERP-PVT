@@ -6,7 +6,7 @@ export interface Department {
   id: string;
   name: string;
   code: string;       // Abbreviation: e.g. 'CSE'
-  deptCode?: string;  // 3-digit numeric code: e.g. '104'
+  deptCode: string;   // 3-digit numeric code: e.g. '104'
   icon: string;
   color: string;
 }
