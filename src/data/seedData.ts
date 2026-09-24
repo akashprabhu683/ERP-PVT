@@ -16,6 +16,7 @@ export const INITIAL_DEPARTMENTS: Department[] = [
     id: 'dept-cse',
     name: 'Computer Science & Engineering',
     code: 'CSE',
+    deptCode: '104',
     icon: 'laptop-outline',
     color: '#3B82F6',
   },
@@ -23,6 +24,7 @@ export const INITIAL_DEPARTMENTS: Department[] = [
     id: 'dept-it',
     name: 'Information Technology',
     code: 'IT',
+    deptCode: '205',
     icon: 'globe-outline',
     color: '#8B5CF6',
   },
@@ -30,42 +32,100 @@ export const INITIAL_DEPARTMENTS: Department[] = [
     id: 'dept-ece',
     name: 'Electronics & Communication',
     code: 'ECE',
+    deptCode: '106',
     icon: 'hardware-chip-outline',
     color: '#EC4899',
+  },
+  {
+    id: 'dept-eee',
+    name: 'Electrical & Electronics Engineering',
+    code: 'EEE',
+    deptCode: '105',
+    icon: 'flash-outline',
+    color: '#EAB308',
+  },
+  {
+    id: 'dept-aiml',
+    name: 'Artificial Intelligence & ML',
+    code: 'AIML',
+    deptCode: '243',
+    icon: 'bulb-outline',
+    color: '#06B6D4',
+  },
+  {
+    id: 'dept-aids',
+    name: 'Artificial Intelligence & DS',
+    code: 'AIDS',
+    deptCode: '244',
+    icon: 'analytics-outline',
+    color: '#14B8A6',
+  },
+  {
+    id: 'dept-eni',
+    name: 'Electronics & Instrumentation',
+    code: 'E&I',
+    deptCode: '107',
+    icon: 'speedometer-outline',
+    color: '#6366F1',
   },
   {
     id: 'dept-mech',
     name: 'Mechanical Engineering',
     code: 'MECH',
+    deptCode: '114',
     icon: 'cog-outline',
     color: '#F59E0B',
   },
+  {
+    id: 'dept-civil',
+    name: 'Civil Engineering',
+    code: 'CIVIL',
+    deptCode: '103',
+    icon: 'construct-outline',
+    color: '#10B981',
+  },
+  {
+    id: 'dept-aero',
+    name: 'Aeronautical Engineering',
+    code: 'AERONAUTICAL',
+    deptCode: '101',
+    icon: 'airplane-outline',
+    color: '#64748B',
+  },
 ];
 
-export const INITIAL_SECTIONS: SectionItem[] = [
-  // 1st Year
-  { id: 'sec-1-cse-a', departmentId: 'dept-cse', departmentCode: 'CSE', name: 'Section A', section: 'A', year: 1, studentCount: 45 },
-  { id: 'sec-1-cse-b', departmentId: 'dept-cse', departmentCode: 'CSE', name: 'Section B', section: 'B', year: 1, studentCount: 42 },
-  { id: 'sec-1-it-a', departmentId: 'dept-it', departmentCode: 'IT', name: 'Section A', section: 'A', year: 1, studentCount: 40 },
-  { id: 'sec-1-ece-a', departmentId: 'dept-ece', departmentCode: 'ECE', name: 'Section A', section: 'A', year: 1, studentCount: 44 },
+const SECTIONS_PER_DEPT: Record<string, string[]> = {
+  'dept-cse': ['A', 'B', 'C'],
+  'dept-it': ['A', 'B'],
+  'dept-ece': ['A', 'B'],
+  'dept-eee': ['A', 'B'],
+  'dept-aiml': ['A', 'B'],
+  'dept-aids': ['A', 'B'],
+  'dept-eni': ['A'],
+  'dept-mech': ['A', 'B'],
+  'dept-civil': ['A'],
+  'dept-aero': ['A'],
+};
 
-  // 2nd Year
-  { id: 'sec-2-cse-a', departmentId: 'dept-cse', departmentCode: 'CSE', name: 'Section A', section: 'A', year: 2, studentCount: 45 },
-  { id: 'sec-2-cse-b', departmentId: 'dept-cse', departmentCode: 'CSE', name: 'Section B', section: 'B', year: 2, studentCount: 42 },
-  { id: 'sec-2-it-a', departmentId: 'dept-it', departmentCode: 'IT', name: 'Section A', section: 'A', year: 2, studentCount: 40 },
-  { id: 'sec-2-mech-a', departmentId: 'dept-mech', departmentCode: 'MECH', name: 'Section A', section: 'A', year: 2, studentCount: 45 },
+export const INITIAL_SECTIONS: SectionItem[] = [];
 
-  // 3rd Year (Primary Demo Batch)
-  { id: 'sec-3-cse-a', departmentId: 'dept-cse', departmentCode: 'CSE', name: 'Section A', section: 'A', year: 3, studentCount: 45 },
-  { id: 'sec-3-cse-b', departmentId: 'dept-cse', departmentCode: 'CSE', name: 'Section B', section: 'B', year: 3, studentCount: 42 },
-  { id: 'sec-3-it-a', departmentId: 'dept-it', departmentCode: 'IT', name: 'Section A', section: 'A', year: 3, studentCount: 38 },
-  { id: 'sec-3-ece-a', departmentId: 'dept-ece', departmentCode: 'ECE', name: 'Section A', section: 'A', year: 3, studentCount: 44 },
-
-  // 4th Year
-  { id: 'sec-4-cse-a', departmentId: 'dept-cse', departmentCode: 'CSE', name: 'Section A', section: 'A', year: 4, studentCount: 40 },
-  { id: 'sec-4-cse-b', departmentId: 'dept-cse', departmentCode: 'CSE', name: 'Section B', section: 'B', year: 4, studentCount: 38 },
-  { id: 'sec-4-it-a', departmentId: 'dept-it', departmentCode: 'IT', name: 'Section A', section: 'A', year: 4, studentCount: 36 },
-];
+([1, 2, 3, 4] as AcademicYear[]).forEach((yr) => {
+  INITIAL_DEPARTMENTS.forEach((dept) => {
+    const secList = SECTIONS_PER_DEPT[dept.id] || ['A', 'B'];
+    secList.forEach((sec) => {
+      INITIAL_SECTIONS.push({
+        id: `sec-${yr}-${dept.code.toLowerCase()}-${sec.toLowerCase()}`,
+        departmentId: dept.id,
+        departmentCode: dept.code,
+        departmentName: dept.name,
+        name: `Section ${sec}`,
+        section: sec,
+        year: yr,
+        studentCount: sec === 'A' ? 45 : sec === 'B' ? 42 : 38,
+      });
+    });
+  });
+});
 
 export const INITIAL_CLASSES = INITIAL_SECTIONS;
 
@@ -110,7 +170,8 @@ export const generateStudentsForSection = (
   section: string,
   count: number = 45
 ): Student[] => {
-  const prefix = departmentId.includes('cse') ? '104' : departmentId.includes('it') ? '205' : '106';
+  const dept = INITIAL_DEPARTMENTS.find((d) => d.id === departmentId);
+  const prefix = dept?.deptCode || '104';
   const yearDigit = year === 1 ? '24' : year === 2 ? '23' : year === 3 ? '22' : '21';
   const secId = `sec-${year}-${departmentId}-${section.toLowerCase()}`;
 
