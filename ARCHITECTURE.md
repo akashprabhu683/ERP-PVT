@@ -20,10 +20,9 @@ flowchart TB
         end
 
         subgraph AttendanceFlow ["Attendance Tab: 3-Step Drilldown Flow"]
-            S1["🎓 Step 1: Academic Year Cards\n(1st, 2nd, 3rd, 4th Year)"] --> S2["🏢 Step 2: Department Cards\n(CSE, IT, ECE, MECH)"]
+            S1["🎓 Step 1: Academic Year Cards\n(1st, 2nd, 3rd, 4th Year)"] --> S2["🏢 Step 2: Department Cards\n(10 Academic Departments)"]
             S2 --> S3["🏫 Step 3: Section Cards\n(Section A, Section B — No Subjects)"]
-            S3 --> S4["🃏 Full-Screen Tinder Swipe Deck\n• 👉 Swipe Right: Present (Green Stamp)\n• 👈 Swipe Left: Absent (Red Stamp)\n• ⏪ Undo Stack (Rollback mis-swipes)\n• 🔘 3-Thumb Buttons: [⏪] [🔴] [🟢]\n• 📳 Tactile Haptics (Click / Double Pulse)\n• 🔍 Jump to Reg No Drawer (Late Arrivals)"]
-            S4 --> S5["📝 Pre-Submission Review Sheet\n• List of only Absent Students\n• 1-Tap 'Mark Present' Toggle\n• Optional Absent Remarks\n• [Confirm & Submit Attendance]"]
+            S3 --> S4["📋 Full-Screen Attendance Roster List\n• Ordered Roll No (001 - 045)\n• 1-Tap [ P ] / [ A ] Binary Toggle\n• Absent Remarks Selector ('Fever', 'OD', etc.)\n• Live Present / Absent Stats Header\n• Search by Reg No or Name\n• [ Submit Attendance ] Button at End of List"]
         end
 
         subgraph ClientServices ["Client Engine & Offline Persistence"]
@@ -79,7 +78,7 @@ flowchart TB
     %% CONNECTIONS & DATAFLOW
     %% ==========================================
     T2 --> S1
-    S5 --> Ctx
+    S4 --> Ctx
     Ctx <--> LocalDB
     Ctx <--> DirectClient
     LocalDB --> OfflineSync
@@ -109,10 +108,9 @@ flowchart TB
      * **Today's Activity Feed**: Displays sections marked today with present/total tallies and one-tap roster inspection.
   2. **📋 Attendance Screen**:
      * **Step 1**: 4 Academic Year Cards (1st, 2nd, 3rd, 4th Year).
-     * **Step 2**: Department Cards (CSE, IT, ECE, MECH) with breadcrumb navigation.
+     * **Step 2**: Department Cards (10 Academic Branches: CSE, IT, ECE, EEE, AIML, AIDS, E&I, MECH, CIVIL, AERONAUTICAL) with breadcrumb navigation.
      * **Step 3**: Section Cards (**Section A**, **Section B** — *strictly section-based, no subjects*).
-     * **Tinder Swipe Deck**: 60fps PanResponder physics with rotation angle, Green `PRESENT` stamp, Red `ABSENT` stamp, 3 bottom thumb buttons (`[⏪] [🔴] [🟢]`), tactile haptics, and a search drawer for late arrivals.
-     * **Pre-Submission Review Sheet**: Recap showing only absent students with 1-tap toggles to fix mis-swipes before final submission.
+     * **Attendance Roster List**: High-performance vertical student roster with ordered roll numbers, 1-tap [ P ] / [ A ] binary toggle buttons, real-time live present/absent summary counters, search filter, absent remarks dropdown, and a prominent **[ Submit Attendance ]** button at the end of the roster list.
   3. **📜 History Screen**:
      * Chronological list of conducted section attendance sessions.
      * Filterable by Year (*All Years, Year 1, Year 2, Year 3, Year 4*).
