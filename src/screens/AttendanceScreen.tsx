@@ -15,7 +15,6 @@ import { useAttendance } from '../context/AttendanceContext';
 import { YearCard } from '../components/attendance/YearCard';
 import { DepartmentCard } from '../components/attendance/DepartmentCard';
 import { SectionCard } from '../components/attendance/SectionCard';
-import { RollCallSheet } from '../components/attendance/RollCallSheet';
 import { AttendanceListView } from '../components/attendance/AttendanceListView';
 
 interface AttendanceScreenProps {
@@ -32,7 +31,6 @@ export const AttendanceScreen: React.FC<AttendanceScreenProps> = ({ onSessionSub
   // Active roll-call state
   const [activeSection, setActiveSection] = useState<SectionItem | null>(null);
   const [activeStudents, setActiveStudents] = useState<Student[]>([]);
-  const [isRollCallOpen, setIsRollCallOpen] = useState(false);
   const [isRosterOpen, setIsRosterOpen] = useState(false);
 
   // Helper counts
@@ -58,66 +56,61 @@ export const AttendanceScreen: React.FC<AttendanceScreenProps> = ({ onSessionSub
     );
     setActiveSection(sectionItem);
     setActiveStudents(students);
-    setIsRollCallOpen(true);
     setIsRosterOpen(true);
   };
 
-  // Called when RollCallSheet submits
-  const handleRollCallFinish = async (
   // Final Submit from AttendanceListView
   const handleRosterSubmit = async (
     statuses: Record<string, AttendanceStatus>,
-    _remarks: Record<string, string>
+    remarks: Record<string, string>
   ) => {
-      if (!activeSection) return;
+    if (!activeSection) return;
 
-      const totalStudents = activeStudents.length;
-      const records = activeStudents.map((s) => ({
-        id: `rec-${Date.now()}-${s.id}`,
-        sessionId: `sess-${Date.now()}`,
-        studentId: s.id,
-        status: statuses[s.id] || 'P',
-        status: statuses[s.id] || 'P',
-        remarks: remarks[s.id],
-        markedAt: new Date().toISOString(),
-      }));
+    const totalStudents = activeStudents.length;
+    const records = activeStudents.map((s) => ({
+      id: `rec-${Date.now()}-${s.id}`,
+      sessionId: `sess-${Date.now()}`,
+      studentId: s.id,
+      status: statuses[s.id] || 'P',
+      remarks: remarks[s.id],
+      markedAt: new Date().toISOString(),
+    }));
 
-      const presentCount = records.filter((r) => r.status === 'P').length;
-      const absentCount = records.filter((r) => r.status === 'A').length;
+    const presentCount = records.filter((r) => r.status === 'P').length;
+    const absentCount = records.filter((r) => r.status === 'A').length;
 
-      const newSession: AttendanceSession = {
-        id: `sess-${Date.now()}`,
-        facultyId: faculty.id,
-        departmentId: activeSection.departmentId,
-        departmentName: selectedDept?.name || 'Computer Science & Engineering',
-        year: activeSection.year,
-        section: activeSection.section,
-        className: activeSection.name,
-        sessionDate: new Date().toISOString().split('T')[0],
-        timeSlot: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        status: 'completed',
-        totalStudents,
-        presentCount,
-        absentCount,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-        records,
-      };
-
-      await saveSession(newSession);
-
-      setIsRollCallOpen(false);
-      setIsRosterOpen(false);
-      setActiveSection(null);
-      setSelectedDept(null);
-      setSelectedYear(null);
-
-      Alert.alert(
-        'Attendance Submitted! 🎉',
-        `Successfully recorded attendance for ${selectedDept?.code || ''} Year ${newSession.year} ${activeSection.name}.\n${presentCount} Present, ${absentCount} Absent.`,
-        [{ text: 'Great', onPress: onSessionSubmitted }]
-      );
+    const newSession: AttendanceSession = {
+      id: `sess-${Date.now()}`,
+      facultyId: faculty.id,
+      departmentId: activeSection.departmentId,
+      departmentName: selectedDept?.name || 'Computer Science & Engineering',
+      year: activeSection.year,
+      section: activeSection.section,
+      className: activeSection.name,
+      sessionDate: new Date().toISOString().split('T')[0],
+      timeSlot: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      status: 'completed',
+      totalStudents,
+      presentCount,
+      absentCount,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      records,
     };
+
+    await saveSession(newSession);
+
+    setIsRosterOpen(false);
+    setActiveSection(null);
+    setSelectedDept(null);
+    setSelectedYear(null);
+
+    Alert.alert(
+      'Attendance Submitted! 🎉',
+      `Successfully recorded attendance for ${selectedDept?.code || ''} Year ${newSession.year} ${activeSection.name}.\n${presentCount} Present, ${absentCount} Absent.`,
+      [{ text: 'Great', onPress: onSessionSubmitted }]
+    );
+  };
 
   const activeTitle = activeSection
     ? `${selectedDept?.code || ''} • Year ${activeSection.year} • ${activeSection.name}`
@@ -277,27 +270,21 @@ export const AttendanceScreen: React.FC<AttendanceScreenProps> = ({ onSessionSub
         )}
       </ScrollView>
 
-      {/* FULL-SCREEN ROLL CALL LIST MODAL */}
-      <Modal visible={isRollCallOpen} animationType="slide" onRequestClose={() => setIsRollCallOpen(false)}>
-        {/* FULL-SCREEN ATTENDANCE LIST ROSTER MODAL */}
-        <Modal
-          visible={isRosterOpen}
-          animationType="slide"
-          onRequestClose={() => setIsRosterOpen(false)}
-        >
-          {activeSection && (
-            <RollCallSheet
-              <AttendanceListView
+      {/* FULL-SCREEN ATTENDANCE LIST ROSTER MODAL */}
+      <Modal
+        visible={isRosterOpen}
+        animationType="slide"
+        onRequestClose={() => setIsRosterOpen(false)}
+      >
+        {activeSection && (
+          <AttendanceListView
             sectionTitle={activeTitle}
-              students={activeStudents}
-              className={activeTitle}
-              onClose={() => setIsRollCallOpen(false)}
-              onFinish={handleRollCallFinish}
-              onClose={() => setIsRosterOpen(false)}
-              onSubmit={handleRosterSubmit}
-            />
-          )}
-        </Modal>
+            students={activeStudents}
+            onClose={() => setIsRosterOpen(false)}
+            onSubmit={handleRosterSubmit}
+          />
+        )}
+      </Modal>
     </View>
   );
 };

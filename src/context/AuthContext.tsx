@@ -1,0 +1,127 @@
+import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import { User, RegistrationPayload } from '../types/auth';
+import { mockAuthService } from '../services/mock/mockAuthService';
+
+interface AuthContextType {
+  currentUser: User | null;
+  isLoading: boolean;
+  error: string | null;
+  login: (staffId: string, password?: string) => Promise<User>;
+  register: (payload: RegistrationPayload) => Promise<User>;
+  logout: () => Promise<void>;
+  switchUser: (staffId: string) => Promise<User>;
+  refreshSession: () => Promise<void>;
+  simulateHODApproval: (userId?: string) => Promise<void>;
+  clearError: () => void;
+}
+
+const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
+  const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    loadSession();
+  }, []);
+
+  const loadSession = async () => {
+    try {
+      setIsLoading(true);
+      const session = await mockAuthService.getCurrentSession();
+      setCurrentUser(session);
+    } catch (e: any) {
+      console.warn('Error loading mock auth session', e);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const login = async (staffId: string, password?: string): Promise<User> => {
+    try {
+      setIsLoading(true);
+      setError(null);
+      const user = await mockAuthService.login(staffId, password);
+      setCurrentUser(user);
+      return user;
+    } catch (e: any) {
+      setError(e.message || 'Login failed');
+      throw e;
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const register = async (payload: RegistrationPayload): Promise<User> => {
+    try {
+      setIsLoading(true);
+      setError(null);
+      const user = await mockAuthService.register(payload);
+      setCurrentUser(user);
+      return user;
+    } catch (e: any) {
+      setError(e.message || 'Registration failed');
+      throw e;
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const logout = async (): Promise<void> => {
+    try {
+      setIsLoading(true);
+      await mockAuthService.logout();
+      setCurrentUser(null);
+      setError(null);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const switchUser = async (staffId: string): Promise<User> => {
+    return await login(staffId);
+  };
+
+  const refreshSession = async (): Promise<void> => {
+    await loadSession();
+  };
+
+  const simulateHODApproval = async (targetUserId?: string): Promise<void> => {
+    const id = targetUserId || currentUser?.id;
+    if (!id) return;
+    const approved = await mockAuthService.approveUser(id);
+    if (currentUser?.id === id) {
+      setCurrentUser(approved);
+    }
+  };
+
+  const clearError = () => setError(null);
+
+  return (
+    <AuthContext.Provider
+      value={{
+        currentUser,
+        isLoading,
+        error,
+        login,
+        register,
+        logout,
+        switchUser,
+        refreshSession,
+        simulateHODApproval,
+        clearError,
+      }}
+    >
+      {children}
+    </AuthContext.Provider>
+  );
+};
+
+export const useAuth = (): AuthContextType => {
+  const context = useContext(AuthContext);
+  if (!context) {
+    throw new Error('useAuth must be used within an AuthProvider');
+  }
+  return context;
+};
