@@ -56,9 +56,10 @@ export const Colors = {
   pendingSoft: '#FFFBEB',
   pendingBorder: '#FDE68A',
 
-  // Accents & Badges
+  primaryBorder: '#BFDBFE',
   amber: '#F59E0B',
   amberSoft: '#FFFBEB',
+  amberBorder: '#FDE68A',
   purple: '#8B5CF6',
   purpleSoft: '#F5F3FF',
 

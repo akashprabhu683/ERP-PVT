@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../theme/colors';
-import { AttendanceSession, Student } from '../types/attendance';
+import { AttendanceSession, AttendanceStatus, Student } from '../types/attendance';
 import { useAttendance } from '../context/AttendanceContext';
 
 interface SessionDetailModalProps {
@@ -39,7 +39,7 @@ export const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
 
   if (!session) return null;
 
-  const recordsMap: Record<string, 'P' | 'A'> = {};
+  const recordsMap: Record<string, AttendanceStatus> = {};
   const remarksMap: Record<string, string> = {};
   session.records.forEach((r) => {
     recordsMap[r.studentId] = r.status;

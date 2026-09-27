@@ -12,9 +12,17 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../theme/colors';
 import { useAttendance } from '../context/AttendanceContext';
+import { useAuth } from '../context/AuthContext';
 import { AttendanceStorage } from '../services/attendanceStorage';
+import { mockTeachingService } from '../services/mock/mockTeachingService';
+import { Badge } from '../components/common/Badge';
 
-export const ProfileScreen: React.FC = () => {
+interface ProfileScreenProps {
+  onNavigateToAvailability?: () => void;
+}
+
+export const ProfileScreen: React.FC<ProfileScreenProps> = ({ onNavigateToAvailability }) => {
+  const { currentUser } = useAuth();
   const {
     faculty,
     pendingSyncCount,
@@ -25,6 +33,16 @@ export const ProfileScreen: React.FC = () => {
     refreshData,
   } = useAttendance();
 
+  const [availabilityType, setAvailabilityType] = React.useState<string>('AVAILABLE');
+
+  React.useEffect(() => {
+    if (currentUser?.staffId) {
+      mockTeachingService.getAvailability(currentUser.staffId).then((avail) => {
+        setAvailabilityType(avail.type);
+      });
+    }
+  }, [currentUser?.staffId]);
+
   const handleSyncPress = async () => {
     const res = await syncNow();
     Alert.alert(res.success ? 'Sync Completed' : 'Sync Status', res.message);
@@ -32,22 +50,27 @@ export const ProfileScreen: React.FC = () => {
 
   const handleResetData = () => {
     Alert.alert(
-      'Reset Demo Data?',
-      'This will reset all sessions, classes, and students back to the initial demo state.',
+      'Reset Demo Data',
+      'This will reset all attendance records to the initial demo state. Continue?',
       [
         { text: 'Cancel', style: 'cancel' },
         {
           text: 'Reset',
           style: 'destructive',
           onPress: async () => {
-            await AttendanceStorage.resetData();
-            await refreshData();
-            Alert.alert('Reset Complete', 'Database restored to initial state.');
-          },
+              await AttendanceStorage.resetData();
+              await refreshData();
+              Alert.alert('Reset Complete', 'Demo data has been restored.');
+            },
         },
       ]
     );
   };
+
+  const fullName = currentUser?.fullName || faculty.fullName;
+  const designation = currentUser?.designation || faculty.title;
+  const departmentName = currentUser?.departmentName || faculty.department;
+  const staffId = currentUser?.staffId || faculty.employeeId;
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
@@ -55,13 +78,57 @@ export const ProfileScreen: React.FC = () => {
       <View style={styles.profileCard}>
         <Image source={{ uri: faculty.avatarUrl }} style={styles.avatar} />
         <View style={styles.profileInfo}>
-          <Text style={styles.name}>{faculty.fullName}</Text>
-          <Text style={styles.title}>{faculty.title}</Text>
-          <Text style={styles.dept}>{faculty.department}</Text>
+          <Text style={styles.name}>{fullName}</Text>
+          <Text style={styles.title}>{designation}</Text>
+          <Text style={styles.dept}>{departmentName}</Text>
           <View style={styles.empBadge}>
-            <Text style={styles.empText}>{faculty.employeeId}</Text>
+            <Text style={styles.empText}>Staff ID: {staffId}</Text>
           </View>
         </View>
+      </View>
+
+      {/* Teaching Availability Section (Requirement 5 & 6) */}
+      <View style={styles.card}>
+        <View style={styles.cardHeader}>
+          <View style={styles.cardTitleRow}>
+            <Ionicons name="calendar-outline" size={20} color={Colors.primary} />
+            <Text style={styles.cardTitle}>Daily Teaching Availability</Text>
+          </View>
+          <Badge
+            label={
+              availabilityType === 'AVAILABLE'
+                ? 'AVAILABLE'
+                : availabilityType === 'FULL_DAY_UNAVAILABLE'
+                ? 'ON LEAVE'
+                : 'PARTIAL LEAVE'
+            }
+            variant={
+              availabilityType === 'AVAILABLE'
+                ? 'success'
+                : availabilityType === 'FULL_DAY_UNAVAILABLE'
+                ? 'danger'
+                : 'warning'
+            }
+            size="sm"
+          />
+        </View>
+
+        <Text style={styles.cardDesc}>
+          {availabilityType === 'AVAILABLE'
+            ? 'You are active for all scheduled teaching slots today. No relief substitution needed.'
+            : 'You have declared unavailability for today. Department HOD has been notified to assign substitute coverage.'}
+        </Text>
+
+        {onNavigateToAvailability && (
+          <TouchableOpacity
+            style={styles.availabilityBtn}
+            onPress={onNavigateToAvailability}
+            activeOpacity={0.8}
+          >
+            <Ionicons name="settings-outline" size={16} color={Colors.primary} style={{ marginRight: 6 }} />
+            <Text style={styles.availabilityBtnText}>Manage Teaching Availability & Leave</Text>
+          </TouchableOpacity>
+        )}
       </View>
 
       {/* Cloud & Supabase Sync Card */}
@@ -338,6 +405,22 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
     color: Colors.absentDark,
+  },
+  availabilityBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 10,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: Colors.primary,
+    backgroundColor: Colors.surfaceSubtle,
+    marginTop: 4,
+  },
+  availabilityBtnText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: Colors.primary,
   },
   resetBtn: {
     backgroundColor: Colors.surfaceSubtle,

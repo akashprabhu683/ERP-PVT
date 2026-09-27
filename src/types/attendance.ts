@@ -1,6 +1,34 @@
 export type AcademicYear = 1 | 2 | 3 | 4;
 
-export type AttendanceStatus = 'P' | 'A';
+export type AttendanceStatus = 'P' | 'A' | 'OD';
+
+export type AcademicStatus =
+  | 'DRAFT'
+  | 'SUBMITTED'
+  | 'REJECTED'
+  | 'RESUBMITTED'
+  | 'ACCEPTED'
+  | 'FINAL';
+
+export type TechnicalSyncStatus =
+  | 'LOCAL'
+  | 'PENDING_SYNC'
+  | 'SYNCED'
+  | 'SYNC_FAILED';
+
+export type PeriodId = 'P1' | 'P2' | 'P3' | 'P4' | 'P5' | 'P6' | 'P7' | 'P8';
+
+export type PeriodType = 'PERIOD' | 'BREAK' | 'LUNCH' | 'BEFORE_HOURS' | 'AFTER_HOURS';
+
+export interface PeriodSlot {
+  id: PeriodId | 'BREAK' | 'LUNCH' | 'BEFORE' | 'AFTER';
+  label: string;
+  name: string;
+  startTime: string; // HH:mm (24h)
+  endTime: string;   // HH:mm (24h)
+  type: PeriodType;
+  periodNumber?: number; // 1 to 8
+}
 
 export interface Department {
   id: string;
@@ -22,7 +50,6 @@ export interface SectionItem {
   studentCount: number;
 }
 
-// Backward-compatibility alias
 export type ClassItem = SectionItem;
 
 export interface Student {
@@ -37,7 +64,7 @@ export interface Student {
   parentPhone: string;
   address?: string;
   avatarUrl: string;
-  classId?: string;      // Optional backwards compatibility
+  classId?: string;
 }
 
 export interface AttendanceRecord {
@@ -49,24 +76,67 @@ export interface AttendanceRecord {
   markedAt: string;
 }
 
+export interface TeachingAssignment {
+  id: string;
+  facultyId: string;
+  facultyName: string;
+  homeDepartmentId: string;
+  homeDepartmentName: string;
+  teachingDepartmentId: string; // May differ from home department! e.g. CSE faculty teaching in ECE
+  teachingDepartmentName: string;
+  year: AcademicYear;
+  section: string;
+  className: string;           // e.g. 'ECE II-A' or 'CSE III-A'
+  subjectCode: string;         // e.g. 'EC8393'
+  subjectName: string;         // e.g. 'Digital Signal Processing'
+  periodId: PeriodId;
+  dayOfWeek: string;           // e.g. 'Monday'
+  room: string;                // e.g. 'ECE Seminar Hall 2'
+  regularFacultyName?: string;
+  isSubstitute?: boolean;
+}
+
 export interface AttendanceSession {
   id: string;
   facultyId: string;
+  facultyName?: string;
+  regularFacultyName?: string;
+  isSubstitute?: boolean;
   departmentId: string;
   departmentName: string;
   year: AcademicYear;
-  section: string;       // e.g. 'A', 'B'
-  sessionDate: string;   // YYYY-MM-DD
-  timeSlot: string;      // e.g. '10:05 AM'
-  status: 'completed' | 'draft';
+  section: string;
+  className?: string;
+  subjectCode?: string;
+  subjectName?: string;
+  periodId?: PeriodId;
+  sessionDate: string;         // YYYY-MM-DD
+  timeSlot: string;            // e.g. '08:30 - 09:20'
+  academicStatus: AcademicStatus;
+  syncStatus: TechnicalSyncStatus;
   totalStudents: number;
   presentCount: number;
   absentCount: number;
+  odCount: number;
+  rejectionReason?: string;
+  hodReviewedAt?: string;
+  hodReviewedBy?: string;
   createdAt: string;
   updatedAt: string;
   records: AttendanceRecord[];
-  classId?: string;      // Optional backwards compatibility
-  className?: string;    // Optional backwards compatibility
+  classId?: string;
+  status?: string;             // Backward compatibility alias for academicStatus
+}
+
+export type AvailabilityType = 'AVAILABLE' | 'FULL_DAY_UNAVAILABLE' | 'PERIODS_UNAVAILABLE';
+
+export interface FacultyAvailability {
+  facultyId: string;
+  date: string;
+  type: AvailabilityType;
+  unavailablePeriods: PeriodId[];
+  notes?: string;
+  updatedAt: string;
 }
 
 export interface ERPAppConfig {

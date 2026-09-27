@@ -1,0 +1,495 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import {
+  TeachingAssignment,
+  AttendanceSession,
+  FacultyAvailability,
+  PeriodId,
+  Student,
+  AttendanceRecord,
+  AcademicStatus,
+} from '../../types/attendance';
+import { AttendanceStorage } from '../attendanceStorage';
+
+const STORAGE_KEYS = {
+  ASSIGNMENTS: '@campus_erp_teaching_assignments_v1',
+  SESSIONS: '@campus_erp_faculty_sessions_v1',
+  AVAILABILITY: '@campus_erp_faculty_availability_v1',
+};
+
+// Initial Realistic Teaching Assignments
+// Note: Includes cross-department teaching (e.g. CSE faculty teaching in ECE department)
+export const INITIAL_TEACHING_ASSIGNMENTS: TeachingAssignment[] = [
+  // Prof. S. Arun Kumar (FAC001) - CSE Faculty
+  {
+    id: 'asg-arun-p1',
+    facultyId: 'FAC001',
+    facultyName: 'Prof. S. Arun Kumar',
+    homeDepartmentId: 'dept-cse',
+    homeDepartmentName: 'Computer Science & Engineering',
+    teachingDepartmentId: 'dept-cse',
+    teachingDepartmentName: 'Computer Science & Engineering',
+    year: 3,
+    section: 'A',
+    className: 'CSE III-A',
+    subjectCode: 'CS8492',
+    subjectName: 'Database Management Systems',
+    periodId: 'P1',
+    dayOfWeek: 'Monday',
+    room: 'Hall 301',
+  },
+  {
+    id: 'asg-arun-p2',
+    facultyId: 'FAC001',
+    facultyName: 'Prof. S. Arun Kumar',
+    homeDepartmentId: 'dept-cse',
+    homeDepartmentName: 'Computer Science & Engineering',
+    // CROSS-DEPARTMENT TEACHING: CSE faculty teaching in ECE!
+    teachingDepartmentId: 'dept-ece',
+    teachingDepartmentName: 'Electronics & Communication Engineering',
+    year: 2,
+    section: 'A',
+    className: 'ECE II-A',
+    subjectCode: 'EC8393',
+    subjectName: 'Computer Architecture & Networks',
+    periodId: 'P2',
+    dayOfWeek: 'Monday',
+    room: 'ECE Seminar Hall 2',
+  },
+  {
+    id: 'asg-arun-p4',
+    facultyId: 'FAC001',
+    facultyName: 'Prof. S. Arun Kumar',
+    homeDepartmentId: 'dept-cse',
+    homeDepartmentName: 'Computer Science & Engineering',
+    teachingDepartmentId: 'dept-cse',
+    teachingDepartmentName: 'Computer Science & Engineering',
+    year: 4,
+    section: 'A',
+    className: 'CSE IV-A',
+    subjectCode: 'CS8791',
+    subjectName: 'Cloud Architecture & DevOps',
+    periodId: 'P4',
+    dayOfWeek: 'Monday',
+    room: 'Hall 401',
+  },
+  {
+    id: 'asg-arun-p6',
+    facultyId: 'FAC001',
+    facultyName: 'Prof. S. Arun Kumar',
+    homeDepartmentId: 'dept-cse',
+    homeDepartmentName: 'Computer Science & Engineering',
+    // CROSS-DEPARTMENT TEACHING: CSE faculty teaching in ECE!
+    teachingDepartmentId: 'dept-ece',
+    teachingDepartmentName: 'Electronics & Communication Engineering',
+    year: 3,
+    section: 'B',
+    className: 'ECE III-B',
+    subjectCode: 'EC8551',
+    subjectName: 'Embedded IoT Systems',
+    periodId: 'P6',
+    dayOfWeek: 'Monday',
+    room: 'Lab ECE-2',
+  },
+
+  // Prof. T. Priya (CC001) - Class Coordinator for CSE III-A
+  {
+    id: 'asg-priya-p1',
+    facultyId: 'CC001',
+    facultyName: 'Prof. T. Priya',
+    homeDepartmentId: 'dept-cse',
+    homeDepartmentName: 'Computer Science & Engineering',
+    teachingDepartmentId: 'dept-cse',
+    teachingDepartmentName: 'Computer Science & Engineering',
+    year: 3,
+    section: 'A',
+    className: 'CSE III-A',
+    subjectCode: 'CS8451',
+    subjectName: 'Operating Systems',
+    periodId: 'P1',
+    dayOfWeek: 'Monday',
+    room: 'Hall 301',
+  },
+  {
+    id: 'asg-priya-p3',
+    facultyId: 'CC001',
+    facultyName: 'Prof. T. Priya',
+    homeDepartmentId: 'dept-cse',
+    homeDepartmentName: 'Computer Science & Engineering',
+    teachingDepartmentId: 'dept-cse',
+    teachingDepartmentName: 'Computer Science & Engineering',
+    year: 3,
+    section: 'A',
+    className: 'CSE III-A',
+    subjectCode: 'CS8461',
+    subjectName: 'Operating Systems Laboratory',
+    periodId: 'P3',
+    dayOfWeek: 'Monday',
+    room: 'Lab CSE-1',
+  },
+  {
+    id: 'asg-priya-p5',
+    facultyId: 'CC001',
+    facultyName: 'Prof. T. Priya',
+    homeDepartmentId: 'dept-cse',
+    homeDepartmentName: 'Computer Science & Engineering',
+    teachingDepartmentId: 'dept-it',
+    teachingDepartmentName: 'Information Technology',
+    year: 2,
+    section: 'A',
+    className: 'IT II-A',
+    subjectCode: 'IT8391',
+    subjectName: 'System Software Fundamentals',
+    periodId: 'P5',
+    dayOfWeek: 'Monday',
+    room: 'Hall 203',
+  },
+];
+
+// Initial Realistic Past Sessions with Full Lifecycle States
+const todayDateStr = new Date().toISOString().split('T')[0];
+
+export const INITIAL_FACULTY_SESSIONS: AttendanceSession[] = [
+  // Today's Accepted Session
+  {
+    id: 'sess-today-p1-arun',
+    facultyId: 'FAC001',
+    facultyName: 'Prof. S. Arun Kumar',
+    departmentId: 'dept-cse',
+    departmentName: 'Computer Science & Engineering',
+    year: 3,
+    section: 'A',
+    className: 'CSE III-A',
+    subjectCode: 'CS8492',
+    subjectName: 'Database Management Systems',
+    periodId: 'P1',
+    sessionDate: todayDateStr,
+    timeSlot: '08:30 - 09:20',
+    academicStatus: 'ACCEPTED',
+    syncStatus: 'SYNCED',
+    totalStudents: 45,
+    presentCount: 40,
+    absentCount: 3,
+    odCount: 2,
+    createdAt: `${todayDateStr}T09:15:00Z`,
+    updatedAt: `${todayDateStr}T09:25:00Z`,
+    records: [],
+  },
+  // Today's REJECTED Session (For testing the correction workflow!)
+  {
+    id: 'sess-today-p2-rejected',
+    facultyId: 'FAC001',
+    facultyName: 'Prof. S. Arun Kumar',
+    departmentId: 'dept-ece',
+    departmentName: 'Electronics & Communication Engineering',
+    year: 2,
+    section: 'A',
+    className: 'ECE II-A',
+    subjectCode: 'EC8393',
+    subjectName: 'Computer Architecture & Networks',
+    periodId: 'P2',
+    sessionDate: todayDateStr,
+    timeSlot: '09:20 - 10:10',
+    academicStatus: 'REJECTED',
+    syncStatus: 'SYNCED',
+    rejectionReason: 'Discrepancy in Roll 014 (Kavitha S): On Duty sports certificate missing in portal. Please mark as Absent or upload OD document and resubmit.',
+    hodReviewedAt: `${todayDateStr}T10:15:00Z`,
+    hodReviewedBy: 'Dr. K. Meenakshi (HOD)',
+    totalStudents: 45,
+    presentCount: 38,
+    absentCount: 5,
+    odCount: 2,
+    createdAt: `${todayDateStr}T10:05:00Z`,
+    updatedAt: `${todayDateStr}T10:15:00Z`,
+    records: [],
+  },
+  // Yesterday's FINAL locked Session
+  {
+    id: 'sess-yesterday-p4-final',
+    facultyId: 'FAC001',
+    facultyName: 'Prof. S. Arun Kumar',
+    departmentId: 'dept-cse',
+    departmentName: 'Computer Science & Engineering',
+    year: 4,
+    section: 'A',
+    className: 'CSE IV-A',
+    subjectCode: 'CS8791',
+    subjectName: 'Cloud Architecture & DevOps',
+    periodId: 'P4',
+    sessionDate: '2026-09-26',
+    timeSlot: '11:15 - 12:00',
+    academicStatus: 'FINAL',
+    syncStatus: 'SYNCED',
+    totalStudents: 45,
+    presentCount: 42,
+    absentCount: 2,
+    odCount: 1,
+    createdAt: '2026-09-26T11:50:00Z',
+    updatedAt: '2026-09-26T13:00:00Z',
+    records: [],
+  },
+  // Session for CC Priya
+  {
+    id: 'sess-priya-p1',
+    facultyId: 'CC001',
+    facultyName: 'Prof. T. Priya',
+    departmentId: 'dept-cse',
+    departmentName: 'Computer Science & Engineering',
+    year: 3,
+    section: 'A',
+    className: 'CSE III-A',
+    subjectCode: 'CS8451',
+    subjectName: 'Operating Systems',
+    periodId: 'P1',
+    sessionDate: todayDateStr,
+    timeSlot: '08:30 - 09:20',
+    academicStatus: 'SUBMITTED',
+    syncStatus: 'SYNCED',
+    totalStudents: 45,
+    presentCount: 43,
+    absentCount: 2,
+    odCount: 0,
+    createdAt: `${todayDateStr}T09:18:00Z`,
+    updatedAt: `${todayDateStr}T09:18:00Z`,
+    records: [],
+  },
+];
+
+type TeachingStateListener = () => void;
+const listeners: Set<TeachingStateListener> = new Set();
+
+class MockTeachingService {
+  private assignments: TeachingAssignment[] = [];
+  private sessions: AttendanceSession[] = [];
+  private availabilityMap: Record<string, FacultyAvailability> = {};
+  private initialized: boolean = false;
+
+  private notify() {
+    listeners.forEach((fn) => fn());
+  }
+
+  subscribe(listener: TeachingStateListener): () => void {
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+  }
+
+  async initialize(): Promise<void> {
+    if (this.initialized) return;
+
+    try {
+      const storedAsg = await AsyncStorage.getItem(STORAGE_KEYS.ASSIGNMENTS);
+      this.assignments = storedAsg ? JSON.parse(storedAsg) : [...INITIAL_TEACHING_ASSIGNMENTS];
+
+      const storedSess = await AsyncStorage.getItem(STORAGE_KEYS.SESSIONS);
+      this.sessions = storedSess ? JSON.parse(storedSess) : [...INITIAL_FACULTY_SESSIONS];
+
+      const storedAvail = await AsyncStorage.getItem(STORAGE_KEYS.AVAILABILITY);
+      this.availabilityMap = storedAvail ? JSON.parse(storedAvail) : {};
+    } catch {
+      this.assignments = [...INITIAL_TEACHING_ASSIGNMENTS];
+      this.sessions = [...INITIAL_FACULTY_SESSIONS];
+      this.availabilityMap = {};
+    }
+
+    this.initialized = true;
+  }
+
+  private async persistSessions(): Promise<void> {
+    try {
+      await AsyncStorage.setItem(STORAGE_KEYS.SESSIONS, JSON.stringify(this.sessions));
+      this.notify();
+    } catch (e) {
+      console.warn('Failed to persist sessions', e);
+    }
+  }
+
+  private async persistAvailability(): Promise<void> {
+    try {
+      await AsyncStorage.setItem(STORAGE_KEYS.AVAILABILITY, JSON.stringify(this.availabilityMap));
+      this.notify();
+    } catch (e) {
+      console.warn('Failed to persist availability', e);
+    }
+  }
+
+  // -------------------------------------------------------------
+  // Teaching Assignments
+  // -------------------------------------------------------------
+
+  async getAssignmentsForFaculty(facultyStaffId: string): Promise<TeachingAssignment[]> {
+    await this.initialize();
+    return this.assignments.filter((a) => a.facultyId === facultyStaffId);
+  }
+
+  async getCurrentAssignmentForPeriod(
+    facultyStaffId: string,
+    periodId: PeriodId
+  ): Promise<TeachingAssignment | null> {
+    await this.initialize();
+    const found = this.assignments.find(
+      (a) => a.facultyId === facultyStaffId && a.periodId === periodId
+    );
+    return found || null;
+  }
+
+  // -------------------------------------------------------------
+  // Faculty Availability
+  // -------------------------------------------------------------
+
+  async getAvailability(facultyStaffId: string, dateStr?: string): Promise<FacultyAvailability> {
+    await this.initialize();
+    const date = dateStr || new Date().toISOString().split('T')[0];
+    const key = `${facultyStaffId}_${date}`;
+
+    if (this.availabilityMap[key]) {
+      return this.availabilityMap[key];
+    }
+
+    return {
+      facultyId: facultyStaffId,
+      date,
+      type: 'AVAILABLE',
+      unavailablePeriods: [],
+      updatedAt: new Date().toISOString(),
+    };
+  }
+
+  async setAvailability(
+    facultyStaffId: string,
+    type: FacultyAvailability['type'],
+    unavailablePeriods: PeriodId[],
+    notes?: string
+  ): Promise<FacultyAvailability> {
+    await this.initialize();
+    const date = new Date().toISOString().split('T')[0];
+    const key = `${facultyStaffId}_${date}`;
+
+    const newRecord: FacultyAvailability = {
+      facultyId: facultyStaffId,
+      date,
+      type,
+      unavailablePeriods: type === 'AVAILABLE' ? [] : type === 'FULL_DAY_UNAVAILABLE' ? ['P1','P2','P3','P4','P5','P6','P7','P8'] : unavailablePeriods,
+      notes,
+      updatedAt: new Date().toISOString(),
+    };
+
+    this.availabilityMap[key] = newRecord;
+    await this.persistAvailability();
+    return newRecord;
+  }
+
+  isPeriodUnavailable(facultyStaffId: string, periodId: PeriodId, dateStr?: string): boolean {
+    const date = dateStr || new Date().toISOString().split('T')[0];
+    const key = `${facultyStaffId}_${date}`;
+    const avail = this.availabilityMap[key];
+    if (!avail || avail.type === 'AVAILABLE') return false;
+    if (avail.type === 'FULL_DAY_UNAVAILABLE') return true;
+    return avail.unavailablePeriods.includes(periodId);
+  }
+
+  // -------------------------------------------------------------
+  // Attendance Sessions & Lifecycle
+  // -------------------------------------------------------------
+
+  async getSessionsForFaculty(facultyStaffId: string): Promise<AttendanceSession[]> {
+    await this.initialize();
+    return this.sessions.filter((s) => s.facultyId === facultyStaffId);
+  }
+
+  async getSessionById(sessionId: string): Promise<AttendanceSession | null> {
+    await this.initialize();
+    return this.sessions.find((s) => s.id === sessionId) || null;
+  }
+
+  async getSessionForAssignmentToday(
+    assignmentId: string,
+    facultyStaffId: string,
+    periodId: PeriodId
+  ): Promise<AttendanceSession | null> {
+    await this.initialize();
+    const today = new Date().toISOString().split('T')[0];
+    return (
+      this.sessions.find(
+        (s) =>
+          s.facultyId === facultyStaffId &&
+          s.sessionDate === today &&
+          s.periodId === periodId
+      ) || null
+    );
+  }
+
+  async submitAttendance(
+    assignment: TeachingAssignment,
+    facultyStaffId: string,
+    facultyName: string,
+    periodId: PeriodId,
+    records: AttendanceRecord[],
+    presentCount: number,
+    absentCount: number,
+    odCount: number,
+    existingSessionId?: string
+  ): Promise<AttendanceSession> {
+    await this.initialize();
+    const today = new Date().toISOString().split('T')[0];
+    const nowIso = new Date().toISOString();
+
+    const existingIndex = existingSessionId
+      ? this.sessions.findIndex((s) => s.id === existingSessionId)
+      : this.sessions.findIndex(
+          (s) =>
+            s.facultyId === facultyStaffId &&
+            s.sessionDate === today &&
+            s.periodId === periodId
+        );
+
+    // Determine lifecycle state transition
+    let academicStatus: AcademicStatus = 'SUBMITTED';
+    if (existingIndex !== -1 && this.sessions[existingIndex].academicStatus === 'REJECTED') {
+      academicStatus = 'RESUBMITTED';
+    }
+
+    const session: AttendanceSession = {
+      id: existingIndex !== -1 ? this.sessions[existingIndex].id : `sess-${Date.now()}`,
+      facultyId: facultyStaffId,
+      facultyName,
+      departmentId: assignment.teachingDepartmentId,
+      departmentName: assignment.teachingDepartmentName,
+      year: assignment.year,
+      section: assignment.section,
+      className: assignment.className,
+      subjectCode: assignment.subjectCode,
+      subjectName: assignment.subjectName,
+      periodId,
+      sessionDate: today,
+      timeSlot: `${assignment.periodId} (College Schedule)`,
+      academicStatus,
+      syncStatus: 'SYNCED', // Simulated immediate cloud sync
+      totalStudents: records.length,
+      presentCount,
+      absentCount,
+      odCount,
+      rejectionReason: undefined, // Cleared upon resubmission
+      createdAt: existingIndex !== -1 ? this.sessions[existingIndex].createdAt : nowIso,
+      updatedAt: nowIso,
+      records,
+    };
+
+    if (existingIndex !== -1) {
+      this.sessions[existingIndex] = session;
+    } else {
+      this.sessions.unshift(session);
+    }
+
+    await this.persistSessions();
+    return session;
+  }
+
+  async getStudentsForAssignment(assignment: TeachingAssignment): Promise<Student[]> {
+    return AttendanceStorage.getStudentsForSection(
+      assignment.teachingDepartmentId,
+      assignment.year,
+      assignment.section
+    );
+  }
+}
+
+export const mockTeachingService = new MockTeachingService();

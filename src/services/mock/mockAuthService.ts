@@ -9,7 +9,7 @@ class MockAuthService {
   private users: User[] = [];
   private initialized: boolean = false;
 
-  private async initialize() {
+  async initialize() {
     if (this.initialized) return;
     try {
       const stored = await AsyncStorage.getItem(USERS_STORAGE_KEY);

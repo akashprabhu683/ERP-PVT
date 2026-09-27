@@ -6,6 +6,7 @@ type BadgeVariant =
   | 'primary'
   | 'success'
   | 'danger'
+  | 'error'
   | 'warning'
   | 'info'
   | 'neutral'
@@ -31,6 +32,7 @@ export const Badge: React.FC<BadgeProps> = ({
       case 'success':
         return { bg: Colors.presentSoft, text: Colors.presentDark, border: Colors.presentBorder };
       case 'danger':
+      case 'error':
         return { bg: Colors.absentSoft, text: Colors.absentDark, border: Colors.absentBorder };
       case 'warning':
         return { bg: Colors.pendingSoft, text: Colors.pending, border: Colors.pendingBorder };

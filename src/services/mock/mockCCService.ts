@@ -1,0 +1,703 @@
+/**
+ * mockCCService.ts
+ * Centralized mock service for all CC-specific operations.
+ * Uses AsyncStorage for persistence across hot-reloads.
+ * Business logic lives here — screens stay thin.
+ */
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import {
+  CCAssignment,
+  ClassMembership,
+  TransferRequest,
+  TransferStatus,
+  CCEditAllowance,
+  CCAttendanceEdit,
+  ImportedStudentRow,
+  ImportSession,
+  ImportSessionStatus,
+  ImportRowStatus,
+} from '../../types/cc';
+import { Student, AttendanceRecord, AttendanceStatus, AcademicYear } from '../../types/attendance';
+import { AttendanceStorage } from '../attendanceStorage';
+import { mockTeachingService } from './mockTeachingService';
+
+const KEYS = {
+  CC_ASSIGNMENTS: '@campus_cc_assignments_v1',
+  MEMBERSHIPS: '@campus_cc_memberships_v1',
+  TRANSFERS: '@campus_cc_transfers_v1',
+  EDIT_ALLOWANCES: '@campus_cc_edit_allowances_v1',
+  IMPORT_SESSIONS: '@campus_cc_import_sessions_v1',
+};
+
+// ─── Seed Data ────────────────────────────────────────────────────────────────
+
+export const INITIAL_CC_ASSIGNMENTS: CCAssignment[] = [
+  {
+    id: 'cc-asg-001',
+    facultyId: 'CC001',
+    facultyName: 'Prof. T. Priya',
+    departmentId: 'dept-cse',
+    departmentName: 'Computer Science & Engineering',
+    year: 3,
+    section: 'A',
+    classLabel: 'CSE III-A',
+    sectionId: 'sec-3-dept-cse-a',
+    isActive: true,
+    assignedAt: '2026-06-01T08:00:00Z',
+  },
+];
+
+// Pre-seeded mock transfer requests (for demo)
+const todayStr = new Date().toISOString().split('T')[0];
+const yesterdayStr = new Date(Date.now() - 86400000).toISOString().split('T')[0];
+
+const INITIAL_TRANSFERS: TransferRequest[] = [
+  {
+    id: 'txfr-001',
+    studentId: 'stud-sec-3-dept-cse-a-5',
+    studentName: 'Kavitha S.',
+    regNo: '710019104005',
+    fromSectionId: 'sec-3-dept-cse-a',
+    fromClassLabel: 'CSE III-A',
+    fromDepartmentId: 'dept-cse',
+    fromYear: 3,
+    fromSection: 'A',
+    toSectionId: 'sec-3-dept-cse-b',
+    toClassLabel: 'CSE III-B',
+    toDepartmentId: 'dept-cse',
+    toYear: 3,
+    toSection: 'B',
+    reason: 'Student requested transfer to join sibling\'s section for carpool convenience.',
+    status: 'APPROVED',
+    requestedBy: 'CC001',
+    requestedAt: `${yesterdayStr}T09:00:00Z`,
+    reviewedBy: 'Dr. K. Meenakshi (HOD)',
+    reviewedAt: `${yesterdayStr}T14:30:00Z`,
+    effectiveDate: todayStr,
+  },
+  {
+    id: 'txfr-002',
+    studentId: 'stud-sec-3-dept-cse-a-12',
+    studentName: 'Arun Raj P.',
+    regNo: '710019104012',
+    fromSectionId: 'sec-3-dept-cse-a',
+    fromClassLabel: 'CSE III-A',
+    fromDepartmentId: 'dept-cse',
+    fromYear: 3,
+    fromSection: 'A',
+    toSectionId: 'sec-3-dept-cse-b',
+    toClassLabel: 'CSE III-B',
+    toDepartmentId: 'dept-cse',
+    toYear: 3,
+    toSection: 'B',
+    reason: 'Timetable conflict with extra-curricular activities managed by Section B coordinator.',
+    status: 'PENDING',
+    requestedBy: 'CC001',
+    requestedAt: `${todayStr}T08:15:00Z`,
+  },
+  {
+    id: 'txfr-003',
+    studentId: 'stud-sec-3-dept-cse-a-20',
+    studentName: 'Deepika M.',
+    regNo: '710019104020',
+    fromSectionId: 'sec-3-dept-cse-a',
+    fromClassLabel: 'CSE III-A',
+    fromDepartmentId: 'dept-cse',
+    fromYear: 3,
+    fromSection: 'A',
+    toSectionId: 'sec-3-dept-cse-b',
+    toClassLabel: 'CSE III-B',
+    toDepartmentId: 'dept-cse',
+    toYear: 3,
+    toSection: 'B',
+    reason: 'Medical reason — recommended by college counsellor.',
+    status: 'REJECTED',
+    requestedBy: 'CC001',
+    requestedAt: `${yesterdayStr}T11:00:00Z`,
+    reviewedBy: 'Dr. K. Meenakshi (HOD)',
+    reviewedAt: `${yesterdayStr}T16:00:00Z`,
+    rejectionReason: 'Insufficient supporting documentation. Please submit doctor\'s certificate via official portal before re-applying.',
+  },
+];
+
+// ─── Service Class ─────────────────────────────────────────────────────────────
+
+type Listener = () => void;
+const listeners: Set<Listener> = new Set();
+
+class MockCCService {
+  private assignments: CCAssignment[] = [];
+  private memberships: ClassMembership[] = [];
+  private transfers: TransferRequest[] = [];
+  private editAllowances: Record<string, CCEditAllowance> = {};
+  private importSessions: ImportSession[] = [];
+  private initialized = false;
+
+  private notify() {
+    listeners.forEach((fn) => fn());
+  }
+
+  subscribe(listener: Listener): () => void {
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+  }
+
+  async initialize(): Promise<void> {
+    if (this.initialized) return;
+    try {
+      const [asgRaw, memRaw, txfrRaw, allowRaw, impRaw] = await Promise.all([
+        AsyncStorage.getItem(KEYS.CC_ASSIGNMENTS),
+        AsyncStorage.getItem(KEYS.MEMBERSHIPS),
+        AsyncStorage.getItem(KEYS.TRANSFERS),
+        AsyncStorage.getItem(KEYS.EDIT_ALLOWANCES),
+        AsyncStorage.getItem(KEYS.IMPORT_SESSIONS),
+      ]);
+      this.assignments = asgRaw ? JSON.parse(asgRaw) : [...INITIAL_CC_ASSIGNMENTS];
+      this.memberships = memRaw ? JSON.parse(memRaw) : [];
+      this.transfers = txfrRaw ? JSON.parse(txfrRaw) : [...INITIAL_TRANSFERS];
+      this.editAllowances = allowRaw ? JSON.parse(allowRaw) : {};
+      this.importSessions = impRaw ? JSON.parse(impRaw) : [];
+    } catch {
+      this.assignments = [...INITIAL_CC_ASSIGNMENTS];
+      this.memberships = [];
+      this.transfers = [...INITIAL_TRANSFERS];
+      this.editAllowances = {};
+      this.importSessions = [];
+    }
+    this.initialized = true;
+  }
+
+  private async persist(): Promise<void> {
+    try {
+      await Promise.all([
+        AsyncStorage.setItem(KEYS.CC_ASSIGNMENTS, JSON.stringify(this.assignments)),
+        AsyncStorage.setItem(KEYS.MEMBERSHIPS, JSON.stringify(this.memberships)),
+        AsyncStorage.setItem(KEYS.TRANSFERS, JSON.stringify(this.transfers)),
+        AsyncStorage.setItem(KEYS.EDIT_ALLOWANCES, JSON.stringify(this.editAllowances)),
+        AsyncStorage.setItem(KEYS.IMPORT_SESSIONS, JSON.stringify(this.importSessions)),
+      ]);
+      this.notify();
+    } catch (e) {
+      console.warn('[mockCCService] Persist failed', e);
+    }
+  }
+
+  // ─── CC Assignments ─────────────────────────────────────────────────────────
+
+  async getAssignmentsForCC(facultyId: string): Promise<CCAssignment[]> {
+    await this.initialize();
+    return this.assignments.filter((a) => a.facultyId === facultyId && a.isActive);
+  }
+
+  async isAuthorizedForSection(facultyId: string, sectionId: string): Promise<boolean> {
+    await this.initialize();
+    return this.assignments.some(
+      (a) => a.facultyId === facultyId && a.sectionId === sectionId && a.isActive
+    );
+  }
+
+  // ─── Class Roster ───────────────────────────────────────────────────────────
+
+  /**
+   * Returns students for a section from AttendanceStorage, merged with membership overrides.
+   * Membership.isActive = false suppresses the student (deactivated but history preserved).
+   */
+  async getRosterForSection(sectionId: string): Promise<Array<Student & { membershipActive: boolean; membershipId?: string }>> {
+    await this.initialize();
+
+    // Parse the sectionId format: sec-{year}-{deptId}-{section}
+    const parts = sectionId.split('-');
+    // e.g. sec-3-dept-cse-a  → year=3, deptId=dept-cse, section=A
+    const year = parseInt(parts[1]) as AcademicYear;
+    const section = parts[parts.length - 1].toUpperCase();
+    const deptId = parts.slice(2, parts.length - 1).join('-'); // e.g. dept-cse
+
+
+    const students = await AttendanceStorage.getStudentsForSection(deptId, year, section);
+
+    return students.map((stu) => {
+      const mem = this.memberships.find(
+        (m) => m.studentId === stu.id && m.sectionId === sectionId
+      );
+      return {
+        ...stu,
+        membershipActive: mem ? mem.isActive : true, // Default = active
+        membershipId: mem?.id,
+      };
+    });
+  }
+
+  /**
+   * Deactivates a student from active roster (preserves history).
+   * Guards: CC must own the section.
+   */
+  async deactivateStudent(
+    facultyId: string,
+    sectionId: string,
+    studentId: string,
+    studentName: string,
+    notes?: string
+  ): Promise<ClassMembership> {
+    await this.initialize();
+
+    const authorized = await this.isAuthorizedForSection(facultyId, sectionId);
+    if (!authorized) throw new Error('Permission denied: Not your assigned class.');
+
+    const existing = this.memberships.find(
+      (m) => m.studentId === studentId && m.sectionId === sectionId
+    );
+
+    if (existing) {
+      existing.isActive = false;
+      existing.leftAt = new Date().toISOString();
+      existing.changeReason = 'CC_DEACTIVATED';
+      existing.changedBy = facultyId;
+      existing.notes = notes;
+      await this.persist();
+      return existing;
+    }
+
+    // Parse sectionId to get metadata
+    const parts = sectionId.split('-');
+    const year = parseInt(parts[1]) as AcademicYear;
+    const section = parts[parts.length - 1].toUpperCase();
+    const deptId = parts.slice(2, parts.length - 1).join('-');
+
+    const asg = this.assignments.find((a) => a.sectionId === sectionId);
+    const mem: ClassMembership = {
+      id: `mem-${Date.now()}-${studentId}`,
+      studentId,
+      sectionId,
+      classLabel: asg?.classLabel || sectionId,
+      departmentId: deptId,
+      departmentName: asg?.departmentName || '',
+      year,
+      section,
+      isActive: false,
+      joinedAt: new Date(Date.now() - 86400000 * 60).toISOString(), // ~2 months ago
+      leftAt: new Date().toISOString(),
+      changeReason: 'CC_DEACTIVATED',
+      changedBy: facultyId,
+      notes,
+    };
+    this.memberships.push(mem);
+    await this.persist();
+    return mem;
+  }
+
+  /**
+   * Re-activates a previously deactivated student.
+   */
+  async reactivateStudent(
+    facultyId: string,
+    sectionId: string,
+    studentId: string
+  ): Promise<void> {
+    await this.initialize();
+    const authorized = await this.isAuthorizedForSection(facultyId, sectionId);
+    if (!authorized) throw new Error('Permission denied: Not your assigned class.');
+
+    const mem = this.memberships.find(
+      (m) => m.studentId === studentId && m.sectionId === sectionId
+    );
+    if (mem) {
+      mem.isActive = true;
+      mem.leftAt = undefined;
+      mem.changeReason = 'CC_ADDED';
+      mem.changedBy = facultyId;
+      await this.persist();
+    }
+  }
+
+  /**
+   * Adds a new individual student to the section.
+   * Guards: CC must own the section. RegNo must be unique within section.
+   */
+  async addStudentToSection(
+    facultyId: string,
+    sectionId: string,
+    studentData: {
+      regNo: string;
+      fullName: string;
+      email: string;
+      phone: string;
+      parentPhone: string;
+    }
+  ): Promise<Student> {
+    await this.initialize();
+    const authorized = await this.isAuthorizedForSection(facultyId, sectionId);
+    if (!authorized) throw new Error('Permission denied: Not your assigned class.');
+
+    // Parse sectionId
+    const parts = sectionId.split('-');
+    const year = parseInt(parts[1]) as AcademicYear;
+    const section = parts[parts.length - 1].toUpperCase();
+    const deptId = parts.slice(2, parts.length - 1).join('-');
+
+    const existing = await AttendanceStorage.getStudentsForSection(deptId, year, section);
+    const dup = existing.find(
+      (s) => s.regNo.replace(/\s/g, '').toUpperCase() === studentData.regNo.replace(/\s/g, '').toUpperCase()
+    );
+    if (dup) throw new Error(`Register number "${studentData.regNo}" already exists in this section.`);
+
+    const newStudent: Student = {
+      id: `stud-${sectionId}-${Date.now()}`,
+      departmentId: deptId,
+      year,
+      section,
+      regNo: studentData.regNo.trim().toUpperCase(),
+      fullName: studentData.fullName.trim(),
+      email: studentData.email.trim().toLowerCase(),
+      phone: studentData.phone.trim(),
+      parentPhone: studentData.parentPhone.trim(),
+      avatarUrl: `https://ui-avatars.com/api/?name=${encodeURIComponent(studentData.fullName)}&background=1E3A8A&color=fff&size=128`,
+      classId: sectionId,
+    };
+
+    // Persist to AttendanceStorage's student map
+    await this._appendStudentToSection(deptId, year, section, newStudent);
+
+    // Create membership record
+    const asg = this.assignments.find((a) => a.sectionId === sectionId);
+    const mem: ClassMembership = {
+      id: `mem-${Date.now()}`,
+      studentId: newStudent.id,
+      sectionId,
+      classLabel: asg?.classLabel || sectionId,
+      departmentId: deptId,
+      departmentName: asg?.departmentName || '',
+      year,
+      section,
+      isActive: true,
+      joinedAt: new Date().toISOString(),
+      changeReason: 'CC_ADDED',
+      changedBy: facultyId,
+    };
+    this.memberships.push(mem);
+    await this.persist();
+    return newStudent;
+  }
+
+  private async _appendStudentToSection(
+    deptId: string,
+    year: AcademicYear,
+    section: string,
+    student: Student
+  ): Promise<void> {
+    const existing = await AttendanceStorage.getStudentsForSection(deptId, year, section);
+    // Directly write to AsyncStorage via AttendanceStorage keys
+    const key = `sec-${year}-${deptId}-${section}`.toLowerCase();
+    const stored = await AsyncStorage.getItem('@erp_students_map_v1');
+    const map: Record<string, Student[]> = stored ? JSON.parse(stored) : {};
+    const current = map[key] || existing;
+    map[key] = [...current, student];
+    await AsyncStorage.setItem('@erp_students_map_v1', JSON.stringify(map));
+  }
+
+  // ─── Transfers ──────────────────────────────────────────────────────────────
+
+  async getTransfersForCC(facultyId: string): Promise<TransferRequest[]> {
+    await this.initialize();
+    return this.transfers.filter((t) => t.requestedBy === facultyId);
+  }
+
+  async getTransfersForSection(sectionId: string): Promise<TransferRequest[]> {
+    await this.initialize();
+    return this.transfers.filter(
+      (t) => t.fromSectionId === sectionId || t.toSectionId === sectionId
+    );
+  }
+
+  async submitTransferRequest(
+    facultyId: string,
+    payload: {
+      studentId: string;
+      studentName: string;
+      regNo: string;
+      fromSectionId: string;
+      fromClassLabel: string;
+      fromDepartmentId: string;
+      fromYear: AcademicYear;
+      fromSection: string;
+      toSectionId: string;
+      toClassLabel: string;
+      toDepartmentId: string;
+      toYear: AcademicYear;
+      toSection: string;
+      reason: string;
+    }
+  ): Promise<TransferRequest> {
+    await this.initialize();
+
+    const authorized = await this.isAuthorizedForSection(facultyId, payload.fromSectionId);
+    if (!authorized) throw new Error('Permission denied: Not your assigned class.');
+
+    // Only one PENDING request per student at a time
+    const pending = this.transfers.find(
+      (t) => t.studentId === payload.studentId && t.status === 'PENDING'
+    );
+    if (pending) throw new Error('A pending transfer request already exists for this student.');
+
+    const txfr: TransferRequest = {
+      id: `txfr-${Date.now()}`,
+      ...payload,
+      status: 'PENDING',
+      requestedBy: facultyId,
+      requestedAt: new Date().toISOString(),
+    };
+    this.transfers.unshift(txfr);
+    await this.persist();
+    return txfr;
+  }
+
+  /**
+   * Mock HOD decision on a transfer.
+   * Clearly labelled as simulated mock behaviour.
+   */
+  async simulateHODDecision(
+    transferId: string,
+    decision: TransferStatus,
+    opts: { effectiveDate?: string; rejectionReason?: string }
+  ): Promise<TransferRequest> {
+    await this.initialize();
+    const idx = this.transfers.findIndex((t) => t.id === transferId);
+    if (idx === -1) throw new Error('Transfer request not found.');
+
+    const now = new Date().toISOString();
+    this.transfers[idx] = {
+      ...this.transfers[idx],
+      status: decision,
+      reviewedBy: 'Dr. K. Meenakshi (HOD) [SIMULATED]',
+      reviewedAt: now,
+      effectiveDate: decision === 'APPROVED' ? opts.effectiveDate : undefined,
+      rejectionReason: decision === 'REJECTED' ? opts.rejectionReason : undefined,
+    };
+    await this.persist();
+    return this.transfers[idx];
+  }
+
+  // ─── CC Attendance Edit Allowance ───────────────────────────────────────────
+
+  /**
+   * Returns or initialises the edit allowance record for a session.
+   * Max 2 CC edits per session; same-value changes are free.
+   */
+  async getEditAllowance(sessionId: string): Promise<CCEditAllowance> {
+    await this.initialize();
+    if (!this.editAllowances[sessionId]) {
+      this.editAllowances[sessionId] = {
+        sessionId,
+        maxEdits: 2,
+        usedEdits: 0,
+        editsHistory: [],
+      };
+    }
+    return this.editAllowances[sessionId];
+  }
+
+  /**
+   * Records a CC attendance edit.
+   * - If fromStatus === toStatus: records it but does NOT consume edit count.
+   * - Throws if allowance exhausted.
+   * - Throws if CC doesn't own the session's section (checked by caller via isAuthorizedForSection).
+   */
+  async recordCCEdit(
+    facultyId: string,
+    sessionId: string,
+    studentId: string,
+    fromStatus: AttendanceStatus,
+    toStatus: AttendanceStatus
+  ): Promise<CCEditAllowance> {
+    await this.initialize();
+    const allowance = await this.getEditAllowance(sessionId);
+    const isSameValue = fromStatus === toStatus;
+
+    if (!isSameValue && allowance.usedEdits >= allowance.maxEdits) {
+      throw new Error(
+        `Edit limit reached (${allowance.maxEdits}/${allowance.maxEdits}). This session is locked for further CC edits.`
+      );
+    }
+
+    const edit: CCAttendanceEdit = {
+      id: `edit-${Date.now()}`,
+      sessionId,
+      studentId,
+      editedBy: facultyId,
+      editedAt: new Date().toISOString(),
+      fromStatus,
+      toStatus,
+      isSameValue,
+    };
+
+    if (!isSameValue) allowance.usedEdits += 1;
+    allowance.editsHistory.push(edit);
+    this.editAllowances[sessionId] = allowance;
+    await this.persist();
+    return allowance;
+  }
+
+  async canCCEdit(sessionId: string): Promise<{ allowed: boolean; remaining: number }> {
+    await this.initialize();
+    const allowance = await this.getEditAllowance(sessionId);
+    const remaining = allowance.maxEdits - allowance.usedEdits;
+    return { allowed: remaining > 0, remaining };
+  }
+
+  // ─── Excel Import ───────────────────────────────────────────────────────────
+
+  static readonly EXPECTED_COLUMNS = ['RegNo', 'FullName', 'Email', 'Phone', 'ParentPhone'];
+
+  /**
+   * Validates and previews mock student data rows.
+   * In production, these rows would come from parsing an uploaded .xlsx file.
+   * Here, we accept raw row arrays from a mock file selection.
+   */
+  async previewImport(
+    facultyId: string,
+    sectionId: string,
+    classLabel: string,
+    rawRows: Array<Record<string, string>>
+  ): Promise<ImportSession> {
+    await this.initialize();
+    const authorized = await this.isAuthorizedForSection(facultyId, sectionId);
+    if (!authorized) throw new Error('Permission denied: Not your assigned class.');
+
+    // Parse sectionId
+    const parts = sectionId.split('-');
+    const year = parseInt(parts[1]) as AcademicYear;
+    const deptId = `${parts[2]}-${parts[3]}`;
+    const section = parts[4].toUpperCase();
+
+    const existingStudents = await AttendanceStorage.getStudentsForSection(deptId, year, section);
+    const existingRegNos = new Set(existingStudents.map((s) => s.regNo.replace(/\s/g, '').toUpperCase()));
+    const seenRegNos = new Set<string>();
+
+    const rows: ImportedStudentRow[] = rawRows.map((raw, idx) => {
+      const errors: string[] = [];
+      const regNo = (raw['RegNo'] || raw['regNo'] || raw['REG_NO'] || '').trim().toUpperCase();
+      const fullName = (raw['FullName'] || raw['fullName'] || raw['FULL_NAME'] || '').trim();
+      const email = (raw['Email'] || raw['email'] || '').trim().toLowerCase();
+      const phone = (raw['Phone'] || raw['phone'] || '').trim();
+      const parentPhone = (raw['ParentPhone'] || raw['parentPhone'] || '').trim();
+
+      if (!regNo) errors.push('Register number is required.');
+      if (!fullName) errors.push('Full name is required.');
+      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.push('Invalid email format.');
+
+      let status: ImportRowStatus = 'VALID';
+      if (errors.length > 0) {
+        status = 'INVALID';
+      } else if (existingRegNos.has(regNo) || seenRegNos.has(regNo)) {
+        status = 'DUPLICATE';
+        errors.push(`Register number "${regNo}" is already in the section or duplicated in this file.`);
+      }
+
+      if (regNo) seenRegNos.add(regNo);
+
+      return {
+        rowIndex: idx + 1,
+        regNo,
+        fullName,
+        email,
+        phone,
+        parentPhone,
+        status,
+        errors,
+      };
+    });
+
+    const validRows = rows.filter((r) => r.status === 'VALID').length;
+    const invalidRows = rows.filter((r) => r.status === 'INVALID').length;
+    const duplicateRows = rows.filter((r) => r.status === 'DUPLICATE').length;
+
+    const session: ImportSession = {
+      id: `imp-${Date.now()}`,
+      sectionId,
+      classLabel,
+      totalRows: rows.length,
+      validRows,
+      invalidRows,
+      duplicateRows,
+      rows,
+      importedBy: facultyId,
+      status: 'PREVIEWING',
+    };
+
+    this.importSessions.unshift(session);
+    await this.persist();
+    return session;
+  }
+
+  /**
+   * Confirms and imports all VALID rows from a preview session.
+   */
+  async confirmImport(facultyId: string, importSessionId: string): Promise<{ imported: number }> {
+    await this.initialize();
+    const session = this.importSessions.find((s) => s.id === importSessionId);
+    if (!session) throw new Error('Import session not found.');
+    if (session.importedBy !== facultyId) throw new Error('Permission denied.');
+
+    session.status = 'IMPORTING';
+    const validRows = session.rows.filter((r) => r.status === 'VALID');
+
+    for (const row of validRows) {
+      try {
+        await this.addStudentToSection(facultyId, session.sectionId, {
+          regNo: row.regNo,
+          fullName: row.fullName,
+          email: row.email || `${row.regNo.toLowerCase()}@student.college.edu`,
+          phone: row.phone || '0000000000',
+          parentPhone: row.parentPhone || '0000000000',
+        });
+      } catch {
+        // Duplicate/error during actual insert — mark as failed silently
+        row.status = 'INVALID';
+        row.errors.push('Failed to insert during confirmation.');
+      }
+    }
+
+    session.status = 'DONE';
+    session.importedAt = new Date().toISOString();
+    await this.persist();
+    return { imported: validRows.length };
+  }
+
+  async getImportHistory(facultyId: string): Promise<ImportSession[]> {
+    await this.initialize();
+    return this.importSessions.filter((s) => s.importedBy === facultyId);
+  }
+
+  // ─── CC Morning Attendance Eligibility ─────────────────────────────────────
+
+  /**
+   * Checks whether the CC is eligible to mark morning (P1) attendance
+   * for their assigned section RIGHT NOW, based on period config.
+   * Uses PeriodScheduleService — never hard-coded times.
+   */
+  isMorningAttendanceEligible(
+    facultyId: string,
+    assignment: CCAssignment,
+    currentPeriodId: string | undefined
+  ): boolean {
+    if (!currentPeriodId) return false;
+    // Eligibility: current period is P1 and faculty owns the section
+    const owned = this.assignments.some(
+      (a) => a.facultyId === facultyId && a.sectionId === assignment.sectionId && a.isActive
+    );
+    return owned && currentPeriodId === 'P1';
+  }
+
+  // ─── Utility ─────────────────────────────────────────────────────────────────
+
+  async resetToDefaults(): Promise<void> {
+    this.assignments = [...INITIAL_CC_ASSIGNMENTS];
+    this.memberships = [];
+    this.transfers = [...INITIAL_TRANSFERS];
+    this.editAllowances = {};
+    this.importSessions = [];
+    this.initialized = false;
+    await this.persist();
+  }
+}
+
+export const mockCCService = new MockCCService();

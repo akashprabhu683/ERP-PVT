@@ -9,8 +9,11 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../theme/colors';
 import { useAttendance } from '../context/AttendanceContext';
+import { useAuth } from '../context/AuthContext';
 import { SessionDetailModal } from './SessionDetailModal';
 import { AttendanceSession } from '../types/attendance';
+import { Badge } from '../components/common/Badge';
+import { isActiveClassCoordinator } from '../utils/permissions';
 
 interface HomeScreenProps {
   onNavigateToAttendance: () => void;
@@ -18,7 +21,12 @@ interface HomeScreenProps {
 
 export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigateToAttendance }) => {
   const { faculty, todaySessions } = useAttendance();
+  const { currentUser } = useAuth();
   const [selectedSession, setSelectedSession] = useState<AttendanceSession | null>(null);
+
+  const isCC = isActiveClassCoordinator(currentUser);
+  const facultyName = currentUser?.fullName || faculty.fullName;
+  const departmentName = currentUser?.departmentName || faculty.department;
 
   const getGreeting = () => {
     const hour = new Date().getHours();
@@ -38,16 +46,46 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigateToAttendance }
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       {/* Top Identity Header */}
       <View style={styles.header}>
-        <View style={styles.campusBadge}>
-          <Ionicons name="business" size={14} color={Colors.primary} style={{ marginRight: 6 }} />
-          <Text style={styles.campusBadgeText}>CAMPUS ERP</Text>
+        <View style={styles.headerBadgeRow}>
+          <View style={styles.campusBadge}>
+            <Ionicons name="business" size={14} color={Colors.primary} style={{ marginRight: 6 }} />
+            <Text style={styles.campusBadgeText}>CAMPUS ERP</Text>
+          </View>
+          {isCC && <Badge label={`CC • ${currentUser?.ccClassId || 'CSE III-A'}`} variant="success" size="sm" />}
         </View>
 
         <Text style={styles.greeting}>{getGreeting()},</Text>
-        <Text style={styles.facultyName}>{faculty.fullName}</Text>
-        <Text style={styles.departmentName}>{faculty.department}</Text>
+        <Text style={styles.facultyName}>{facultyName}</Text>
+        <Text style={styles.departmentName}>{departmentName}</Text>
         <Text style={styles.dateText}>📅 {formattedDate}</Text>
       </View>
+
+      {/* Class Coordinator Active Duty Banner (Requirement 3) */}
+      {isCC && (
+        <View style={styles.ccDutyCard}>
+          <View style={styles.ccDutyHeader}>
+            <View style={styles.ccDutyIcon}>
+              <Ionicons name="ribbon" size={20} color={Colors.presentDark} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.ccDutyTitle}>Class Coordinator Assignment</Text>
+              <Text style={styles.ccDutySub}>Coordinating Batch: {currentUser?.ccClassId || 'CSE III-A'}</Text>
+            </View>
+            <Badge label="ACTIVE DUTY" variant="success" size="sm" />
+          </View>
+          <Text style={styles.ccDutyDesc}>
+            You are assigned as Class Coordinator for {currentUser?.ccClassId || 'CSE III-A'}. Monitor daily first-hour roll calls, track student leave, and submit condonation reports.
+          </Text>
+          <TouchableOpacity
+            style={styles.ccDutyBtn}
+            onPress={onNavigateToAttendance}
+            activeOpacity={0.8}
+          >
+            <Ionicons name="checkbox-outline" size={16} color={Colors.presentDark} style={{ marginRight: 6 }} />
+            <Text style={styles.ccDutyBtnText}>Take Attendance for {currentUser?.ccClassId || 'CSE III-A'}</Text>
+          </TouchableOpacity>
+        </View>
+      )}
 
       {/* Hero Action Card */}
       <View style={styles.heroCard}>
@@ -383,4 +421,67 @@ const styles = StyleSheet.create({
     color: Colors.primary,
     marginRight: 2,
   },
+  headerBadgeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 6,
+  },
+  ccDutyCard: {
+    backgroundColor: '#F0FDF4',
+    borderRadius: 16,
+    borderWidth: 1.5,
+    borderColor: Colors.presentBorder,
+    padding: 16,
+    marginBottom: 16,
+  },
+  ccDutyHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginBottom: 8,
+  },
+  ccDutyIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: Colors.presentSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  ccDutyTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: Colors.text,
+  },
+  ccDutySub: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: Colors.presentDark,
+  },
+  ccDutyDesc: {
+    fontSize: 12,
+    color: Colors.textSecondary,
+    lineHeight: 18,
+    marginBottom: 12,
+  },
+  ccDutyBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.presentBorder,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderRadius: 10,
+  },
+  ccDutyBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: Colors.presentDark,
+  },
 });
+
+export const FacultyHomeScreen = HomeScreen;
+
