@@ -58,21 +58,20 @@ export const CCAttendanceOversightScreen: React.FC = () => {
       const asgs = await mockCCService.getAssignmentsForCC(currentUser.staffId);
       setAssignments(asgs);
 
-      // Get all sessions across all sessions store, filter to CC's assigned sections
-      const allSessions = await mockTeachingService.getSessionsForFaculty(currentUser.staffId);
-
-      // Also gather sessions for the assigned classes (where other faculty taught)
-      const assignedSectionIds = asgs.map((a) => a.sectionId);
-      // Fetch all sessions from teaching service by initializing it
-      const allStoredSessions: AttendanceSession[] = [];
+      // Get all sessions from the shared teaching service (single source of truth)
+      const allSessions = await mockTeachingService.getAllSessions();
       const sids = new Set<string>();
+      const allStoredSessions: AttendanceSession[] = [];
+
+      // Include all sessions belonging to the CC's assigned classes
       for (const s of allSessions) {
-        if (!sids.has(s.id)) { sids.add(s.id); allStoredSessions.push(s); }
-      }
-      // Include sessions matching assigned class (for oversight of all teachers in the class)
-      const extraSessions = await getSessionsForSections(asgs);
-      for (const s of extraSessions) {
-        if (!sids.has(s.id)) { sids.add(s.id); allStoredSessions.push(s); }
+        const matchesCC = asgs.some(
+          (a) => s.year === a.year && s.section === a.section && s.departmentId === a.departmentId
+        );
+        if (matchesCC && !sids.has(s.id)) {
+          sids.add(s.id);
+          allStoredSessions.push(s);
+        }
       }
 
       setSessions(allStoredSessions.sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
@@ -80,6 +79,7 @@ export const CCAttendanceOversightScreen: React.FC = () => {
       setLoading(false);
     }
   }, [currentUser?.staffId]);
+
 
   useEffect(() => {
     loadData();
@@ -162,21 +162,33 @@ export const CCAttendanceOversightScreen: React.FC = () => {
     setSavingEdits(true);
     try {
       let allowance = editModal.allowance;
-      for (const [studentId, toStatus] of changes) {
-        const fromStatus = getOriginalStatus(editModal.session, studentId);
-        allowance = await mockCCService.recordCCEdit(
-          currentUser.staffId,
-          editModal.session.id,
-          studentId,
-          fromStatus,
-          toStatus
-        );
-      }
+
+      // 1. Prepare batch of student status changes
+      const batchChanges = changes.map(([studentId, toStatus]) => ({
+        studentId,
+        fromStatus: getOriginalStatus(editModal.session, studentId),
+        toStatus,
+      }));
+
+      // 2. Track in CC edit allowance ledger (consumes 1 edit if non-noop, 0 if noop)
+      const updatedAllowance = await mockCCService.recordCCEditBatch(
+        currentUser.staffId,
+        editModal.session.id,
+        batchChanges
+      );
+
+      // 3. Commit the changed records to the session so tallies update across the whole system
+      await mockTeachingService.applySessionRecords(
+        editModal.session.id,
+        editModal.pendingChanges,
+        currentUser.staffId
+      );
+
       setEditModal(null);
       await loadData();
       Alert.alert(
         'Edits Saved',
-        `${changes.length} change(s) recorded. Edits remaining: ${allowance.maxEdits - allowance.usedEdits}`
+        `${changes.length} change(s) recorded. Edits remaining: ${updatedAllowance.maxEdits - updatedAllowance.usedEdits}`
       );
     } catch (e: any) {
       Alert.alert('Error', e.message);
@@ -184,6 +196,7 @@ export const CCAttendanceOversightScreen: React.FC = () => {
       setSavingEdits(false);
     }
   };
+
 
   if (loading) {
     return (

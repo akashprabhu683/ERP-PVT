@@ -17,9 +17,10 @@ import { SidebarNav } from './SidebarNav';
 import { BottomNav } from './BottomNav';
 import { ProfileMenuModal } from './ProfileMenuModal';
 import { RouteGuard } from './RouteGuard';
+import { TeachingAssignment, AttendanceSession } from '../../types/attendance';
 
-// Screens
-import { HomeScreen as FacultyHomeScreen } from '../../screens/HomeScreen';
+// Screens — use the Phase-3 FacultyHomeScreen (not the legacy HomeScreen)
+import { FacultyHomeScreen } from '../../screens/FacultyHomeScreen';
 import { AttendanceScreen } from '../../screens/AttendanceScreen';
 import { HistoryScreen } from '../../screens/HistoryScreen';
 import { ProfileScreen } from '../../screens/ProfileScreen';
@@ -45,6 +46,7 @@ import { CCAttendanceOversightScreen } from '../../screens/cc/CCAttendanceOversi
 // Principal Screens
 import { PrincipalHomeScreen } from '../../screens/principal/PrincipalHomeScreen';
 import { DepartmentsScreen } from '../../screens/principal/DepartmentsScreen';
+import { CollegeAttendanceScreen } from '../../screens/principal/CollegeAttendanceScreen';
 import { PrincipalReportsScreen } from '../../screens/principal/PrincipalReportsScreen';
 
 export const AppShell: React.FC = () => {
@@ -60,10 +62,32 @@ export const AppShell: React.FC = () => {
   const [profileMenuVisible, setProfileMenuVisible] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 
+  // Cross-screen navigation state for the faculty correction workflow
+  // When faculty clicks "Correct" on a rejected session, we carry the assignment + session into AttendanceScreen
+  const [pendingCorrectionAssignment, setPendingCorrectionAssignment] = useState<TeachingAssignment | undefined>(undefined);
+  const [pendingCorrectionSession, setPendingCorrectionSession] = useState<AttendanceSession | undefined>(undefined);
+
   // If user role changes (e.g. switched from Faculty to HOD or Principal), reset activeScreen
   useEffect(() => {
     setActiveScreen(getDefaultScreenForUser(currentUser));
+    // Clear any lingering correction state on role/user switch
+    setPendingCorrectionAssignment(undefined);
+    setPendingCorrectionSession(undefined);
   }, [currentUser?.role, currentUser?.staffId]);
+
+  const navigateToAttendance = (assignment?: TeachingAssignment, sessionToCorrect?: AttendanceSession) => {
+    setPendingCorrectionAssignment(assignment);
+    setPendingCorrectionSession(sessionToCorrect);
+    setActiveScreen('Attendance');
+  };
+
+  // Role-aware notification badge count
+  const notificationBadgeCount = (() => {
+    if (!currentUser || activeScreen === 'Notifications') return 0;
+    if (currentUser.role === 'PRINCIPAL') return 5;
+    if (currentUser.role === 'HOD') return 4;
+    return 2; // Faculty / CC
+  })();
 
   const { title, subtitle } = getScreenTitle(activeScreen, currentUser);
 
@@ -73,17 +97,31 @@ export const AppShell: React.FC = () => {
       case 'FacultyHome':
         return (
           <FacultyHomeScreen
-            onNavigateToAttendance={() => setActiveScreen('Attendance')}
+            onNavigateToAttendance={navigateToAttendance}
+            onNavigateToHistory={() => setActiveScreen('History')}
+            onNavigateToAvailability={() => setActiveScreen('Notifications')}
+            onNavigateToNotifications={() => setActiveScreen('Notifications')}
           />
         );
       case 'Attendance':
         return (
           <AttendanceScreen
-            onSessionSubmitted={() => setActiveScreen('FacultyHome')}
+            selectedAssignment={pendingCorrectionAssignment ?? null}
+            sessionToCorrect={pendingCorrectionSession ?? null}
+            onSessionSubmitted={() => {
+              // Clear correction state and return home
+              setPendingCorrectionAssignment(undefined);
+              setPendingCorrectionSession(undefined);
+              setActiveScreen('FacultyHome');
+            }}
           />
         );
       case 'History':
-        return <HistoryScreen />;
+        return (
+          <HistoryScreen
+            onNavigateToCorrection={(session, assignment) => navigateToAttendance(assignment, session)}
+          />
+        );
 
       // CC views (Faculty + isCC)
       case 'CCDashboard':
@@ -124,6 +162,8 @@ export const AppShell: React.FC = () => {
         return <PrincipalHomeScreen onNavigateTo={(screen) => setActiveScreen(screen)} />;
       case 'Departments':
         return <DepartmentsScreen />;
+      case 'PrincipalAttendance':
+        return <CollegeAttendanceScreen />;
       case 'PrincipalReports':
         return <PrincipalReportsScreen />;
 
@@ -136,7 +176,10 @@ export const AppShell: React.FC = () => {
       default:
         return (
           <FacultyHomeScreen
-            onNavigateToAttendance={() => setActiveScreen('Attendance')}
+            onNavigateToAttendance={navigateToAttendance}
+            onNavigateToHistory={() => setActiveScreen('History')}
+            onNavigateToAvailability={() => setActiveScreen('Notifications')}
+            onNavigateToNotifications={() => setActiveScreen('Notifications')}
           />
         );
     }
@@ -162,7 +205,7 @@ export const AppShell: React.FC = () => {
             subtitle={subtitle}
             onOpenProfileMenu={() => setProfileMenuVisible(true)}
             onOpenNotifications={() => setActiveScreen('Notifications')}
-            unreadNotificationsCount={activeScreen === 'Notifications' ? 0 : 2}
+            unreadNotificationsCount={notificationBadgeCount}
             onToggleSidebar={() => setIsSidebarOpen(!isSidebarOpen)}
             isSidebarOpen={isSidebarOpen}
           />

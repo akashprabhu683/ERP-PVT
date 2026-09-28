@@ -16,6 +16,7 @@ import { useAuth } from '../context/AuthContext';
 import { AttendanceStorage } from '../services/attendanceStorage';
 import { mockTeachingService } from '../services/mock/mockTeachingService';
 import { Badge } from '../components/common/Badge';
+import { ReadOnlyBanner } from '../components/shell/ReadOnlyBanner';
 
 interface ProfileScreenProps {
   onNavigateToAvailability?: () => void;
@@ -23,6 +24,7 @@ interface ProfileScreenProps {
 
 export const ProfileScreen: React.FC<ProfileScreenProps> = ({ onNavigateToAvailability }) => {
   const { currentUser } = useAuth();
+  const isPrincipal = currentUser?.role === 'PRINCIPAL';
   const {
     faculty,
     pendingSyncCount,
@@ -74,6 +76,8 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ onNavigateToAvaila
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+      {isPrincipal && <ReadOnlyBanner />}
+
       {/* Faculty Profile Card */}
       <View style={styles.profileCard}>
         <Image source={{ uri: faculty.avatarUrl }} style={styles.avatar} />
@@ -87,49 +91,64 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ onNavigateToAvaila
         </View>
       </View>
 
-      {/* Teaching Availability Section (Requirement 5 & 6) */}
-      <View style={styles.card}>
-        <View style={styles.cardHeader}>
-          <View style={styles.cardTitleRow}>
-            <Ionicons name="calendar-outline" size={20} color={Colors.primary} />
-            <Text style={styles.cardTitle}>Daily Teaching Availability</Text>
+      {/* Executive Oversight Section for Principal or Teaching Availability for Faculty */}
+      {isPrincipal ? (
+        <View style={styles.card}>
+          <View style={styles.cardHeader}>
+            <View style={styles.cardTitleRow}>
+              <Ionicons name="shield-checkmark-outline" size={20} color={Colors.primary} />
+              <Text style={styles.cardTitle}>Institutional Leadership Authority</Text>
+            </View>
+            <Badge label="READ-ONLY OVERSIGHT" variant="primary" size="sm" />
           </View>
-          <Badge
-            label={
-              availabilityType === 'AVAILABLE'
-                ? 'AVAILABLE'
-                : availabilityType === 'FULL_DAY_UNAVAILABLE'
-                ? 'ON LEAVE'
-                : 'PARTIAL LEAVE'
-            }
-            variant={
-              availabilityType === 'AVAILABLE'
-                ? 'success'
-                : availabilityType === 'FULL_DAY_UNAVAILABLE'
-                ? 'danger'
-                : 'warning'
-            }
-            size="sm"
-          />
+          <Text style={styles.cardDesc}>
+            As Principal / Institutional Head, your profile grants read-only governance and accreditation oversight across all 10 academic departments, classes, and student registers. Departmental mutations and roll call submissions remain with assigned Faculty and HODs.
+          </Text>
         </View>
+      ) : (
+        <View style={styles.card}>
+          <View style={styles.cardHeader}>
+            <View style={styles.cardTitleRow}>
+              <Ionicons name="calendar-outline" size={20} color={Colors.primary} />
+              <Text style={styles.cardTitle}>Daily Teaching Availability</Text>
+            </View>
+            <Badge
+              label={
+                availabilityType === 'AVAILABLE'
+                  ? 'AVAILABLE'
+                  : availabilityType === 'FULL_DAY_UNAVAILABLE'
+                  ? 'ON LEAVE'
+                  : 'PARTIAL LEAVE'
+              }
+              variant={
+                availabilityType === 'AVAILABLE'
+                  ? 'success'
+                  : availabilityType === 'FULL_DAY_UNAVAILABLE'
+                  ? 'danger'
+                  : 'warning'
+              }
+              size="sm"
+            />
+          </View>
 
-        <Text style={styles.cardDesc}>
-          {availabilityType === 'AVAILABLE'
-            ? 'You are active for all scheduled teaching slots today. No relief substitution needed.'
-            : 'You have declared unavailability for today. Department HOD has been notified to assign substitute coverage.'}
-        </Text>
+          <Text style={styles.cardDesc}>
+            {availabilityType === 'AVAILABLE'
+              ? 'You are active for all scheduled teaching slots today. No relief substitution needed.'
+              : 'You have declared unavailability for today. Department HOD has been notified to assign substitute coverage.'}
+          </Text>
 
-        {onNavigateToAvailability && (
-          <TouchableOpacity
-            style={styles.availabilityBtn}
-            onPress={onNavigateToAvailability}
-            activeOpacity={0.8}
-          >
-            <Ionicons name="settings-outline" size={16} color={Colors.primary} style={{ marginRight: 6 }} />
-            <Text style={styles.availabilityBtnText}>Manage Teaching Availability & Leave</Text>
-          </TouchableOpacity>
-        )}
-      </View>
+          {onNavigateToAvailability && (
+            <TouchableOpacity
+              style={styles.availabilityBtn}
+              onPress={onNavigateToAvailability}
+              activeOpacity={0.8}
+            >
+              <Ionicons name="settings-outline" size={16} color={Colors.primary} style={{ marginRight: 6 }} />
+              <Text style={styles.availabilityBtnText}>Manage Teaching Availability & Leave</Text>
+            </TouchableOpacity>
+          )}
+        </View>
+      )}
 
       {/* Cloud & Supabase Sync Card */}
       <View style={styles.card}>
@@ -146,7 +165,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ onNavigateToAvaila
         </View>
 
         <Text style={styles.cardDesc}>
-          Attendance records are cached locally for offline reliability and synced directly to Supabase PostgreSQL.
+          Attendance records are cached locally for offline reliability. Simulated sync queue demonstrates local, pending-sync, and synced states.
         </Text>
 
         <TouchableOpacity
@@ -160,7 +179,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ onNavigateToAvaila
           ) : (
             <>
               <Ionicons name="sync-outline" size={18} color={Colors.surface} style={{ marginRight: 6 }} />
-              <Text style={styles.actionBtnText}>Sync to Supabase Now</Text>
+              <Text style={styles.actionBtnText}>Run Sync Simulation</Text>
             </>
           )}
         </TouchableOpacity>

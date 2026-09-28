@@ -109,6 +109,46 @@ export const AttendanceStorage = {
     }
   },
 
+  async transferStudentSection(
+    studentId: string,
+    fromDept: string,
+    fromYear: AcademicYear,
+    fromSec: string,
+    toDept: string,
+    toYear: AcademicYear,
+    toSec: string
+  ): Promise<boolean> {
+    const fromKey = `sec-${fromYear}-${fromDept}-${fromSec}`.toLowerCase();
+    const toKey = `sec-${toYear}-${toDept}-${toSec}`.toLowerCase();
+    try {
+      const data = await AsyncStorage.getItem(KEYS.STUDENTS);
+      const map: Record<string, Student[]> = data ? JSON.parse(data) : { ...INITIAL_STUDENTS_MAP };
+      const fromList = map[fromKey] || generateStudentsForSection(fromDept, fromYear, fromSec, 45);
+      const studentIdx = fromList.findIndex((s) => s.id === studentId);
+      if (studentIdx === -1) return false;
+
+      const [student] = fromList.splice(studentIdx, 1);
+      const updatedStudent: Student = {
+        ...student,
+        departmentId: toDept,
+        year: toYear,
+        section: toSec,
+      };
+
+      const toList = map[toKey] || generateStudentsForSection(toDept, toYear, toSec, 45);
+      toList.push(updatedStudent);
+
+      map[fromKey] = fromList;
+      map[toKey] = toList;
+
+      await AsyncStorage.setItem(KEYS.STUDENTS, JSON.stringify(map));
+      return true;
+    } catch (e) {
+      console.error('Error transferring student section', e);
+      return false;
+    }
+  },
+
   async getSessions(): Promise<AttendanceSession[]> {
     try {
       const data = await AsyncStorage.getItem(KEYS.SESSIONS);

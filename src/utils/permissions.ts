@@ -26,6 +26,7 @@ export type ScreenId =
   // Principal
   | 'PrincipalHome'
   | 'Departments'
+  | 'PrincipalAttendance'
   | 'PrincipalReports';
 
 export interface NavItemConfig {
@@ -166,6 +167,13 @@ export const PRINCIPAL_NAV_ITEMS: NavItemConfig[] = [
     isReadOnly: true,
   },
   {
+    id: 'PrincipalAttendance',
+    label: 'Attendance',
+    iconName: 'checkbox-outline',
+    activeIconName: 'checkbox',
+    isReadOnly: true,
+  },
+  {
     id: 'PrincipalReports',
     label: 'Reports',
     iconName: 'bar-chart-outline',
@@ -238,7 +246,7 @@ export const canUserAccessScreen = (user: User | null, screenId: ScreenId): bool
   if (screenId === 'Profile' || screenId === 'Notifications') return true;
 
   if (user.role === 'PRINCIPAL') {
-    return ['PrincipalHome', 'Departments', 'PrincipalReports'].includes(screenId);
+    return ['PrincipalHome', 'Departments', 'PrincipalAttendance', 'PrincipalReports'].includes(screenId);
   }
 
   if (user.role === 'HOD') {
@@ -370,6 +378,11 @@ export const getScreenTitle = (screenId: ScreenId, user: User | null): { title: 
       return {
         title: 'College Departments',
         subtitle: '10 Academic Departments Directory [READ-ONLY]',
+      };
+    case 'PrincipalAttendance':
+      return {
+        title: 'College Attendance Oversight',
+        subtitle: 'Institution-wide roll calls & session records [READ-ONLY]',
       };
     case 'PrincipalReports':
       return {

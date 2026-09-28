@@ -160,6 +160,19 @@ class MockAuthService {
     return [...this.users];
   }
 
+  /**
+   * Update specific fields on a user record and persist.
+   * Used by HOD service when assigning/removing CC roles.
+   */
+  async updateUser(staffId: string, updates: Partial<Pick<User, 'isCC' | 'ccClassId' | 'membershipStatus'>>): Promise<User> {
+    await this.initialize();
+    const idx = this.users.findIndex((u) => u.staffId.toUpperCase() === staffId.toUpperCase());
+    if (idx === -1) throw new Error(`User with staffId "${staffId}" not found.`);
+    this.users[idx] = { ...this.users[idx], ...updates };
+    await this.persist();
+    return this.users[idx];
+  }
+
   async resetToDefaults(): Promise<void> {
     this.users = [...INITIAL_MOCK_USERS];
     await this.persist();

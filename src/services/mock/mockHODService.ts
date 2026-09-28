@@ -598,47 +598,41 @@ class MockHODService {
    * within their department even when the assigned faculty's home department differs!
    */
   async getDepartmentSessions(departmentId: string): Promise<AttendanceSession[]> {
-    await this.initialize();
-    await mockTeachingService.initialize();
-
-    // Look into teaching service sessions
-    const sessions = (mockTeachingService as any).sessions as AttendanceSession[] || [];
+    const sessions = await mockTeachingService.getAllSessions();
     return sessions.filter((s) => s.departmentId === departmentId);
   }
 
   async acceptSession(sessionId: string, hodStaffId: string, hodName: string): Promise<AttendanceSession> {
     await this.initialize();
-    await mockTeachingService.initialize();
-
-    const sessions = (mockTeachingService as any).sessions as AttendanceSession[];
-    const idx = sessions.findIndex((s) => s.id === sessionId);
-    if (idx === -1) throw new Error('Session not found.');
+    const sessions = await mockTeachingService.getAllSessions();
+    const target = sessions.find((s) => s.id === sessionId);
+    if (!target) throw new Error('Session not found.');
 
     const now = new Date().toISOString();
-    sessions[idx] = {
-      ...sessions[idx],
+    const updated: AttendanceSession = {
+      ...target,
       academicStatus: 'ACCEPTED',
       hodReviewedAt: now,
       hodReviewedBy: `${hodName} (HOD)`,
       updatedAt: now,
     };
 
-    await (mockTeachingService as any).persistSessions();
+    await mockTeachingService.updateSession(updated);
 
     await this.logAudit({
       action: 'ACCEPT_ATTENDANCE',
       targetId: sessionId,
-      targetDescription: `${sessions[idx].className || sessions[idx].departmentName} • ${sessions[idx].subjectName || sessions[idx].subjectCode} (${sessions[idx].periodId})`,
+      targetDescription: `${updated.className || updated.departmentName} • ${updated.subjectName || updated.subjectCode} (${updated.periodId})`,
       performedBy: hodStaffId,
       performedByName: hodName,
       details: {
-        present: sessions[idx].presentCount,
-        absent: sessions[idx].absentCount,
-        od: sessions[idx].odCount,
+        present: updated.presentCount,
+        absent: updated.absentCount,
+        od: updated.odCount,
       },
     });
 
-    return sessions[idx];
+    return updated;
   }
 
   async rejectSession(
@@ -648,19 +642,18 @@ class MockHODService {
     hodName: string
   ): Promise<AttendanceSession> {
     await this.initialize();
-    await mockTeachingService.initialize();
 
     if (!reason || !reason.trim()) {
       throw new Error('A mandatory rejection reason must be provided to the faculty.');
     }
 
-    const sessions = (mockTeachingService as any).sessions as AttendanceSession[];
-    const idx = sessions.findIndex((s) => s.id === sessionId);
-    if (idx === -1) throw new Error('Session not found.');
+    const sessions = await mockTeachingService.getAllSessions();
+    const target = sessions.find((s) => s.id === sessionId);
+    if (!target) throw new Error('Session not found.');
 
     const now = new Date().toISOString();
-    sessions[idx] = {
-      ...sessions[idx],
+    const updated: AttendanceSession = {
+      ...target,
       academicStatus: 'REJECTED',
       rejectionReason: reason.trim(),
       hodReviewedAt: now,
@@ -668,18 +661,18 @@ class MockHODService {
       updatedAt: now,
     };
 
-    await (mockTeachingService as any).persistSessions();
+    await mockTeachingService.updateSession(updated);
 
     await this.logAudit({
       action: 'REJECT_ATTENDANCE',
       targetId: sessionId,
-      targetDescription: `${sessions[idx].className || sessions[idx].departmentName} • ${sessions[idx].subjectName || sessions[idx].subjectCode} (${sessions[idx].periodId})`,
+      targetDescription: `${updated.className || updated.departmentName} • ${updated.subjectName || updated.subjectCode} (${updated.periodId})`,
       performedBy: hodStaffId,
       performedByName: hodName,
       reason: reason.trim(),
     });
 
-    return sessions[idx];
+    return updated;
   }
 
   // ---------------------------------------------------------------------------
@@ -792,13 +785,12 @@ class MockHODService {
     hodName: string
   ): Promise<AttendanceSession> {
     await this.initialize();
-    await mockTeachingService.initialize();
 
-    const sessions = (mockTeachingService as any).sessions as AttendanceSession[];
-    const idx = sessions.findIndex((s) => s.id === sessionId);
-    if (idx === -1) throw new Error('Session not found.');
+    const sessions = await mockTeachingService.getAllSessions();
+    const target = sessions.find((s) => s.id === sessionId);
+    if (!target) throw new Error('Session not found.');
 
-    const check = this.canHODEditSession(sessions[idx]);
+    const check = this.canHODEditSession(target);
     if (!check.canEdit) {
       throw new Error(check.reason || 'Attendance edit window has expired.');
     }
@@ -814,11 +806,11 @@ class MockHODService {
     }
 
     const now = new Date().toISOString();
-    const previousP = sessions[idx].presentCount;
-    const previousA = sessions[idx].absentCount;
+    const previousP = target.presentCount;
+    const previousA = target.absentCount;
 
-    sessions[idx] = {
-      ...sessions[idx],
+    const updated: AttendanceSession = {
+      ...target,
       records,
       presentCount,
       absentCount,
@@ -828,12 +820,12 @@ class MockHODService {
       hodReviewedAt: now,
     };
 
-    await (mockTeachingService as any).persistSessions();
+    await mockTeachingService.updateSession(updated);
 
     await this.logAudit({
       action: 'EDIT_ATTENDANCE',
       targetId: sessionId,
-      targetDescription: `${sessions[idx].className || sessions[idx].departmentName} • ${sessions[idx].subjectName} (${sessions[idx].periodId})`,
+      targetDescription: `${updated.className || updated.departmentName} • ${updated.subjectName} (${updated.periodId})`,
       performedBy: hodStaffId,
       performedByName: hodName,
       reason: editReason || 'HOD attendance record adjustment within permitted window',
@@ -843,7 +835,7 @@ class MockHODService {
       },
     });
 
-    return sessions[idx];
+    return updated;
   }
 
   // ---------------------------------------------------------------------------
@@ -1026,15 +1018,16 @@ class MockHODService {
     };
     await this.persistClasses();
 
-    // Update Faculty User record
-    faculty.isCC = true;
-    faculty.ccClassId = targetClass.label;
-    await (mockAuthService as any).persist();
+    // Update Faculty User record via typed public API
+    await mockAuthService.updateUser(faculty.staffId, {
+      isCC: true,
+      ccClassId: targetClass.label,
+    });
 
-    // Synchronize into mockCCService assignments
+    // Synchronize into mockCCService assignments via typed public API
     const asgId = `cc-asg-${Date.now()}`;
     const sectionId = `sec-${targetClass.year}-${targetClass.departmentId}-${targetClass.section.toLowerCase()}`;
-    const newCCAsg = {
+    await mockCCService.upsertCCAssignment({
       id: asgId,
       facultyId: faculty.staffId,
       facultyName: faculty.fullName,
@@ -1046,15 +1039,7 @@ class MockHODService {
       sectionId,
       isActive: true,
       assignedAt: new Date().toISOString(),
-    };
-    const ccService = mockCCService as any;
-    if (ccService.assignments) {
-      ccService.assignments = [
-        newCCAsg,
-        ...ccService.assignments.filter((a: any) => a.classLabel !== targetClass.label),
-      ];
-      await ccService.persist();
-    }
+    });
 
     await this.logAudit({
       action: 'ASSIGN_CC',
@@ -1071,17 +1056,15 @@ class MockHODService {
   // 7. STUDENT SECTION-TRANSFER APPROVAL
   // ---------------------------------------------------------------------------
   async getPendingTransfers(departmentId: string) {
-    await mockCCService.initialize();
-    const transfers = (mockCCService as any).transfers || [];
+    const transfers = await mockCCService.getAllTransfers();
     return transfers.filter(
-      (t: any) => t.fromDepartmentId === departmentId && t.status === 'PENDING'
+      (t) => t.fromDepartmentId === departmentId && t.status === 'PENDING'
     );
   }
 
   async getAllTransfers(departmentId: string) {
-    await mockCCService.initialize();
-    const transfers = (mockCCService as any).transfers || [];
-    return transfers.filter((t: any) => t.fromDepartmentId === departmentId);
+    const transfers = await mockCCService.getAllTransfers();
+    return transfers.filter((t) => t.fromDepartmentId === departmentId);
   }
 
   async approveTransfer(
@@ -1378,11 +1361,7 @@ class MockHODService {
       isSubstitute: true,
     };
 
-    const teachingSvc = mockTeachingService as any;
-    if (teachingSvc.assignments) {
-      teachingSvc.assignments.unshift(tempAsg);
-      await teachingSvc.persistSessions?.();
-    }
+    await mockTeachingService.addAssignment(tempAsg);
 
     await this.logAudit({
       action: 'ASSIGN_SUBSTITUTE',

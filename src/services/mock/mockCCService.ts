@@ -196,6 +196,19 @@ class MockCCService {
     );
   }
 
+  /**
+   * Upsert a CC assignment. Used by HOD service when appointing a new CC.
+   * Replaces any existing assignment for the same classLabel.
+   */
+  async upsertCCAssignment(assignment: CCAssignment): Promise<void> {
+    await this.initialize();
+    this.assignments = [
+      assignment,
+      ...this.assignments.filter((a) => a.classLabel !== assignment.classLabel),
+    ];
+    await this.persist();
+  }
+
   // ─── Class Roster ───────────────────────────────────────────────────────────
 
   /**
@@ -408,6 +421,11 @@ class MockCCService {
     );
   }
 
+  async getAllTransfers(): Promise<TransferRequest[]> {
+    await this.initialize();
+    return [...this.transfers];
+  }
+
   async submitTransferRequest(
     facultyId: string,
     payload: {
@@ -463,15 +481,73 @@ class MockCCService {
     const idx = this.transfers.findIndex((t) => t.id === transferId);
     if (idx === -1) throw new Error('Transfer request not found.');
 
+    const req = this.transfers[idx];
     const now = new Date().toISOString();
     this.transfers[idx] = {
-      ...this.transfers[idx],
+      ...req,
       status: decision,
       reviewedBy: 'Dr. K. Meenakshi (HOD) [SIMULATED]',
       reviewedAt: now,
       effectiveDate: decision === 'APPROVED' ? opts.effectiveDate : undefined,
       rejectionReason: decision === 'REJECTED' ? opts.rejectionReason : undefined,
     };
+
+    if (decision === 'APPROVED') {
+      // 1. Move student in AttendanceStorage
+      await AttendanceStorage.transferStudentSection(
+        req.studentId,
+        req.fromDepartmentId,
+        req.fromYear,
+        req.fromSection,
+        req.toDepartmentId,
+        req.toYear,
+        req.toSection
+      );
+
+      // 2. Deactivate membership in origin section (preserves history)
+      const originMem = this.memberships.find(
+        (m) => m.studentId === req.studentId && m.sectionId === req.fromSectionId
+      );
+      if (originMem) {
+        originMem.isActive = false;
+        originMem.leftAt = now;
+        originMem.changeReason = 'TRANSFER_OUT';
+        originMem.notes = `Transferred to ${req.toClassLabel} effective ${opts.effectiveDate}`;
+      } else {
+        this.memberships.push({
+          id: `mem-${Date.now()}-out`,
+          studentId: req.studentId,
+          sectionId: req.fromSectionId,
+          classLabel: req.fromClassLabel,
+          departmentId: req.fromDepartmentId,
+          departmentName: '',
+          year: req.fromYear,
+          section: req.fromSection,
+          isActive: false,
+          joinedAt: new Date(Date.now() - 86400000 * 30).toISOString(),
+          leftAt: now,
+          changeReason: 'TRANSFER_OUT',
+          notes: `Transferred to ${req.toClassLabel} effective ${opts.effectiveDate}`,
+        });
+      }
+
+      // 3. Add active membership in destination section
+      this.memberships.push({
+        id: `mem-${Date.now()}-in`,
+        studentId: req.studentId,
+        sectionId: req.toSectionId,
+        classLabel: req.toClassLabel,
+        departmentId: req.toDepartmentId,
+        departmentName: '',
+        year: req.toYear,
+        section: req.toSection,
+        isActive: true,
+        joinedAt: now,
+        changeReason: 'TRANSFER_IN',
+        notes: `Transferred from ${req.fromClassLabel} effective ${opts.effectiveDate}`,
+      });
+    }
+
     await this.persist();
     return this.transfers[idx];
   }
@@ -531,6 +607,57 @@ class MockCCService {
 
     if (!isSameValue) allowance.usedEdits += 1;
     allowance.editsHistory.push(edit);
+    this.editAllowances[sessionId] = allowance;
+    await this.persist();
+    return allowance;
+  }
+
+  /**
+   * Records a batch of CC attendance edits for a session.
+   * Consumes at most 1 edit allowance for the session if at least one change is real (not same-value).
+   * If all changes are same-value (no-op), 0 edits are consumed.
+   * Throws if the session has already exhausted its maxEdits (2).
+   */
+  async recordCCEditBatch(
+    facultyId: string,
+    sessionId: string,
+    changes: Array<{
+      studentId: string;
+      fromStatus: AttendanceStatus;
+      toStatus: AttendanceStatus;
+    }>
+  ): Promise<CCEditAllowance> {
+    await this.initialize();
+    const allowance = await this.getEditAllowance(sessionId);
+
+    const hasRealChange = changes.some((c) => c.fromStatus !== c.toStatus);
+
+    if (hasRealChange && allowance.usedEdits >= allowance.maxEdits) {
+      throw new Error(
+        `Edit limit reached (${allowance.maxEdits}/${allowance.maxEdits}). This session is locked for further CC edits.`
+      );
+    }
+
+    const now = new Date().toISOString();
+    changes.forEach((c, idx) => {
+      const isSameValue = c.fromStatus === c.toStatus;
+      const edit: CCAttendanceEdit = {
+        id: `edit-${Date.now()}-${idx}`,
+        sessionId,
+        studentId: c.studentId,
+        editedBy: facultyId,
+        editedAt: now,
+        fromStatus: c.fromStatus,
+        toStatus: c.toStatus,
+        isSameValue,
+      };
+      allowance.editsHistory.push(edit);
+    });
+
+    if (hasRealChange) {
+      allowance.usedEdits += 1;
+    }
+
     this.editAllowances[sessionId] = allowance;
     await this.persist();
     return allowance;

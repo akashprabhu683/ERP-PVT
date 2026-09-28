@@ -1,0 +1,499 @@
+// =============================================================================
+// CAMPUS ERP: ATTENDANCE MANAGEMENT SYSTEM — PRISMA SCHEMA
+// Phase 8 & 9 Relational Specification (Single-College Scope)
+// Timezone: Asia/Kolkata (IST)
+// =============================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// -----------------------------------------------------------------------------
+// 1. INSTITUTION & DEPARTMENTS
+// -----------------------------------------------------------------------------
+
+model College {
+  id                String   @id @default(uuid()) @db.Uuid
+  name              String   @db.VarChar(255)
+  code              String   @unique @db.VarChar(50)
+  timezone          String   @default("Asia/Kolkata") @db.VarChar(50)
+  academicYearStart DateTime @map("academic_year_start") @db.Date
+  academicYearEnd   DateTime @map("academic_year_end") @db.Date
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@map("colleges")
+}
+
+model Department {
+  id        String   @id @db.VarChar(50) // e.g. 'dept-cse'
+  name      String   @db.VarChar(255)
+  code      String   @unique @db.VarChar(20) // e.g. 'CSE'
+  deptCode  String   @unique @map("dept_code") @db.VarChar(10) // e.g. '104'
+  icon      String   @default("school-outline") @db.VarChar(50)
+  color     String   @default("#3B82F6") @db.VarChar(20)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  staffMembers   StaffAccount[]
+  classes        AcademicClass[]
+  subjects       Subject[]
+  memberships    DepartmentMembership[]
+  timetableVers  TimetableVersion[]
+
+  @@map("departments")
+}
+
+// -----------------------------------------------------------------------------
+// 2. STAFF ACCOUNTS & MEMBERSHIPS
+// -----------------------------------------------------------------------------
+
+enum SystemRole {
+  PRINCIPAL
+  HOD
+  FACULTY
+}
+
+enum MembershipStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model StaffAccount {
+  id               String            @id @default(uuid()) @db.Uuid
+  staffId          String            @unique @map("staff_id") @db.VarChar(50) // e.g. 'FAC001', 'HOD001'
+  fullName         String            @map("full_name") @db.VarChar(255)
+  email            String            @unique @db.VarChar(255)
+  phone            String            @db.VarChar(25)
+  passwordHash     String            @map("password_hash") @db.VarChar(255)
+  systemRole       SystemRole        @map("system_role")
+  homeDepartmentId String?           @map("home_department_id") @db.VarChar(50)
+  designation      String            @db.VarChar(100)
+  qualification    String            @db.VarChar(100)
+  age              Int?
+  avatarUrl        String?           @map("avatar_url") @db.Text
+  isActive         Boolean           @default(true) @map("is_active")
+  createdAt        DateTime          @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  homeDepartment   Department?       @relation(fields: [homeDepartmentId], references: [id], onDelete: Restrict)
+  memberships      DepartmentMembership[] @relation("StaffMemberships")
+  reviewedMembers  DepartmentMembership[] @relation("ReviewedByHOD")
+  ccAssignments    ClassCoordinatorAssignment[] @relation("CCStaff")
+  assignedByHOD    ClassCoordinatorAssignment[] @relation("CCAssignedBy")
+  teachingAsgs     FacultyTeachingAssignment[]
+  markedSessions   AttendanceSession[] @relation("MarkingFaculty")
+  regularSessions  AttendanceSession[] @relation("RegularFaculty")
+  availabilities   FacultyAvailability[]
+  regularSubs      FacultySubstitution[] @relation("RegularFacultySubs")
+  assignedSubs     FacultySubstitution[] @relation("SubstituteFacultySubs")
+  auditActions     AuditEvent[]
+
+  @@map("staff_accounts")
+}
+
+model DepartmentMembership {
+  id              String           @id @default(uuid()) @db.Uuid
+  staffId         String           @map("staff_id") @db.Uuid
+  departmentId    String           @map("department_id") @db.VarChar(50)
+  status          MembershipStatus @default(PENDING)
+  rejectionReason String?          @map("rejection_reason") @db.Text
+  reviewedBy      String?          @map("reviewed_by") @db.Uuid
+  reviewedAt      DateTime?        @map("reviewed_at") @db.Timestamptz
+  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz
+
+  staff           StaffAccount     @relation("StaffMemberships", fields: [staffId], references: [id], onDelete: Cascade)
+  department      Department       @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  reviewer        StaffAccount?    @relation("ReviewedByHOD", fields: [reviewedBy], references: [id], onDelete: SetNull)
+
+  @@map("department_memberships")
+}
+
+// -----------------------------------------------------------------------------
+// 3. ACADEMIC CLASSES & ROSTER MEMBERSHIPS
+// -----------------------------------------------------------------------------
+
+model AcademicClass {
+  id           String   @id @db.VarChar(100) // e.g. 'class-cse-3-a'
+  departmentId String   @map("department_id") @db.VarChar(50)
+  year         Int      // 1 to 4
+  section      String   @db.VarChar(5) // 'A', 'B'
+  label        String   @db.VarChar(100) // 'CSE III-A'
+  room         String   @db.VarChar(100)
+  capacity     Int      @default(50)
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  department   Department @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  coordinators ClassCoordinatorAssignment[]
+  memberships  StudentClassMembership[]
+  teachingAsgs FacultyTeachingAssignment[]
+  sessions     AttendanceSession[]
+  transfersFrom SectionTransferRequest[] @relation("FromClass")
+  transfersTo   SectionTransferRequest[] @relation("ToClass")
+  substitutions FacultySubstitution[]
+
+  @@map("academic_classes")
+}
+
+model ClassCoordinatorAssignment {
+  id            String    @id @default(uuid()) @db.Uuid
+  staffId       String    @map("staff_id") @db.Uuid
+  classId       String    @map("class_id") @db.VarChar(100)
+  isActive      Boolean   @default(true) @map("is_active")
+  assignedBy    String    @map("assigned_by") @db.Uuid
+  assignedAt    DateTime  @default(now()) @map("assigned_at") @db.Timestamptz
+  deactivatedAt DateTime? @map("deactivated_at") @db.Timestamptz
+
+  staff         StaffAccount  @relation("CCStaff", fields: [staffId], references: [id], onDelete: Cascade)
+  class         AcademicClass @relation(fields: [classId], references: [id], onDelete: Cascade)
+  assigner      StaffAccount  @relation("CCAssignedBy", fields: [assignedBy], references: [id], onDelete: Restrict)
+
+  @@map("class_coordinator_assignments")
+}
+
+model Student {
+  id          String   @id @default(uuid()) @db.Uuid
+  regNo       String   @unique @map("reg_no") @db.VarChar(50) // 12-digit university reg no
+  fullName    String   @map("full_name") @db.VarChar(255)
+  email       String   @unique @db.VarChar(255)
+  phone       String?  @db.VarChar(25)
+  parentPhone String   @map("parent_phone") @db.VarChar(25)
+  address     String?  @db.Text
+  avatarUrl   String?  @map("avatar_url") @db.Text
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  memberships       StudentClassMembership[]
+  attendanceRecords AttendanceRecord[]
+  ccEdits           CCAttendanceEdit[]
+  transferRequests  SectionTransferRequest[]
+
+  @@map("students")
+}
+
+enum MembershipChangeReason {
+  INITIAL_ENROLL
+  TRANSFER_IN
+  TRANSFER_OUT
+  CC_ADDED
+  CC_DEACTIVATED
+}
+
+model StudentClassMembership {
+  id           String                 @id @default(uuid()) @db.Uuid
+  studentId    String                 @map("student_id") @db.Uuid
+  classId      String                 @map("class_id") @db.VarChar(100)
+  isActive     Boolean                @default(true) @map("is_active")
+  joinedAt     DateTime               @map("joined_at") @db.Date
+  leftAt       DateTime?              @map("left_at") @db.Date
+  changeReason MembershipChangeReason @map("change_reason")
+  changedBy    String?                @map("changed_by") @db.Uuid
+  notes        String?                @db.Text
+
+  student      Student                @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  class        AcademicClass          @relation(fields: [classId], references: [id], onDelete: Restrict)
+  records      AttendanceRecord[]
+
+  @@map("student_class_memberships")
+}
+
+// -----------------------------------------------------------------------------
+// 4. SUBJECTS & TEACHING ASSIGNMENTS
+// -----------------------------------------------------------------------------
+
+model Subject {
+  id           String   @id @db.VarChar(50) // e.g. 'CS8492'
+  departmentId String   @map("department_id") @db.VarChar(50)
+  code         String   @unique @db.VarChar(20)
+  name         String   @db.VarChar(255)
+  isLab        Boolean  @default(false) @map("is_lab")
+  semester     Int
+
+  department   Department @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  teachingAsgs FacultyTeachingAssignment[]
+  sessions     AttendanceSession[]
+  substitutions FacultySubstitution[]
+
+  @@map("subjects")
+}
+
+model FacultyTeachingAssignment {
+  id         String   @id @db.VarChar(100) // e.g. 'asg-arun-p1'
+  staffId    String   @map("staff_id") @db.Uuid
+  classId    String   @map("class_id") @db.VarChar(100)
+  subjectId  String   @map("subject_id") @db.VarChar(50)
+  periodId   String   @map("period_id") @db.VarChar(10) // 'P1' to 'P8'
+  dayOfWeek  String   @map("day_of_week") @db.VarChar(15) // 'Monday'
+  room       String   @db.VarChar(100)
+  isActive   Boolean  @default(true) @map("is_active")
+
+  staff      StaffAccount  @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  class      AcademicClass @relation(fields: [classId], references: [id], onDelete: Restrict)
+  subject    Subject       @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+
+  @@map("faculty_teaching_assignments")
+}
+
+// -----------------------------------------------------------------------------
+// 5. TIMETABLES & SATURDAY MAPPINGS
+// -----------------------------------------------------------------------------
+
+enum TimetableVersionStatus {
+  DRAFT
+  APPROVED
+  ACTIVE
+  ARCHIVED
+}
+
+model TimetableVersion {
+  id            String                 @id @default(uuid()) @db.Uuid
+  departmentId  String                 @map("department_id") @db.VarChar(50)
+  academicYear  Int                    @map("academic_year")
+  semester      Int
+  versionNumber String                 @map("version_number") @db.VarChar(20)
+  status        TimetableVersionStatus @default(DRAFT)
+  effectiveFrom DateTime               @map("effective_from") @db.Date
+  createdBy     String                 @map("created_by") @db.Uuid
+  approvedBy    String?                @map("approved_by") @db.Uuid
+  approvedAt    DateTime?              @map("approved_at") @db.Timestamptz
+  notes         String?                @db.Text
+
+  department    Department             @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+
+  @@map("timetable_versions")
+}
+
+model SaturdayScheduleConfig {
+  id             String    @id @default(uuid()) @db.Uuid
+  date           DateTime  @unique @db.Date
+  isWorkingDay   Boolean   @map("is_working_day")
+  followsWeekday String?   @map("follows_weekday") @db.VarChar(15) // 'Monday'
+  reason         String?   @db.Text
+  decidedBy      String    @map("decided_by") @db.Uuid
+  decidedAt      DateTime  @default(now()) @map("decided_at") @db.Timestamptz
+
+  @@map("saturday_schedules")
+}
+
+// -----------------------------------------------------------------------------
+// 6. ATTENDANCE SESSIONS, RECORDS & EDIT ALLOWANCES
+// -----------------------------------------------------------------------------
+
+enum AcademicStatus {
+  DRAFT
+  SUBMITTED
+  REJECTED
+  RESUBMITTED
+  ACCEPTED
+  FINAL
+}
+
+enum RollCallStatus {
+  P
+  A
+  OD
+}
+
+model AttendanceSession {
+  id               String         @id @db.VarChar(100) // e.g. 'sess-today-p1-arun'
+  classId          String         @map("class_id") @db.VarChar(100)
+  subjectId        String         @map("subject_id") @db.VarChar(50)
+  facultyId        String         @map("faculty_id") @db.Uuid
+  regularFacultyId String         @map("regular_faculty_id") @db.Uuid
+  isSubstitute     Boolean        @default(false) @map("is_substitute")
+  substitutionId   String?        @map("substitution_id") @db.Uuid
+  periodId         String         @map("period_id") @db.VarChar(10) // 'P1' to 'P8'
+  sessionDate      DateTime       @map("session_date") @db.Date
+  academicStatus   AcademicStatus @default(SUBMITTED) @map("academic_status")
+  totalStudents    Int            @map("total_students")
+  presentCount     Int            @map("present_count")
+  absentCount      Int            @map("absent_count")
+  odCount          Int            @map("od_count")
+  rejectionReason  String?        @map("rejection_reason") @db.Text
+  hodReviewedBy    String?        @map("hod_reviewed_by") @db.Uuid
+  hodReviewedAt    DateTime?      @map("hod_reviewed_at") @db.Timestamptz
+  createdAt        DateTime       @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  class            AcademicClass  @relation(fields: [classId], references: [id], onDelete: Restrict)
+  subject          Subject        @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  markingFaculty   StaffAccount   @relation("MarkingFaculty", fields: [facultyId], references: [id], onDelete: Restrict)
+  regularFaculty   StaffAccount   @relation("RegularFaculty", fields: [regularFacultyId], references: [id], onDelete: Restrict)
+  records          AttendanceRecord[]
+  editAllowance    CCEditAllowance?
+  editsHistory     CCAttendanceEdit[]
+
+  @@map("attendance_sessions")
+}
+
+model AttendanceRecord {
+  id           String                 @id @default(uuid()) @db.Uuid
+  sessionId    String                 @map("session_id") @db.VarChar(100)
+  studentId    String                 @map("student_id") @db.Uuid
+  membershipId String                 @map("membership_id") @db.Uuid
+  status       RollCallStatus
+  remarks      String?                @db.VarChar(255)
+  markedAt     DateTime               @default(now()) @map("marked_at") @db.Timestamptz
+
+  session      AttendanceSession      @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  student      Student                @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  membership   StudentClassMembership @relation(fields: [membershipId], references: [id], onDelete: Restrict)
+
+  @@map("attendance_records")
+}
+
+model CCEditAllowance {
+  sessionId String   @id @map("session_id") @db.VarChar(100)
+  maxEdits  Int      @default(2) @map("max_edits")
+  usedEdits Int      @default(0) @map("used_edits")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  session   AttendanceSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@map("cc_edit_allowances")
+}
+
+model CCAttendanceEdit {
+  id          String         @id @default(uuid()) @db.Uuid
+  sessionId   String         @map("session_id") @db.VarChar(100)
+  editRound   Int            @map("edit_round") // 1 or 2
+  studentId   String         @map("student_id") @db.Uuid
+  editedBy    String         @map("edited_by") @db.Uuid
+  editedAt    DateTime       @default(now()) @map("edited_at") @db.Timestamptz
+  fromStatus  RollCallStatus @map("from_status")
+  toStatus    RollCallStatus @map("to_status")
+  isSameValue Boolean        @default(false) @map("is_same_value")
+
+  session     AttendanceSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  student     Student           @relation(fields: [studentId], references: [id], onDelete: Restrict)
+
+  @@map("cc_attendance_edits")
+}
+
+// -----------------------------------------------------------------------------
+// 7. FACULTY AVAILABILITY & SUBSTITUTIONS
+// -----------------------------------------------------------------------------
+
+enum AvailabilityType {
+  AVAILABLE
+  FULL_DAY_UNAVAILABLE
+  PERIODS_UNAVAILABLE
+}
+
+model FacultyAvailability {
+  id                 String           @id @default(uuid()) @db.Uuid
+  staffId            String           @map("staff_id") @db.Uuid
+  date               DateTime         @db.Date
+  type               AvailabilityType
+  unavailablePeriods String[]         @default([]) @map("unavailable_periods")
+  notes              String?          @db.Text
+  updatedAt          DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  staff              StaffAccount     @relation(fields: [staffId], references: [id], onDelete: Cascade)
+
+  @@unique([staffId, date])
+  @@map("faculty_availabilities")
+}
+
+enum CoverageStatus {
+  UNASSIGNED
+  ASSIGNED
+  CANCELLED
+}
+
+model FacultySubstitution {
+  id                  String         @id @default(uuid()) @db.Uuid
+  sessionDate         DateTime       @map("session_date") @db.Date
+  periodId            String         @map("period_id") @db.VarChar(10)
+  classId             String         @map("class_id") @db.VarChar(100)
+  subjectId           String         @map("subject_id") @db.VarChar(50)
+  regularFacultyId    String         @map("regular_faculty_id") @db.Uuid
+  substituteFacultyId String?        @map("substitute_faculty_id") @db.Uuid
+  coverageStatus      CoverageStatus @default(UNASSIGNED) @map("coverage_status")
+  assignedBy          String?        @map("assigned_by") @db.Uuid
+  assignedAt          DateTime?      @map("assigned_at") @db.Timestamptz
+  notes               String?        @db.Text
+  hasConflictWarning  Boolean        @default(false) @map("has_conflict_warning")
+  conflictReason      String?        @map("conflict_reason") @db.Text
+
+  class               AcademicClass  @relation(fields: [classId], references: [id], onDelete: Restrict)
+  subject             Subject        @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  regularFaculty      StaffAccount   @relation("RegularFacultySubs", fields: [regularFacultyId], references: [id], onDelete: Restrict)
+  substituteFaculty   StaffAccount?  @relation("SubstituteFacultySubs", fields: [substituteFacultyId], references: [id], onDelete: Restrict)
+
+  @@map("faculty_substitutions")
+}
+
+// -----------------------------------------------------------------------------
+// 8. SECTION TRANSFERS, AUDIT TRAIL & SYNC IDEMPOTENCY
+// -----------------------------------------------------------------------------
+
+enum TransferStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model SectionTransferRequest {
+  id              String         @id @default(uuid()) @db.Uuid
+  studentId       String         @map("student_id") @db.Uuid
+  fromClassId     String         @map("from_class_id") @db.VarChar(100)
+  toClassId       String         @map("to_class_id") @db.VarChar(100)
+  reason          String         @db.Text
+  status          TransferStatus @default(PENDING)
+  requestedBy     String         @map("requested_by") @db.Uuid
+  requestedAt     DateTime       @default(now()) @map("requested_at") @db.Timestamptz
+  reviewedBy      String?        @map("reviewed_by") @db.Uuid
+  reviewedAt      DateTime?      @map("reviewed_at") @db.Timestamptz
+  effectiveDate   DateTime?      @map("effective_date") @db.Date
+  rejectionReason String?        @map("rejection_reason") @db.Text
+
+  student         Student        @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  fromClass       AcademicClass  @relation("FromClass", fields: [fromClassId], references: [id], onDelete: Restrict)
+  toClass         AcademicClass  @relation("ToClass", fields: [toClassId], references: [id], onDelete: Restrict)
+
+  @@map("section_transfer_requests")
+}
+
+model AuditEvent {
+  id         String   @id @default(uuid()) @db.Uuid
+  action     String   @db.VarChar(100) // e.g. 'ACCEPT_ATTENDANCE', 'CC_EDIT'
+  targetType String   @map("target_type") @db.VarChar(50)
+  targetId   String   @map("target_id") @db.VarChar(100)
+  actorId    String   @map("actor_id") @db.Uuid
+  actorName  String   @map("actor_name") @db.VarChar(255)
+  actorRole  String   @map("actor_role") @db.VarChar(20)
+  timestamp  DateTime @default(now()) @db.Timestamptz
+  details    Json     @default("{}")
+  reason     String?  @db.Text
+  ipAddress  String?  @map("ip_address") @db.VarChar(45)
+
+  actor      StaffAccount @relation(fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@map("audit_events")
+}
+
+enum SyncOperationStatus {
+  SUCCESS
+  CONFLICT
+  FAILED
+}
+
+model SyncOperation {
+  id                String              @id @default(uuid()) @db.Uuid
+  clientOperationId String              @unique @map("client_operation_id") @db.Uuid
+  staffId           String              @map("staff_id") @db.Uuid
+  entityType        String              @map("entity_type") @db.VarChar(50)
+  entityId          String              @map("entity_id") @db.VarChar(100)
+  status            SyncOperationStatus
+  errorMessage      String?             @map("error_message") @db.Text
+  processedAt       DateTime            @default(now()) @map("processed_at") @db.Timestamptz
+
+  @@map("sync_operations")
+}

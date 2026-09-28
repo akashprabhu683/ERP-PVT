@@ -6,6 +6,7 @@ import {
   PeriodId,
   Student,
   AttendanceRecord,
+  AttendanceStatus,
   AcademicStatus,
 } from '../../types/attendance';
 import { AttendanceStorage } from '../attendanceStorage';
@@ -293,13 +294,46 @@ class MockTeachingService {
     this.initialized = true;
   }
 
-  private async persistSessions(): Promise<void> {
+  async persistSessions(): Promise<void> {
     try {
       await AsyncStorage.setItem(STORAGE_KEYS.SESSIONS, JSON.stringify(this.sessions));
       this.notify();
     } catch (e) {
       console.warn('Failed to persist sessions', e);
     }
+  }
+
+  async persistAssignments(): Promise<void> {
+    try {
+      await AsyncStorage.setItem(STORAGE_KEYS.ASSIGNMENTS, JSON.stringify(this.assignments));
+      this.notify();
+    } catch (e) {
+      console.warn('Failed to persist assignments', e);
+    }
+  }
+
+  async addAssignment(asg: TeachingAssignment): Promise<void> {
+    await this.initialize();
+    this.assignments.unshift(asg);
+    await this.persistAssignments();
+  }
+
+  async removeAssignment(assignmentId: string): Promise<void> {
+    await this.initialize();
+    this.assignments = this.assignments.filter((a) => a.id !== assignmentId);
+    await this.persistAssignments();
+  }
+
+  async updateSession(updatedSession: AttendanceSession): Promise<AttendanceSession> {
+    await this.initialize();
+    const idx = this.sessions.findIndex((s) => s.id === updatedSession.id);
+    if (idx !== -1) {
+      this.sessions[idx] = updatedSession;
+    } else {
+      this.sessions.unshift(updatedSession);
+    }
+    await this.persistSessions();
+    return updatedSession;
   }
 
   private async persistAvailability(): Promise<void> {
@@ -490,6 +524,84 @@ class MockTeachingService {
       assignment.section
     );
   }
+
+  /**
+   * Applies a set of record changes to an existing session and recalculates the tallies.
+   * Used by CC oversight edits so the actual session data reflects the changes.
+   * The editedBy string identifies who made the change (CC staff ID).
+   */
+  async applySessionRecords(
+    sessionId: string,
+    changedRecords: Record<string, AttendanceStatus>,
+    editedBy: string
+  ): Promise<AttendanceSession> {
+    await this.initialize();
+    const idx = this.sessions.findIndex((s) => s.id === sessionId);
+    if (idx === -1) throw new Error('Session not found.');
+
+    const session = this.sessions[idx];
+    // Build updated records array: start from existing records, apply changes
+    const nowIso = new Date().toISOString();
+    const existingRecordsMap: Record<string, AttendanceRecord> = {};
+    (session.records || []).forEach((r) => {
+      existingRecordsMap[r.studentId] = r;
+    });
+
+    // Apply changed statuses
+    for (const [studentId, newStatus] of Object.entries(changedRecords)) {
+      if (existingRecordsMap[studentId]) {
+        existingRecordsMap[studentId] = {
+          ...existingRecordsMap[studentId],
+          status: newStatus,
+          markedAt: nowIso,
+          remarks: `CC edited by ${editedBy}`,
+        };
+      } else {
+        // Record doesn't exist yet (e.g. session has empty records array) — create it
+        existingRecordsMap[studentId] = {
+          id: `rec-cc-${Date.now()}-${studentId}`,
+          sessionId,
+          studentId,
+          status: newStatus,
+          markedAt: nowIso,
+          remarks: `CC edited by ${editedBy}`,
+        };
+      }
+    }
+
+    const updatedRecords = Object.values(existingRecordsMap);
+
+    // Recalculate tallies
+    let presentCount = 0;
+    let absentCount = 0;
+    let odCount = 0;
+    for (const r of updatedRecords) {
+      if (r.status === 'P') presentCount++;
+      else if (r.status === 'A') absentCount++;
+      else if (r.status === 'OD') odCount++;
+    }
+
+    this.sessions[idx] = {
+      ...session,
+      records: updatedRecords,
+      presentCount,
+      absentCount,
+      odCount,
+      updatedAt: nowIso,
+    };
+
+    await this.persistSessions();
+    return this.sessions[idx];
+  }
+
+  /**
+   * Retrieves all sessions across all faculty — used by HOD and CC oversight.
+   */
+  async getAllSessions(): Promise<AttendanceSession[]> {
+    await this.initialize();
+    return [...this.sessions];
+  }
 }
 
 export const mockTeachingService = new MockTeachingService();
+
