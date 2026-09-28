@@ -145,10 +145,12 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
         />
 
         <View style={styles.registerRow}>
-          <Text style={styles.registerLabel}>New faculty or department member?</Text>
-          <TouchableOpacity onPress={onNavigateToRegister}>
-            <Text style={styles.registerLink}>Register Account</Text>
-          </TouchableOpacity>
+          <Text style={styles.registerLabel}>
+            New faculty or department member?{' '}
+            <Text style={styles.registerLink} onPress={onNavigateToRegister}>
+              Register Account
+            </Text>
+          </Text>
         </View>
       </Card>
 
@@ -239,10 +241,8 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   registerRow: {
-    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
     marginTop: 18,
     paddingTop: 16,
     borderTopWidth: 1,
@@ -251,6 +251,7 @@ const styles = StyleSheet.create({
   registerLabel: {
     fontSize: 13,
     color: Colors.textSecondary,
+    textAlign: 'center',
   },
   registerLink: {
     fontSize: 13,

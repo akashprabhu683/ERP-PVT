@@ -318,10 +318,12 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({
         />
 
         <View style={styles.loginRow}>
-          <Text style={styles.loginLabel}>Already have an approved account?</Text>
-          <TouchableOpacity onPress={onNavigateToLogin}>
-            <Text style={styles.loginLink}>Sign In</Text>
-          </TouchableOpacity>
+          <Text style={styles.loginLabel}>
+            Already have an approved account?{' '}
+            <Text style={styles.loginLink} onPress={onNavigateToLogin}>
+              Sign In
+            </Text>
+          </Text>
         </View>
       </Card>
     </PageContainer>
@@ -498,10 +500,8 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   loginRow: {
-    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
     marginTop: 16,
     paddingTop: 14,
     borderTopWidth: 1,
@@ -510,6 +510,7 @@ const styles = StyleSheet.create({
   loginLabel: {
     fontSize: 13,
     color: Colors.textSecondary,
+    textAlign: 'center',
   },
   loginLink: {
     fontSize: 13,
