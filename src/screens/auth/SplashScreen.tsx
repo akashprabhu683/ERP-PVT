@@ -35,9 +35,6 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onContinue, onGoToLo
         <Text style={styles.collegeName}>CAMPUS ERP</Text>
         <Text style={styles.appTitle}>Attendance Management System</Text>
         
-        <View style={styles.badgeContainer}>
-          <Text style={styles.badgeText}>INSTITUTIONAL INSTANCE • COLLEGE ATTENDANCE</Text>
-        </View>
 
         <Text style={styles.description}>
           High-reliability, offline-first attendance tracking & department workflow engine
@@ -140,22 +137,6 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
     marginTop: 4,
     textAlign: 'center',
-  },
-  badgeContainer: {
-    backgroundColor: Colors.primarySoft,
-    borderColor: '#BFDBFE',
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    borderRadius: 20,
-    marginTop: 14,
-    marginBottom: 12,
-  },
-  badgeText: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: Colors.primary,
-    letterSpacing: 0.8,
   },
   description: {
     fontSize: 13,
