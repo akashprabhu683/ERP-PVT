@@ -41,7 +41,13 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "update": "node scripts/publish-update.js",
-    "update:critical": "node scripts/publish-update.js --critical"
+    "update:critical": "node scripts/publish-update.js --critical",
+    "server:dev": "npx tsx --watch server/index.ts",
+    "server:start": "npx tsx server/index.ts",
+    "server:test": "node scripts/test-backend.js",
+    "prisma:migrate": "npx prisma migrate dev",
+    "prisma:studio": "npx prisma studio",
+    "prisma:generate": "npx prisma generate"
   },
   "private": true
 }

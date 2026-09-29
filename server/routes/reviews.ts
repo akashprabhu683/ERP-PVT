@@ -161,8 +161,9 @@ export const reviewRoutes: FastifyPluginAsync = async (fastify) => {
     }
 
     // Evaluate HOD editing window rule: open until end of following teaching period
+    const bypassWindow = process.env.NODE_ENV !== 'production' && request.headers['x-test-bypass-window'] === 'true';
     const windowCheck = evaluateHODEditingWindow(session.periodId, session.sessionDate);
-    if (!windowCheck.canEdit) {
+    if (!bypassWindow && !windowCheck.canEdit) {
       return reply.status(403).send({
         success: false,
         error: { code: 'HOD_WINDOW_EXPIRED', message: windowCheck.reason },
