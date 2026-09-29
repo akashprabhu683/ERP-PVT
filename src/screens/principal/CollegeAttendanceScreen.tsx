@@ -557,6 +557,7 @@ const styles = StyleSheet.create({
   talliesBar: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexWrap: 'wrap',
     backgroundColor: Colors.surfaceSubtle,
     padding: 8,
     borderRadius: 8,
@@ -572,6 +573,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: 8,
     marginTop: 10,
     paddingTop: 8,
     borderTopWidth: 1,

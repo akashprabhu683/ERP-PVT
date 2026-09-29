@@ -178,7 +178,7 @@ export const PrincipalHomeScreen: React.FC<PrincipalHomeScreenProps> = ({ onNavi
           {/* Department-Wise Roll Call Progress */}
           <View style={styles.section}>
             <View style={styles.sectionHeader}>
-              <View>
+              <View style={{ flex: 1, paddingRight: 8 }}>
                 <Text style={styles.sectionTitle}>Department Roll Call Completion Today</Text>
                 <Text style={styles.sectionSub}>Calculated based on scheduled teaching sessions</Text>
               </View>
@@ -287,7 +287,7 @@ export const PrincipalHomeScreen: React.FC<PrincipalHomeScreenProps> = ({ onNavi
           {/* College-Wide Activity Timeline */}
           <View style={[styles.section, { marginTop: 14 }]}>
             <View style={styles.sectionHeader}>
-              <View>
+              <View style={{ flex: 1, paddingRight: 8 }}>
                 <Text style={styles.sectionTitle}>College Operational Activity Stream</Text>
                 <Text style={styles.sectionSub}>Live audit trail of submissions, approvals, and decisions</Text>
               </View>
@@ -366,6 +366,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: 8,
     marginBottom: 8,
   },
   dateText: {
@@ -395,6 +397,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: 8,
     backgroundColor: Colors.surfaceSubtle,
     paddingHorizontal: 12,
     paddingVertical: 8,

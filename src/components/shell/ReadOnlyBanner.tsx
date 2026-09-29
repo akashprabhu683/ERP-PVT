@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../../theme/colors';
 
@@ -10,16 +10,19 @@ interface ReadOnlyBannerProps {
 
 export const ReadOnlyBanner: React.FC<ReadOnlyBannerProps> = ({
   label = 'INSTITUTIONAL OVERSIGHT',
-  scope = 'College-Wide Read-Only Mode • Modifications & Submissions Disabled',
+  scope = 'College-Wide Read-Only Mode',
 }) => {
+  const { width } = useWindowDimensions();
+  const isMobile = width < 768;
+
   return (
-    <View style={styles.banner}>
-      <View style={styles.left}>
+    <View style={[styles.banner, isMobile && styles.bannerMobile]}>
+      <View style={[styles.left, isMobile && styles.leftMobile]}>
         <View style={styles.badge}>
           <Ionicons name="lock-closed" size={12} color={Colors.primary} />
           <Text style={styles.badgeText}>{label}</Text>
         </View>
-        <Text style={styles.scopeText} numberOfLines={1}>{scope}</Text>
+        {!isMobile && <Text style={styles.scopeText} numberOfLines={1}>{scope}</Text>}
       </View>
       <View style={styles.eyeBadge}>
         <Ionicons name="eye" size={14} color={Colors.primary} />
@@ -41,11 +44,17 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 8,
   },
+  bannerMobile: {
+    paddingHorizontal: 12,
+  },
   left: {
     flexDirection: 'row',
     alignItems: 'center',
     flex: 1,
     gap: 8,
+  },
+  leftMobile: {
+    flex: 0,
   },
   badge: {
     flexDirection: 'row',

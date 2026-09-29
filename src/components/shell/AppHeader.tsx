@@ -159,6 +159,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: Colors.text,
     letterSpacing: -0.3,
+    flexShrink: 1,
   },
   subtitle: {
     fontSize: 11,

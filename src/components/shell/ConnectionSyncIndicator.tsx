@@ -46,16 +46,11 @@ export const ConnectionSyncIndicator: React.FC<ConnectionSyncIndicatorProps> = (
         icon: 'cloud-upload-outline' as const,
       };
     }
-    return {
-      label: 'Live Synced',
-      dotColor: Colors.present,
-      bgColor: Colors.presentSoft,
-      borderColor: Colors.presentBorder,
-      icon: 'checkmark-circle-outline' as const,
-    };
+    return null;
   };
 
   const status = getStatus();
+  if (!status) return null;
 
   return (
     <TouchableOpacity
