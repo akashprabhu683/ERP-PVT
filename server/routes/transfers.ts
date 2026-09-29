@@ -174,6 +174,11 @@ export const transferRoutes: FastifyPluginAsync = async (fastify) => {
       actorName: user.fullName,
       actorRole: user.role,
       reason: parseRes.data.reason,
+      details: {
+        fromClassId: updated.fromClassId,
+        toClassId: updated.toClassId,
+        studentId: updated.studentId,
+      },
     });
 
     return reply.status(200).send({

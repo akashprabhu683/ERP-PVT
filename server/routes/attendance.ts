@@ -25,7 +25,7 @@ const submitSessionSchema = z.object({
   assignmentId: z.string().min(1),
   periodId: z.enum(['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8']),
   records: z.array(recordInputSchema).min(1, 'At least one student record is required'),
-  clientOperationId: z.string().uuid().optional(),
+  clientOperationId: z.string().min(1).max(128).optional(),
 });
 
 const ccEditSchema = z.object({

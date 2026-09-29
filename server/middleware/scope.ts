@@ -16,7 +16,7 @@ export const requireApprovedMembership = async (
   reply: FastifyReply
 ): Promise<void> => {
   if (!request.user || request.user.membershipStatus !== 'APPROVED') {
-    reply.status(403).send({
+    return reply.status(403).send({
       success: false,
       error: {
         code: 'MEMBERSHIP_NOT_APPROVED',
@@ -36,7 +36,7 @@ export const blockPrincipalMutations = async (
   reply: FastifyReply
 ): Promise<void> => {
   if (request.user?.role === 'PRINCIPAL') {
-    reply.status(403).send({
+    return reply.status(403).send({
       success: false,
       error: {
         code: 'PRINCIPAL_READ_ONLY_ACCESS',
@@ -57,7 +57,7 @@ export const requireFaculty = async (
   if (reply.sent) return;
 
   if (request.user?.role !== 'FACULTY' && request.user?.role !== 'HOD') {
-    reply.status(403).send({
+    return reply.status(403).send({
       success: false,
       error: {
         code: 'FORBIDDEN_ROLE',
@@ -79,7 +79,7 @@ export const requireCCForClass = (getClassId: (req: FastifyRequest) => string) =
     const user = request.user;
 
     if (!user || !user.isCC || user.ccClassId !== targetClassId) {
-      reply.status(403).send({
+      return reply.status(403).send({
         success: false,
         error: {
           code: 'FORBIDDEN_CC_SCOPE',
@@ -102,7 +102,7 @@ export const requireHODForDepartment = (getDepartmentId: (req: FastifyRequest) =
     const user = request.user;
 
     if (!user || user.role !== 'HOD' || user.homeDepartmentId !== targetDeptId) {
-      reply.status(403).send({
+      return reply.status(403).send({
         success: false,
         error: {
           code: 'FORBIDDEN_HOD_SCOPE',
@@ -124,7 +124,7 @@ export const requirePrincipal = async (
   if (reply.sent) return;
 
   if (request.user?.role !== 'PRINCIPAL') {
-    reply.status(403).send({
+    return reply.status(403).send({
       success: false,
       error: {
         code: 'FORBIDDEN_PRINCIPAL_ROLE',

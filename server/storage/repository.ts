@@ -173,6 +173,22 @@ export class AppRepository {
   }
 
   public seedDefaults() {
+    this.departments.clear();
+    this.staffAccounts.clear();
+    this.classes.clear();
+    this.subjects.clear();
+    this.teachingAssignments.clear();
+    this.students.clear();
+    this.memberships.clear();
+    this.sessions.clear();
+    this.editAllowances.clear();
+    this.ccEdits = [];
+    this.transferRequests.clear();
+    this.substitutions.clear();
+    this.availabilities.clear();
+    this.auditEvents = [];
+    this.syncOperations.clear();
+
     // 1. Departments
     SEED_DEPARTMENTS.forEach((d) => this.departments.set(d.id, { ...d }));
 
