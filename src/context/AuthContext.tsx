@@ -12,6 +12,7 @@ interface AuthContextType {
   switchUser: (staffId: string) => Promise<User>;
   refreshSession: () => Promise<void>;
   simulateHODApproval: (userId?: string) => Promise<void>;
+  updateProfile: (updates: Partial<User>) => Promise<User>;
   clearError: () => void;
 }
 
@@ -96,6 +97,24 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     }
   };
 
+  const updateProfile = async (updates: Partial<User>): Promise<User> => {
+    if (!currentUser) {
+      throw new Error('No authenticated user session found.');
+    }
+    try {
+      setIsLoading(true);
+      setError(null);
+      const updated = await mockAuthService.updateUserProfile(currentUser.id, updates);
+      setCurrentUser(updated);
+      return updated;
+    } catch (e: any) {
+      setError(e.message || 'Failed to update profile');
+      throw e;
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   const clearError = () => setError(null);
 
   return (
@@ -110,6 +129,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         switchUser,
         refreshSession,
         simulateHODApproval,
+        updateProfile,
         clearError,
       }}
     >

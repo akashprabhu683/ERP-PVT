@@ -165,11 +165,36 @@ class MockAuthService {
    * Used by HOD service when assigning/removing CC roles.
    */
   async updateUser(staffId: string, updates: Partial<Pick<User, 'isCC' | 'ccClassId' | 'membershipStatus'>>): Promise<User> {
+    return this.updateUserProfile(staffId, updates);
+  }
+
+  /**
+   * Update full profile fields on a user record and persist to storage and session.
+   */
+  async updateUserProfile(userIdOrStaffId: string, updates: Partial<User>): Promise<User> {
     await this.initialize();
-    const idx = this.users.findIndex((u) => u.staffId.toUpperCase() === staffId.toUpperCase());
-    if (idx === -1) throw new Error(`User with staffId "${staffId}" not found.`);
-    this.users[idx] = { ...this.users[idx], ...updates };
+    const cleanKey = userIdOrStaffId.trim().toUpperCase();
+    const idx = this.users.findIndex(
+      (u) => u.id === userIdOrStaffId || u.staffId.toUpperCase() === cleanKey
+    );
+    if (idx === -1) throw new Error(`User "${userIdOrStaffId}" not found.`);
+
+    this.users[idx] = {
+      ...this.users[idx],
+      ...updates,
+    };
     await this.persist();
+
+    // If current session is this user, update current session
+    const current = await this.getCurrentSession();
+    if (
+      current &&
+      (current.id === this.users[idx].id ||
+        current.staffId.toUpperCase() === this.users[idx].staffId.toUpperCase())
+    ) {
+      await AsyncStorage.setItem(CURRENT_USER_KEY, JSON.stringify(this.users[idx]));
+    }
+
     return this.users[idx];
   }
 

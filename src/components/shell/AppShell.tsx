@@ -37,6 +37,8 @@ import { MembershipApprovalScreen } from '../../screens/hod/MembershipApprovalSc
 import { TransferApprovalScreen } from '../../screens/hod/TransferApprovalScreen';
 
 // CC Screens
+import { CCHomeScreen } from '../../screens/cc/CCHomeScreen';
+import { CCScheduleScreen } from '../../screens/cc/CCScheduleScreen';
 import { CCDashboardScreen } from '../../screens/cc/CCDashboardScreen';
 import { CCRosterScreen } from '../../screens/cc/CCRosterScreen';
 import { CCImportScreen } from '../../screens/cc/CCImportScreen';
@@ -93,6 +95,27 @@ export const AppShell: React.FC = () => {
 
   const renderActiveScreenContent = () => {
     switch (activeScreen) {
+      // CC dedicated 5-tab views
+      case 'CCHome':
+        return (
+          <CCHomeScreen
+            onNavigateToAttendance={() => setActiveScreen('Attendance')}
+            onNavigateToSchedule={() => setActiveScreen('CCSchedule')}
+            onNavigateToOversight={() => setActiveScreen('CCAttendanceOversight')}
+            onNavigateToProfile={() => setActiveScreen('Profile')}
+            onNavigateToNotifications={() => setActiveScreen('Notifications')}
+            onNavigateToRoster={() => setActiveScreen('CCRoster')}
+            onNavigateToTransfers={() => setActiveScreen('CCTransfers')}
+            onNavigateToImport={() => setActiveScreen('CCImport')}
+          />
+        );
+      case 'CCSchedule':
+        return (
+          <CCScheduleScreen
+            onNavigateToAttendance={() => setActiveScreen('Attendance')}
+          />
+        );
+
       // Faculty views
       case 'FacultyHome':
         return (
@@ -112,7 +135,7 @@ export const AppShell: React.FC = () => {
               // Clear correction state and return home
               setPendingCorrectionAssignment(undefined);
               setPendingCorrectionSession(undefined);
-              setActiveScreen('FacultyHome');
+              setActiveScreen(currentUser?.isCC ? 'CCHome' : 'FacultyHome');
             }}
           />
         );
@@ -123,7 +146,7 @@ export const AppShell: React.FC = () => {
           />
         );
 
-      // CC views (Faculty + isCC)
+      // CC extra views (Faculty + isCC)
       case 'CCDashboard':
         return (
           <CCDashboardScreen

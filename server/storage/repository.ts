@@ -135,7 +135,7 @@ export interface DbAuditEvent {
   actorName: string;
   actorRole: string;
   timestamp: string;
-  details: Record<string, any>;
+  details?: Record<string, any>;
   reason?: string;
   ipAddress?: string;
 }

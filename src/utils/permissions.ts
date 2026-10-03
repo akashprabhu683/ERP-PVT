@@ -9,6 +9,8 @@ export type ScreenId =
   | 'Attendance'
   | 'History'
   // CC (Faculty + isCC)
+  | 'CCHome'
+  | 'CCSchedule'
   | 'CCDashboard'
   | 'CCRoster'
   | 'CCImport'
@@ -41,7 +43,6 @@ export interface NavItemConfig {
 
 /**
  * Navigation items permitted for FACULTY.
- * If user is CC (isCC === true and ccClassId is present), special CC features are activated.
  */
 export const FACULTY_NAV_ITEMS: NavItemConfig[] = [
   {
@@ -78,12 +79,55 @@ export const FACULTY_NAV_ITEMS: NavItemConfig[] = [
 ];
 
 /**
- * Extra CC nav items inserted after Faculty items when user.isCC is active.
+ * Navigation items permitted for CLASS COORDINATOR (CC).
+ * 5 primary navigation tabs:
+ * 1. Home (Today's attendance %, Leave & OD students)
+ * 2. Attendance (Period-based attendance marker)
+ * 3. Schedule (Class period schedule)
+ * 4. Reviews / Oversight (Class attendance list, Approve, Edit, Send to HOD)
+ * 5. Profile (CC Profile section)
+ */
+export const CC_NAV_ITEMS: NavItemConfig[] = [
+  {
+    id: 'CCHome',
+    label: 'Home',
+    iconName: 'home-outline',
+    activeIconName: 'home',
+  },
+  {
+    id: 'Attendance',
+    label: 'Attendance',
+    iconName: 'checkbox-outline',
+    activeIconName: 'checkbox',
+  },
+  {
+    id: 'CCSchedule',
+    label: 'Schedule',
+    iconName: 'calendar-outline',
+    activeIconName: 'calendar',
+  },
+  {
+    id: 'CCAttendanceOversight',
+    label: 'Reviews',
+    iconName: 'document-text-outline',
+    activeIconName: 'document-text',
+    badgeCount: 2,
+  },
+  {
+    id: 'Profile',
+    label: 'Profile',
+    iconName: 'person-outline',
+    activeIconName: 'person',
+  },
+];
+
+/**
+ * Legacy extra CC items (if needed)
  */
 export const CC_EXTRA_NAV_ITEMS: NavItemConfig[] = [
   {
     id: 'CCDashboard',
-    label: 'CC',
+    label: 'CC Tools',
     iconName: 'shield-outline',
     activeIconName: 'shield',
     isCCFeature: true,
@@ -211,8 +255,8 @@ export const getNavItemsForUser = (user: User | null): NavItemConfig[] => {
     case 'FACULTY':
     default: {
       if (user.isCC && user.ccClassId) {
-        // CC gets Faculty nav + CC Dashboard tab
-        return [...FACULTY_NAV_ITEMS, ...CC_EXTRA_NAV_ITEMS];
+        // CC gets the dedicated 5-tab CC navigation
+        return CC_NAV_ITEMS;
       }
       return FACULTY_NAV_ITEMS;
     }
@@ -231,6 +275,9 @@ export const getDefaultScreenForUser = (user: User | null): ScreenId => {
       return 'HODHome';
     case 'FACULTY':
     default:
+      if (user.isCC && user.ccClassId) {
+        return 'CCHome';
+      }
       return 'FacultyHome';
   }
 };
@@ -266,7 +313,15 @@ export const canUserAccessScreen = (user: User | null, screenId: ScreenId): bool
     const facultyScreens = ['FacultyHome', 'Attendance', 'History'];
     if (facultyScreens.includes(screenId)) return true;
     // CC-only screens
-    const ccScreens = ['CCDashboard', 'CCRoster', 'CCImport', 'CCTransfers', 'CCAttendanceOversight'];
+    const ccScreens = [
+      'CCHome',
+      'CCSchedule',
+      'CCDashboard',
+      'CCRoster',
+      'CCImport',
+      'CCTransfers',
+      'CCAttendanceOversight',
+    ];
     if (ccScreens.includes(screenId)) {
       return user.isCC === true && !!user.ccClassId;
     }
@@ -289,6 +344,16 @@ export const getScreenTitle = (screenId: ScreenId, user: User | null): { title: 
   const isCC = isActiveClassCoordinator(user);
 
   switch (screenId) {
+    case 'CCHome':
+      return {
+        title: `CC OF ${user?.ccClassId || 'III CSE A'}`,
+        subtitle: `${user?.fullName || 'Punitha'} • Class Coordinator`,
+      };
+    case 'CCSchedule':
+      return {
+        title: 'Class Period Schedule',
+        subtitle: `${user?.ccClassId || 'III CSE A'} • Weekly Master Timetable`,
+      };
     case 'FacultyHome':
       return {
         title: 'Faculty Portal',
@@ -297,7 +362,7 @@ export const getScreenTitle = (screenId: ScreenId, user: User | null): { title: 
     case 'Attendance':
       return {
         title: 'Roll Call & Attendance',
-        subtitle: 'Select Year, Department & Section',
+        subtitle: isCC ? `Class: ${user?.ccClassId || 'III CSE A'} • Period Attendance` : 'Select Period & Mark Roll Call',
       };
     case 'History':
       return {
@@ -312,7 +377,7 @@ export const getScreenTitle = (screenId: ScreenId, user: User | null): { title: 
     case 'CCRoster':
       return {
         title: 'Class Roster',
-        subtitle: `${user?.ccClassId || ''} • Student Roster Management`,
+        subtitle: `${user?.ccClassId || 'III CSE A'} • Student Roster Management`,
       };
     case 'CCImport':
       return {
@@ -326,8 +391,8 @@ export const getScreenTitle = (screenId: ScreenId, user: User | null): { title: 
       };
     case 'CCAttendanceOversight':
       return {
-        title: 'Attendance Oversight',
-        subtitle: `${user?.ccClassId || ''} • View & Edit (max 2 CC edits)`,
+        title: 'Class Attendance Oversight',
+        subtitle: `${user?.ccClassId || 'III CSE A'} • Approve, Edit & Send to HOD`,
       };
     case 'HODHome':
       return {
