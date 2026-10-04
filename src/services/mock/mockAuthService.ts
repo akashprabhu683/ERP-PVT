@@ -14,7 +14,24 @@ class MockAuthService {
     try {
       const stored = await AsyncStorage.getItem(USERS_STORAGE_KEY);
       if (stored) {
-        this.users = JSON.parse(stored);
+        const parsed: User[] = JSON.parse(stored);
+        // Ensure initial mock users have latest passwords and metadata updated
+        const updated = parsed.map((u) => {
+          const initUser = INITIAL_MOCK_USERS.find((init) => init.staffId === u.staffId || init.id === u.id);
+          if (initUser) {
+            return {
+              ...u,
+              password: initUser.password || u.password,
+              fullName: u.fullName || initUser.fullName,
+              role: u.role || initUser.role,
+              isCC: u.isCC !== undefined ? u.isCC : initUser.isCC,
+              ccClassId: u.ccClassId || initUser.ccClassId,
+            };
+          }
+          return u;
+        });
+        this.users = updated;
+        await AsyncStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(this.users));
       } else {
         this.users = [...INITIAL_MOCK_USERS];
         await AsyncStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(this.users));
@@ -33,16 +50,25 @@ class MockAuthService {
     }
   }
 
-  async login(staffId: string, _password?: string): Promise<User> {
+  async login(staffIdOrEmail: string, password?: string): Promise<User> {
     await this.initialize();
-    const cleanId = staffId.trim().toUpperCase();
+    const cleanId = staffIdOrEmail.trim().toUpperCase();
+    const cleanEmail = staffIdOrEmail.trim().toLowerCase();
 
     const user = this.users.find(
-      (u) => u.staffId.toUpperCase() === cleanId || u.email.toLowerCase() === staffId.trim().toLowerCase()
+      (u) => u.staffId.toUpperCase() === cleanId || u.email.toLowerCase() === cleanEmail
     );
 
     if (!user) {
-      throw new Error(`Staff ID "${staffId}" not found in College records.`);
+      throw new Error(`Staff ID or Email "${staffIdOrEmail}" not found in institutional records.`);
+    }
+
+    if (!password || !password.trim()) {
+      throw new Error('Please enter your institutional password.');
+    }
+
+    if (user.password && user.password !== password.trim()) {
+      throw new Error('Incorrect password. Please verify your credentials.');
     }
 
     // Persist current session
@@ -70,6 +96,25 @@ class MockAuthService {
     } catch {}
   }
 
+  private listeners: Array<() => void> = [];
+
+  public subscribe(callback: () => void): () => void {
+    this.listeners.push(callback);
+    return () => {
+      this.listeners = this.listeners.filter((l) => l !== callback);
+    };
+  }
+
+  private notify() {
+    this.listeners.forEach((l) => {
+      try {
+        l();
+      } catch (e) {
+        console.warn('Listener error in mockAuthService', e);
+      }
+    });
+  }
+
   async register(payload: RegistrationPayload): Promise<User> {
     await this.initialize();
     const cleanStaffId = payload.staffId.trim().toUpperCase();
@@ -83,6 +128,7 @@ class MockAuthService {
     const newUser: User = {
       id: `user-${Date.now()}`,
       staffId: cleanStaffId,
+      password: payload.password,
       fullName: payload.fullName.trim(),
       email: payload.email.trim(),
       phone: payload.phone.trim(),
@@ -100,6 +146,7 @@ class MockAuthService {
     this.users.unshift(newUser);
     await this.persist();
     await AsyncStorage.setItem(CURRENT_USER_KEY, JSON.stringify(newUser));
+    this.notify();
 
     return newUser;
   }
@@ -108,8 +155,10 @@ class MockAuthService {
     await this.initialize();
     return this.users.filter((u) => {
       if (u.membershipStatus !== 'PENDING') return false;
-      if (departmentId && u.departmentId !== departmentId) return false;
-      return true;
+      if (!departmentId) return true;
+      const cleanDept = departmentId.toLowerCase().replace('dept-', '');
+      const userDept = (u.departmentId || '').toLowerCase().replace('dept-', '');
+      return cleanDept === userDept || u.departmentId === departmentId;
     });
   }
 
@@ -130,6 +179,7 @@ class MockAuthService {
     if (current && current.id === userId) {
       await AsyncStorage.setItem(CURRENT_USER_KEY, JSON.stringify(this.users[idx]));
     }
+    this.notify();
 
     return this.users[idx];
   }
@@ -151,6 +201,7 @@ class MockAuthService {
     if (current && current.id === userId) {
       await AsyncStorage.setItem(CURRENT_USER_KEY, JSON.stringify(this.users[idx]));
     }
+    this.notify();
 
     return this.users[idx];
   }

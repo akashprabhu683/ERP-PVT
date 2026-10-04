@@ -4,6 +4,7 @@ export const INITIAL_MOCK_USERS: User[] = [
   {
     id: 'user-principal-01',
     staffId: 'ADM001',
+    password: 'Principal@123',
     fullName: 'Dr. R. Sundararajan',
     email: 'principal@college.edu',
     phone: '+91 98401 23456',
@@ -24,6 +25,7 @@ export const INITIAL_MOCK_USERS: User[] = [
   {
     id: 'user-hod-cse-01',
     staffId: 'HOD001',
+    password: 'Hod@123',
     fullName: 'Dr. K. Meenakshi',
     email: 'hod.cse@college.edu',
     phone: '+91 98402 34567',
@@ -44,6 +46,7 @@ export const INITIAL_MOCK_USERS: User[] = [
   {
     id: 'user-faculty-01',
     staffId: 'FAC001',
+    password: 'Faculty@123',
     fullName: 'Prof. S. Arun Kumar',
     email: 'arun.cse@college.edu',
     phone: '+91 98403 45678',
@@ -64,6 +67,7 @@ export const INITIAL_MOCK_USERS: User[] = [
   {
     id: 'user-cc-01',
     staffId: 'CC001',
+    password: 'Cc@123',
     fullName: 'Prof. Punitha',
     email: 'punitha.cse@college.edu',
     phone: '+91 98404 56789',
@@ -85,6 +89,7 @@ export const INITIAL_MOCK_USERS: User[] = [
   {
     id: 'user-pending-01',
     staffId: 'PEND001',
+    password: 'Pending@123',
     fullName: 'Dr. M. Vignesh',
     email: 'vignesh.m@college.edu',
     phone: '+91 98405 67890',
@@ -105,6 +110,7 @@ export const INITIAL_MOCK_USERS: User[] = [
   {
     id: 'user-rejected-01',
     staffId: 'REJ001',
+    password: 'Rejected@123',
     fullName: 'Prof. K. Ramesh',
     email: 'ramesh.k@college.edu',
     phone: '+91 98406 78901',

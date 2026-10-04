@@ -153,6 +153,12 @@ export const HOD_NAV_ITEMS: NavItemConfig[] = [
     badgeCount: 3,
   },
   {
+    id: 'MembershipApproval',
+    label: 'Approvals',
+    iconName: 'person-add-outline',
+    activeIconName: 'person-add',
+  },
+  {
     id: 'Classes',
     label: 'Classes',
     iconName: 'school-outline',

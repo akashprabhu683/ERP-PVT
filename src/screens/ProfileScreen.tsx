@@ -19,8 +19,11 @@ import { useAttendance } from '../context/AttendanceContext';
 import { useAuth } from '../context/AuthContext';
 import { AttendanceStorage } from '../services/attendanceStorage';
 import { mockTeachingService } from '../services/mock/mockTeachingService';
+import { mockHODService } from '../services/mock/mockHODService';
 import { Badge } from '../components/common/Badge';
 import { ReadOnlyBanner } from '../components/shell/ReadOnlyBanner';
+import { HODClassStudentsModal } from '../components/hod/HODClassStudentsModal';
+import { DepartmentClassItem } from '../types/hod';
 
 interface ProfileScreenProps {
   onNavigateToAvailability?: () => void;
@@ -38,6 +41,7 @@ const AVATAR_OPTIONS = [
 export const ProfileScreen: React.FC<ProfileScreenProps> = ({ onNavigateToAvailability }) => {
   const { currentUser, updateProfile } = useAuth();
   const isPrincipal = currentUser?.role === 'PRINCIPAL';
+  const isHOD = currentUser?.role === 'HOD';
   const {
     faculty,
     pendingSyncCount,
@@ -52,6 +56,12 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ onNavigateToAvaila
   const [isEditModalOpen, setIsEditModalOpen] = useState<boolean>(false);
   const [isSaving, setIsSaving] = useState<boolean>(false);
   const [successBanner, setSuccessBanner] = useState<string | null>(null);
+
+  // HOD Classes & Students Modal State
+  const [hodClasses, setHodClasses] = useState<DepartmentClassItem[]>([]);
+  const [hodClassesLoading, setHodClassesLoading] = useState(false);
+  const [studentsModalVisible, setStudentsModalVisible] = useState(false);
+  const [selectedClassForStudents, setSelectedClassForStudents] = useState<DepartmentClassItem | null>(null);
 
   // Edit form state
   const [formData, setFormData] = useState({
@@ -73,6 +83,16 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ onNavigateToAvaila
       });
     }
   }, [currentUser?.staffId]);
+
+  useEffect(() => {
+    if (isHOD && currentUser?.departmentId) {
+      setHodClassesLoading(true);
+      mockHODService.getDepartmentClasses(currentUser.departmentId).then((cls) => {
+        setHodClasses(cls);
+        setHodClassesLoading(false);
+      });
+    }
+  }, [isHOD, currentUser?.departmentId]);
 
   const handleOpenEditModal = () => {
     setFormData({
@@ -324,6 +344,60 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ onNavigateToAvaila
           <Text style={styles.cardDesc}>
             Assigned Class: <Text style={{ fontWeight: '800', color: Colors.text }}>{currentUser.ccClassId || 'III CSE A'}</Text> (45 Enrolled Students • Batch 2024-2028). You hold full oversight to review period roll calls, sanction Leave & On-Duty permissions, edit records (up to 2 times), and submit verified class reports directly to HOD.
           </Text>
+        </View>
+      )}
+
+      {/* HOD Departmental Classes & Student Registers Card */}
+      {isHOD && (
+        <View style={styles.card}>
+          <View style={styles.cardHeader}>
+            <View style={styles.cardTitleRow}>
+              <Ionicons name="school" size={20} color={Colors.primary} />
+              <Text style={styles.cardTitle}>Department Classes & Student Registers</Text>
+            </View>
+            <Badge label="HOD OVERSIGHT" variant="purple" size="sm" />
+          </View>
+          <Text style={styles.cardDesc}>
+            Select any class batch below to inspect the live student register, attendance percentages, contact directory, and shortage alert status:
+          </Text>
+
+          {hodClassesLoading ? (
+            <View style={{ padding: 20, alignItems: 'center' }}>
+              <ActivityIndicator size="small" color={Colors.primary} />
+              <Text style={{ fontSize: 12, color: Colors.textMuted, marginTop: 6 }}>Loading classes...</Text>
+            </View>
+          ) : (
+            <View style={styles.hodClassList}>
+              {hodClasses.map((cls) => (
+                <TouchableOpacity
+                  key={cls.id}
+                  style={styles.hodClassItem}
+                  onPress={() => {
+                    setSelectedClassForStudents(cls);
+                    setStudentsModalVisible(true);
+                  }}
+                  activeOpacity={0.7}
+                >
+                  <View style={styles.hodClassInfo}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 2 }}>
+                      <Text style={styles.hodClassLabel}>{cls.label}</Text>
+                      <Badge label={`Year ${cls.year}`} variant="primary" size="sm" />
+                    </View>
+                    <Text style={styles.hodClassMeta}>
+                      Coordinator: {cls.classCoordinatorName || 'Unassigned'} • Room: {cls.room}
+                    </Text>
+                  </View>
+                  <View style={styles.hodClassRight}>
+                    <View style={styles.hodStudentCountBadge}>
+                      <Ionicons name="people" size={13} color={Colors.primary} style={{ marginRight: 4 }} />
+                      <Text style={styles.hodStudentCountText}>{cls.enrolledStudentsCount} Students</Text>
+                    </View>
+                    <Ionicons name="chevron-forward" size={16} color={Colors.primary} />
+                  </View>
+                </TouchableOpacity>
+              ))}
+            </View>
+          )}
         </View>
       )}
 
@@ -708,6 +782,13 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ onNavigateToAvaila
           </View>
         </KeyboardAvoidingView>
       </Modal>
+
+      {/* HOD Student Details Modal */}
+      <HODClassStudentsModal
+        visible={studentsModalVisible}
+        classItem={selectedClassForStudents}
+        onClose={() => setStudentsModalVisible(false)}
+      />
     </ScrollView>
   );
 };
@@ -1230,5 +1311,54 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
     color: Colors.surface,
+  },
+  hodClassList: {
+    gap: 8,
+    marginTop: 8,
+  },
+  hodClassItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: Colors.surfaceSubtle,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  hodClassInfo: {
+    flex: 1,
+    marginRight: 10,
+  },
+  hodClassLabel: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: Colors.text,
+  },
+  hodClassMeta: {
+    fontSize: 12,
+    color: Colors.textSecondary,
+    marginTop: 2,
+  },
+  hodClassRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  hodStudentCountBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.primarySoft,
+    borderWidth: 1,
+    borderColor: Colors.primaryBorder,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+  },
+  hodStudentCountText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: Colors.primary,
   },
 });

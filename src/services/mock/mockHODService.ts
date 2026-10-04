@@ -9,6 +9,7 @@ import {
   FacultyDutyStatus,
   DailyAttendanceMetric,
   StudentAttendanceSummary,
+  HODClassStudentDetail,
   DayOfWeek,
 } from '../../types/hod';
 import {
@@ -1435,6 +1436,82 @@ class MockHODService {
       };
     });
   }
+
+  async getClassStudents(classId: string, departmentId?: string): Promise<HODClassStudentDetail[]> {
+    await this.initialize();
+    
+    // Find the class item
+    let targetClass = this.classes.find((c) => c.id === classId);
+    let deptId = departmentId || targetClass?.departmentId || 'dept-cse';
+    let year: AcademicYear = targetClass?.year || 3;
+    let section = targetClass?.section || 'A';
+
+    if (!targetClass) {
+      // Parse from classId e.g. class-cse-3-a
+      const parts = classId.split('-');
+      if (parts.length >= 4) {
+        deptId = `dept-${parts[1]}`;
+        year = parseInt(parts[2], 10) as AcademicYear;
+        section = parts[3].toUpperCase();
+      }
+    }
+
+    const rawStudents = await AttendanceStorage.getStudentsForSection(deptId, year, section);
+
+    return rawStudents.map((stud, idx) => {
+      const rollNum = idx + 1;
+      const rollNo = rollNum < 10 ? `0${rollNum}` : `${rollNum}`;
+      
+      // Calculate realistic metrics
+      const totalSessions = 40;
+      let attended = 36 - (idx % 11);
+      let odSessions = (idx % 5 === 0) ? 2 : (idx % 7 === 0) ? 1 : 0;
+      
+      if (idx === 3 || idx === 11 || idx === 17) {
+        attended = 27; // < 75% Shortage
+      } else if (idx === 7 || idx === 15 || idx === 24) {
+        attended = 29; // ~72.5% Shortage
+      } else if (idx % 4 === 0) {
+        attended = 39; // ~97.5% Exemplary
+      }
+
+      const absentSessions = Math.max(0, totalSessions - attended);
+      const percentage = Math.min(100, Math.round((attended / totalSessions) * 100));
+
+      const attendanceStatus: 'EXEMPLARY' | 'NORMAL' | 'SHORTAGE' =
+        percentage < 75 ? 'SHORTAGE' : percentage >= 90 ? 'EXEMPLARY' : 'NORMAL';
+
+      const lastMarkedStatus: 'P' | 'A' | 'OD' =
+        odSessions > 0 && idx % 3 === 0 ? 'OD' : (idx === 3 || idx === 11 || idx === 17) ? 'A' : 'P';
+
+      const isFemale = (idx % 2 !== 0) || stud.fullName.toLowerCase().includes('a') || stud.fullName.toLowerCase().includes('priya') || stud.fullName.toLowerCase().includes('divya') || stud.fullName.toLowerCase().includes('meena') || stud.fullName.toLowerCase().includes('anitha');
+      const category: 'Day Scholar' | 'Hosteler' = (idx % 3 === 0) ? 'Hosteler' : 'Day Scholar';
+      const admissionQuota: 'Merit' | 'Management' | 'Government' = (idx % 4 === 0) ? 'Management' : (idx % 3 === 0) ? 'Government' : 'Merit';
+
+      return {
+        id: stud.id,
+        regNo: stud.regNo,
+        rollNo,
+        fullName: stud.fullName,
+        email: stud.email || `${stud.regNo.toLowerCase()}@student.college.edu`,
+        phone: stud.phone || '+91 98401 23456',
+        parentPhone: stud.parentPhone || '+91 94440 67890',
+        avatarUrl: stud.avatarUrl,
+        address: stud.address || 'Chennai, Tamil Nadu',
+        gender: isFemale ? 'Female' : 'Male',
+        category,
+        admissionQuota,
+        totalSessions,
+        attendedSessions: attended,
+        absentSessions,
+        odSessions,
+        attendancePercentage: percentage,
+        attendanceStatus,
+        lastMarkedStatus,
+      };
+    });
+  }
 }
 
 export const mockHODService = new MockHODService();
+

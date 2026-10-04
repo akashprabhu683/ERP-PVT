@@ -5,6 +5,7 @@ export type MembershipStatus = 'APPROVED' | 'PENDING' | 'REJECTED';
 export interface User {
   id: string;
   staffId: string; // e.g. ADM001, HOD001, FAC001, CC001
+  password?: string;
   fullName: string;
   email: string;
   phone: string;
