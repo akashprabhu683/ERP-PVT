@@ -121,3 +121,42 @@ export interface ImportSession {
   importedBy: string;  // CC staffId
   status: ImportSessionStatus;
 }
+
+// ─── Student Leave & On-Duty (OD) ─────────────────────────────────────────────
+
+export type LeaveODType = 'LEAVE' | 'OD';
+export type LeaveODStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+
+export interface StudentLeaveODRecord {
+  id: string;
+  studentId: string;
+  studentName: string;
+  regNo: string;
+  rollNo?: string;
+  sectionId: string;
+  classLabel: string;
+  type: LeaveODType;
+  reason: string;
+  date: string; // YYYY-MM-DD
+  periodsText: string; // 'Full Day', 'P1 - P4', 'P3 - P5', etc.
+  status: LeaveODStatus;
+  appliedAt: string;
+  approvedBy?: string;
+  notes?: string;
+}
+
+// ─── Class Timetable / Schedule ───────────────────────────────────────────────
+
+export interface ClassTimetableSlot {
+  id: string;
+  periodId: string; // P1, P2, P3, P4, LUNCH, P5, P6, P7
+  periodTime: string; // e.g. '08:30 - 09:20'
+  subjectCode: string;
+  subjectName: string;
+  facultyName: string;
+  facultyStaffId: string;
+  room: string;
+  isLab?: boolean;
+  dayOfWeek: string;
+}
+

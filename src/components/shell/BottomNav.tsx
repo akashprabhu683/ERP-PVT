@@ -193,7 +193,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
 
 const styles = StyleSheet.create({
   bar: {
-    height: 60,
+    height: 62,
     backgroundColor: Colors.surface,
     borderTopWidth: 1,
     borderTopColor: Colors.border,
@@ -212,6 +212,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 6,
+    position: 'relative',
   },
   iconContainer: {
     position: 'relative',
@@ -229,6 +230,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: Colors.textMuted,
     marginTop: 2,
+    letterSpacing: 0.2,
   },
   labelActive: {
     color: Colors.primary,

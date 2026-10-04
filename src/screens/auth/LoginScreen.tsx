@@ -78,7 +78,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
     {
       staffId: 'CC001',
       title: 'Class Coordinator (CC)',
-      subtitle: 'Prof. T. Priya • Assigned: CSE III-A (2 Edits Limit)',
+      subtitle: 'Prof. Punitha • Assigned: III CSE A (Oversight & Approvals)',
       badge: 'CC',
       badgeVariant: 'success' as const,
       icon: 'clipboard',

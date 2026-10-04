@@ -16,8 +16,10 @@ import {
   ImportSession,
   ImportSessionStatus,
   ImportRowStatus,
+  StudentLeaveODRecord,
+  ClassTimetableSlot,
 } from '../../types/cc';
-import { Student, AttendanceRecord, AttendanceStatus, AcademicYear } from '../../types/attendance';
+import { Student, AttendanceRecord, AttendanceStatus, AcademicYear, AttendanceSession } from '../../types/attendance';
 import { AttendanceStorage } from '../attendanceStorage';
 import { mockTeachingService } from './mockTeachingService';
 
@@ -27,6 +29,7 @@ const KEYS = {
   TRANSFERS: '@campus_cc_transfers_v1',
   EDIT_ALLOWANCES: '@campus_cc_edit_allowances_v1',
   IMPORT_SESSIONS: '@campus_cc_import_sessions_v1',
+  LEAVE_OD: '@campus_cc_leave_od_v1',
 };
 
 // ─── Seed Data ────────────────────────────────────────────────────────────────
@@ -35,17 +38,492 @@ export const INITIAL_CC_ASSIGNMENTS: CCAssignment[] = [
   {
     id: 'cc-asg-001',
     facultyId: 'CC001',
-    facultyName: 'Prof. T. Priya',
+    facultyName: 'Prof. Punitha',
     departmentId: 'dept-cse',
     departmentName: 'Computer Science & Engineering',
     year: 3,
     section: 'A',
-    classLabel: 'CSE III-A',
+    classLabel: 'III CSE A',
     sectionId: 'sec-3-dept-cse-a',
     isActive: true,
     assignedAt: '2026-06-01T08:00:00Z',
   },
 ];
+
+const todayDateStr = new Date().toISOString().split('T')[0];
+
+export const INITIAL_LEAVE_OD_RECORDS: StudentLeaveODRecord[] = [
+  {
+    id: 'lod-001',
+    studentId: 'stud-sec-3-dept-cse-a-10',
+    studentName: 'DEEPAK S',
+    regNo: '110824104010',
+    rollNo: '010',
+    sectionId: 'sec-3-dept-cse-a',
+    classLabel: 'III CSE A',
+    type: 'LEAVE',
+    reason: 'Medical Leave - Viral Fever (Doctor Prescription submitted to CC)',
+    date: todayDateStr,
+    periodsText: 'Full Day (P1 - P7)',
+    status: 'APPROVED',
+    appliedAt: `${todayDateStr}T07:45:00Z`,
+    approvedBy: 'Prof. Punitha (CC)',
+  },
+  {
+    id: 'lod-002',
+    studentId: 'stud-sec-3-dept-cse-a-31',
+    studentName: 'KARTHICK J',
+    regNo: '110824104031',
+    rollNo: '031',
+    sectionId: 'sec-3-dept-cse-a',
+    classLabel: 'III CSE A',
+    type: 'OD',
+    reason: 'Inter-College Smart India Hackathon Grand Finale at IIT Madras',
+    date: todayDateStr,
+    periodsText: 'Full Day (P1 - P7)',
+    status: 'APPROVED',
+    appliedAt: `${todayDateStr}T08:00:00Z`,
+    approvedBy: 'Prof. Punitha (CC)',
+    notes: 'Official permission sanctioned by Dean of Student Affairs.',
+  },
+  {
+    id: 'lod-003',
+    studentId: 'stud-sec-3-dept-cse-a-14',
+    studentName: 'Kavitha S',
+    regNo: '110824104014',
+    rollNo: '014',
+    sectionId: 'sec-3-dept-cse-a',
+    classLabel: 'III CSE A',
+    type: 'OD',
+    reason: 'Anna University Zonal Badminton Tournament (Singles Semi-Finals)',
+    date: todayDateStr,
+    periodsText: 'P3 - P7 (Afternoon)',
+    status: 'APPROVED',
+    appliedAt: `${todayDateStr}T08:10:00Z`,
+    approvedBy: 'Prof. Punitha (CC)',
+    notes: 'Physical Education Director certified entry pass.',
+  },
+  {
+    id: 'lod-004',
+    studentId: 'stud-sec-3-dept-cse-a-18',
+    studentName: 'Rishi Kapoor',
+    regNo: '110824104018',
+    rollNo: '018',
+    sectionId: 'sec-3-dept-cse-a',
+    classLabel: 'III CSE A',
+    type: 'LEAVE',
+    reason: 'Family event out of station with prior parent intimation letter',
+    date: todayDateStr,
+    periodsText: 'Full Day (P1 - P7)',
+    status: 'APPROVED',
+    appliedAt: `${todayDateStr}T08:15:00Z`,
+    approvedBy: 'Prof. Punitha (CC)',
+  },
+];
+
+export const INITIAL_CLASS_TIMETABLE: ClassTimetableSlot[] = [
+  // Monday Schedule for III CSE A
+  {
+    id: 'slot-mon-p1',
+    periodId: 'P1',
+    periodTime: '08:30 - 09:20',
+    subjectCode: 'CS8451',
+    subjectName: 'Operating Systems',
+    facultyName: 'Prof. Punitha',
+    facultyStaffId: 'CC001',
+    room: 'Hall 301',
+    dayOfWeek: 'Monday',
+  },
+  {
+    id: 'slot-mon-p2',
+    periodId: 'P2',
+    periodTime: '09:20 - 10:10',
+    subjectCode: 'CS8492',
+    subjectName: 'Database Management Systems',
+    facultyName: 'Prof. S. Arun Kumar',
+    facultyStaffId: 'FAC001',
+    room: 'Hall 301',
+    dayOfWeek: 'Monday',
+  },
+  {
+    id: 'slot-mon-p3',
+    periodId: 'P3',
+    periodTime: '10:25 - 11:15',
+    subjectCode: 'CS8461',
+    subjectName: 'Operating Systems Laboratory',
+    facultyName: 'Prof. Punitha',
+    facultyStaffId: 'CC001',
+    room: 'Lab CSE-1',
+    isLab: true,
+    dayOfWeek: 'Monday',
+  },
+  {
+    id: 'slot-mon-p4',
+    periodId: 'P4',
+    periodTime: '11:15 - 12:05',
+    subjectCode: 'CS8461',
+    subjectName: 'Operating Systems Laboratory',
+    facultyName: 'Prof. Punitha',
+    facultyStaffId: 'CC001',
+    room: 'Lab CSE-1',
+    isLab: true,
+    dayOfWeek: 'Monday',
+  },
+  {
+    id: 'slot-mon-p5',
+    periodId: 'P5',
+    periodTime: '12:50 - 13:40',
+    subjectCode: 'MA8402',
+    subjectName: 'Probability and Queueing Theory',
+    facultyName: 'Dr. V. Raman',
+    facultyStaffId: 'FAC012',
+    room: 'Hall 301',
+    dayOfWeek: 'Monday',
+  },
+  {
+    id: 'slot-mon-p6',
+    periodId: 'P6',
+    periodTime: '13:40 - 14:30',
+    subjectCode: 'CS8494',
+    subjectName: 'Software Engineering',
+    facultyName: 'Prof. R. Priya',
+    facultyStaffId: 'FAC008',
+    room: 'Hall 301',
+    dayOfWeek: 'Monday',
+  },
+  {
+    id: 'slot-mon-p7',
+    periodId: 'P7',
+    periodTime: '14:40 - 15:30',
+    subjectCode: 'CS8493',
+    subjectName: 'Design and Analysis of Algorithms',
+    facultyName: 'Dr. K. Meenakshi',
+    facultyStaffId: 'HOD001',
+    room: 'Hall 301',
+    dayOfWeek: 'Monday',
+  },
+
+  // Tuesday Schedule for III CSE A
+  {
+    id: 'slot-tue-p1',
+    periodId: 'P1',
+    periodTime: '08:30 - 09:20',
+    subjectCode: 'CS8493',
+    subjectName: 'Design and Analysis of Algorithms',
+    facultyName: 'Dr. K. Meenakshi',
+    facultyStaffId: 'HOD001',
+    room: 'Hall 301',
+    dayOfWeek: 'Tuesday',
+  },
+  {
+    id: 'slot-tue-p2',
+    periodId: 'P2',
+    periodTime: '09:20 - 10:10',
+    subjectCode: 'CS8451',
+    subjectName: 'Operating Systems',
+    facultyName: 'Prof. Punitha',
+    facultyStaffId: 'CC001',
+    room: 'Hall 301',
+    dayOfWeek: 'Tuesday',
+  },
+  {
+    id: 'slot-tue-p3',
+    periodId: 'P3',
+    periodTime: '10:25 - 11:15',
+    subjectCode: 'MA8402',
+    subjectName: 'Probability and Queueing Theory',
+    facultyName: 'Dr. V. Raman',
+    facultyStaffId: 'FAC012',
+    room: 'Hall 301',
+    dayOfWeek: 'Tuesday',
+  },
+  {
+    id: 'slot-tue-p4',
+    periodId: 'P4',
+    periodTime: '11:15 - 12:05',
+    subjectCode: 'CS8492',
+    subjectName: 'Database Management Systems',
+    facultyName: 'Prof. S. Arun Kumar',
+    facultyStaffId: 'FAC001',
+    room: 'Hall 301',
+    dayOfWeek: 'Tuesday',
+  },
+  {
+    id: 'slot-tue-p5',
+    periodId: 'P5',
+    periodTime: '12:50 - 13:40',
+    subjectCode: 'CS8491',
+    subjectName: 'DBMS Laboratory',
+    facultyName: 'Prof. S. Arun Kumar',
+    facultyStaffId: 'FAC001',
+    room: 'Lab CSE-2',
+    isLab: true,
+    dayOfWeek: 'Tuesday',
+  },
+  {
+    id: 'slot-tue-p6',
+    periodId: 'P6',
+    periodTime: '13:40 - 14:30',
+    subjectCode: 'CS8491',
+    subjectName: 'DBMS Laboratory',
+    facultyName: 'Prof. S. Arun Kumar',
+    facultyStaffId: 'FAC001',
+    room: 'Lab CSE-2',
+    isLab: true,
+    dayOfWeek: 'Tuesday',
+  },
+  {
+    id: 'slot-tue-p7',
+    periodId: 'P7',
+    periodTime: '14:40 - 15:30',
+    subjectCode: 'CS8494',
+    subjectName: 'Software Engineering',
+    facultyName: 'Prof. R. Priya',
+    facultyStaffId: 'FAC008',
+    room: 'Hall 301',
+    dayOfWeek: 'Tuesday',
+  },
+
+  // Wednesday Schedule for III CSE A
+  {
+    id: 'slot-wed-p1',
+    periodId: 'P1',
+    periodTime: '08:30 - 09:20',
+    subjectCode: 'CS8492',
+    subjectName: 'Database Management Systems',
+    facultyName: 'Prof. S. Arun Kumar',
+    facultyStaffId: 'FAC001',
+    room: 'Hall 301',
+    dayOfWeek: 'Wednesday',
+  },
+  {
+    id: 'slot-wed-p2',
+    periodId: 'P2',
+    periodTime: '09:20 - 10:10',
+    subjectCode: 'CS8451',
+    subjectName: 'Operating Systems',
+    facultyName: 'Prof. Punitha',
+    facultyStaffId: 'CC001',
+    room: 'Hall 301',
+    dayOfWeek: 'Wednesday',
+  },
+  {
+    id: 'slot-wed-p3',
+    periodId: 'P3',
+    periodTime: '10:25 - 11:15',
+    subjectCode: 'CS8493',
+    subjectName: 'Design and Analysis of Algorithms',
+    facultyName: 'Dr. K. Meenakshi',
+    facultyStaffId: 'HOD001',
+    room: 'Hall 301',
+    dayOfWeek: 'Wednesday',
+  },
+  {
+    id: 'slot-wed-p4',
+    periodId: 'P4',
+    periodTime: '11:15 - 12:05',
+    subjectCode: 'MA8402',
+    subjectName: 'Probability and Queueing Theory',
+    facultyName: 'Dr. V. Raman',
+    facultyStaffId: 'FAC012',
+    room: 'Hall 301',
+    dayOfWeek: 'Wednesday',
+  },
+  {
+    id: 'slot-wed-p5',
+    periodId: 'P5',
+    periodTime: '12:50 - 13:40',
+    subjectCode: 'CS8494',
+    subjectName: 'Software Engineering',
+    facultyName: 'Prof. R. Priya',
+    facultyStaffId: 'FAC008',
+    room: 'Hall 301',
+    dayOfWeek: 'Wednesday',
+  },
+  {
+    id: 'slot-wed-p6',
+    periodId: 'P6',
+    periodTime: '13:40 - 14:30',
+    subjectCode: 'HS8461',
+    subjectName: 'Professional Communication Seminar',
+    facultyName: 'Dr. N. Gayathri',
+    facultyStaffId: 'FAC020',
+    room: 'Language Lab',
+    dayOfWeek: 'Wednesday',
+  },
+  {
+    id: 'slot-wed-p7',
+    periodId: 'P7',
+    periodTime: '14:40 - 15:30',
+    subjectCode: 'LIB8401',
+    subjectName: 'Library / Mini Project Discussion',
+    facultyName: 'Prof. Punitha',
+    facultyStaffId: 'CC001',
+    room: 'Central Library',
+    dayOfWeek: 'Wednesday',
+  },
+
+  // Thursday Schedule for III CSE A
+  {
+    id: 'slot-thu-p1',
+    periodId: 'P1',
+    periodTime: '08:30 - 09:20',
+    subjectCode: 'CS8451',
+    subjectName: 'Operating Systems',
+    facultyName: 'Prof. Punitha',
+    facultyStaffId: 'CC001',
+    room: 'Hall 301',
+    dayOfWeek: 'Thursday',
+  },
+  {
+    id: 'slot-thu-p2',
+    periodId: 'P2',
+    periodTime: '09:20 - 10:10',
+    subjectCode: 'CS8493',
+    subjectName: 'Design and Analysis of Algorithms',
+    facultyName: 'Dr. K. Meenakshi',
+    facultyStaffId: 'HOD001',
+    room: 'Hall 301',
+    dayOfWeek: 'Thursday',
+  },
+  {
+    id: 'slot-thu-p3',
+    periodId: 'P3',
+    periodTime: '10:25 - 11:15',
+    subjectCode: 'CS8492',
+    subjectName: 'Database Management Systems',
+    facultyName: 'Prof. S. Arun Kumar',
+    facultyStaffId: 'FAC001',
+    room: 'Hall 301',
+    dayOfWeek: 'Thursday',
+  },
+  {
+    id: 'slot-thu-p4',
+    periodId: 'P4',
+    periodTime: '11:15 - 12:05',
+    subjectCode: 'CS8494',
+    subjectName: 'Software Engineering',
+    facultyName: 'Prof. R. Priya',
+    facultyStaffId: 'FAC008',
+    room: 'Hall 301',
+    dayOfWeek: 'Thursday',
+  },
+  {
+    id: 'slot-thu-p5',
+    periodId: 'P5',
+    periodTime: '12:50 - 13:40',
+    subjectCode: 'MA8402',
+    subjectName: 'Probability and Queueing Theory',
+    facultyName: 'Dr. V. Raman',
+    facultyStaffId: 'FAC012',
+    room: 'Hall 301',
+    dayOfWeek: 'Thursday',
+  },
+  {
+    id: 'slot-thu-p6',
+    periodId: 'P6',
+    periodTime: '13:40 - 14:30',
+    subjectCode: 'CS8481',
+    subjectName: 'Algorithms Lab (Competitive Programming)',
+    facultyName: 'Dr. K. Meenakshi',
+    facultyStaffId: 'HOD001',
+    room: 'Lab CSE-3',
+    isLab: true,
+    dayOfWeek: 'Thursday',
+  },
+  {
+    id: 'slot-thu-p7',
+    periodId: 'P7',
+    periodTime: '14:40 - 15:30',
+    subjectCode: 'CS8481',
+    subjectName: 'Algorithms Lab (Competitive Programming)',
+    facultyName: 'Dr. K. Meenakshi',
+    facultyStaffId: 'HOD001',
+    room: 'Lab CSE-3',
+    isLab: true,
+    dayOfWeek: 'Thursday',
+  },
+
+  // Friday Schedule for III CSE A
+  {
+    id: 'slot-fri-p1',
+    periodId: 'P1',
+    periodTime: '08:30 - 09:20',
+    subjectCode: 'MA8402',
+    subjectName: 'Probability and Queueing Theory',
+    facultyName: 'Dr. V. Raman',
+    facultyStaffId: 'FAC012',
+    room: 'Hall 301',
+    dayOfWeek: 'Friday',
+  },
+  {
+    id: 'slot-fri-p2',
+    periodId: 'P2',
+    periodTime: '09:20 - 10:10',
+    subjectCode: 'CS8494',
+    subjectName: 'Software Engineering',
+    facultyName: 'Prof. R. Priya',
+    facultyStaffId: 'FAC008',
+    room: 'Hall 301',
+    dayOfWeek: 'Friday',
+  },
+  {
+    id: 'slot-fri-p3',
+    periodId: 'P3',
+    periodTime: '10:25 - 11:15',
+    subjectCode: 'CS8451',
+    subjectName: 'Operating Systems',
+    facultyName: 'Prof. Punitha',
+    facultyStaffId: 'CC001',
+    room: 'Hall 301',
+    dayOfWeek: 'Friday',
+  },
+  {
+    id: 'slot-fri-p4',
+    periodId: 'P4',
+    periodTime: '11:15 - 12:05',
+    subjectCode: 'CS8492',
+    subjectName: 'Database Management Systems',
+    facultyName: 'Prof. S. Arun Kumar',
+    facultyStaffId: 'FAC001',
+    room: 'Hall 301',
+    dayOfWeek: 'Friday',
+  },
+  {
+    id: 'slot-fri-p5',
+    periodId: 'P5',
+    periodTime: '12:50 - 13:40',
+    subjectCode: 'CS8493',
+    subjectName: 'Design and Analysis of Algorithms',
+    facultyName: 'Dr. K. Meenakshi',
+    facultyStaffId: 'HOD001',
+    room: 'Hall 301',
+    dayOfWeek: 'Friday',
+  },
+  {
+    id: 'slot-fri-p6',
+    periodId: 'P6',
+    periodTime: '13:40 - 14:30',
+    subjectCode: 'CC8400',
+    subjectName: 'Class Coordinator Mentoring & Review Hour',
+    facultyName: 'Prof. Punitha',
+    facultyStaffId: 'CC001',
+    room: 'Hall 301',
+    dayOfWeek: 'Friday',
+  },
+  {
+    id: 'slot-fri-p7',
+    periodId: 'P7',
+    periodTime: '14:40 - 15:30',
+    subjectCode: 'SPO8401',
+    subjectName: 'Sports & Extra-Curricular Activities',
+    facultyName: 'Physical Education Dept',
+    facultyStaffId: 'PED001',
+    room: 'College Grounds',
+    dayOfWeek: 'Friday',
+  },
+];
+
 
 // Pre-seeded mock transfer requests (for demo)
 const todayStr = new Date().toISOString().split('T')[0];
@@ -131,6 +609,7 @@ class MockCCService {
   private transfers: TransferRequest[] = [];
   private editAllowances: Record<string, CCEditAllowance> = {};
   private importSessions: ImportSession[] = [];
+  private leaveODRecords: StudentLeaveODRecord[] = [];
   private initialized = false;
 
   private notify() {
@@ -145,24 +624,27 @@ class MockCCService {
   async initialize(): Promise<void> {
     if (this.initialized) return;
     try {
-      const [asgRaw, memRaw, txfrRaw, allowRaw, impRaw] = await Promise.all([
+      const [asgRaw, memRaw, txfrRaw, allowRaw, impRaw, lodRaw] = await Promise.all([
         AsyncStorage.getItem(KEYS.CC_ASSIGNMENTS),
         AsyncStorage.getItem(KEYS.MEMBERSHIPS),
         AsyncStorage.getItem(KEYS.TRANSFERS),
         AsyncStorage.getItem(KEYS.EDIT_ALLOWANCES),
         AsyncStorage.getItem(KEYS.IMPORT_SESSIONS),
+        AsyncStorage.getItem(KEYS.LEAVE_OD),
       ]);
       this.assignments = asgRaw ? JSON.parse(asgRaw) : [...INITIAL_CC_ASSIGNMENTS];
       this.memberships = memRaw ? JSON.parse(memRaw) : [];
       this.transfers = txfrRaw ? JSON.parse(txfrRaw) : [...INITIAL_TRANSFERS];
       this.editAllowances = allowRaw ? JSON.parse(allowRaw) : {};
       this.importSessions = impRaw ? JSON.parse(impRaw) : [];
+      this.leaveODRecords = lodRaw ? JSON.parse(lodRaw) : [...INITIAL_LEAVE_OD_RECORDS];
     } catch {
       this.assignments = [...INITIAL_CC_ASSIGNMENTS];
       this.memberships = [];
       this.transfers = [...INITIAL_TRANSFERS];
       this.editAllowances = {};
       this.importSessions = [];
+      this.leaveODRecords = [...INITIAL_LEAVE_OD_RECORDS];
     }
     this.initialized = true;
   }
@@ -175,6 +657,7 @@ class MockCCService {
         AsyncStorage.setItem(KEYS.TRANSFERS, JSON.stringify(this.transfers)),
         AsyncStorage.setItem(KEYS.EDIT_ALLOWANCES, JSON.stringify(this.editAllowances)),
         AsyncStorage.setItem(KEYS.IMPORT_SESSIONS, JSON.stringify(this.importSessions)),
+        AsyncStorage.setItem(KEYS.LEAVE_OD, JSON.stringify(this.leaveODRecords)),
       ]);
       this.notify();
     } catch (e) {
@@ -814,6 +1297,131 @@ class MockCCService {
     return owned && currentPeriodId === 'P1';
   }
 
+  // ─── Leave & On-Duty (OD) Management ────────────────────────────────────────
+
+  async getLeaveODRecords(sectionId?: string, date?: string): Promise<StudentLeaveODRecord[]> {
+    await this.initialize();
+    let list = [...this.leaveODRecords];
+    if (sectionId) {
+      list = list.filter((r) => r.sectionId === sectionId || r.classLabel.toLowerCase().includes('iii cse a') || r.classLabel.toLowerCase().includes('cse iii-a'));
+    }
+    if (date) {
+      list = list.filter((r) => r.date === date);
+    }
+    return list.sort((a, b) => b.appliedAt.localeCompare(a.appliedAt));
+  }
+
+  async submitLeaveODRecord(
+    facultyId: string,
+    record: Omit<StudentLeaveODRecord, 'id' | 'appliedAt' | 'approvedBy'>
+  ): Promise<StudentLeaveODRecord> {
+    await this.initialize();
+    const newRecord: StudentLeaveODRecord = {
+      id: `lod-${Date.now()}`,
+      ...record,
+      appliedAt: new Date().toISOString(),
+      approvedBy: `Prof. Punitha (${facultyId})`,
+    };
+    this.leaveODRecords.unshift(newRecord);
+    await this.persist();
+    return newRecord;
+  }
+
+  async updateLeaveODStatus(
+    recordId: string,
+    status: 'APPROVED' | 'REJECTED' | 'PENDING',
+    approvedBy?: string
+  ): Promise<StudentLeaveODRecord> {
+    await this.initialize();
+    const idx = this.leaveODRecords.findIndex((r) => r.id === recordId);
+    if (idx === -1) throw new Error('Record not found');
+    this.leaveODRecords[idx] = {
+      ...this.leaveODRecords[idx],
+      status,
+      approvedBy: approvedBy || this.leaveODRecords[idx].approvedBy,
+    };
+    await this.persist();
+    return this.leaveODRecords[idx];
+  }
+
+  // ─── Class Timetable / Schedule ─────────────────────────────────────────────
+
+  async getClassTimetable(dayOfWeek: string = 'Monday'): Promise<ClassTimetableSlot[]> {
+    return INITIAL_CLASS_TIMETABLE.filter(
+      (slot) => slot.dayOfWeek.toLowerCase() === dayOfWeek.toLowerCase()
+    );
+  }
+
+  // ─── CC Attendance Approvals & HOD Submission ───────────────────────────────
+
+  /**
+   * CC Approves the session after reviewing roll call records.
+   */
+  async approveSessionAsCC(sessionId: string, ccStaffId: string): Promise<AttendanceSession> {
+    const session = await mockTeachingService.getSessionById(sessionId);
+    if (!session) throw new Error('Attendance session not found');
+
+    const updatedSession: AttendanceSession = {
+      ...session,
+      rejectionReason: undefined,
+      updatedAt: new Date().toISOString(),
+    };
+
+    return await mockTeachingService.updateSession(updatedSession);
+  }
+
+  /**
+   * CC Transmits / Sends the session to HOD for final sign-off.
+   */
+  async sendSessionToHOD(
+    sessionId: string,
+    ccStaffId: string,
+    notes?: string
+  ): Promise<AttendanceSession> {
+    const session = await mockTeachingService.getSessionById(sessionId);
+    if (!session) throw new Error('Attendance session not found');
+
+    const updatedSession: AttendanceSession = {
+      ...session,
+      academicStatus: 'SUBMITTED',
+      rejectionReason: undefined,
+      updatedAt: new Date().toISOString(),
+    };
+
+    return await mockTeachingService.updateSession(updatedSession);
+  }
+
+  /**
+   * CC Approves all sessions for a given date for their class.
+   */
+  async approveAllSessionsForDay(
+    sessionIds: string[],
+    ccStaffId: string
+  ): Promise<AttendanceSession[]> {
+    const updated: AttendanceSession[] = [];
+    for (const sid of sessionIds) {
+      const res = await this.approveSessionAsCC(sid, ccStaffId);
+      updated.push(res);
+    }
+    return updated;
+  }
+
+  /**
+   * CC Batch transmits all sessions for the day to HOD.
+   */
+  async sendAllSessionsToHOD(
+    sessionIds: string[],
+    ccStaffId: string,
+    notes?: string
+  ): Promise<AttendanceSession[]> {
+    const updated: AttendanceSession[] = [];
+    for (const sid of sessionIds) {
+      const res = await this.sendSessionToHOD(sid, ccStaffId, notes);
+      updated.push(res);
+    }
+    return updated;
+  }
+
   // ─── Utility ─────────────────────────────────────────────────────────────────
 
   async resetToDefaults(): Promise<void> {
@@ -822,6 +1430,7 @@ class MockCCService {
     this.transfers = [...INITIAL_TRANSFERS];
     this.editAllowances = {};
     this.importSessions = [];
+    this.leaveODRecords = [...INITIAL_LEAVE_OD_RECORDS];
     this.initialized = false;
     await this.persist();
   }

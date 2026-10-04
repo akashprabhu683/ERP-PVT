@@ -19,6 +19,9 @@ export interface User {
   membershipStatus: MembershipStatus;
   rejectionReason?: string;
   avatarUrl?: string;
+  officeRoom?: string;
+  consultationHours?: string;
+  specialization?: string;
   createdAt: string;
 }
 
