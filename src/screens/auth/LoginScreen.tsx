@@ -14,6 +14,7 @@ import { Button } from '../../components/common/Button';
 import { Card } from '../../components/common/Card';
 import { PageContainer } from '../../components/common/PageContainer';
 import { Badge } from '../../components/common/Badge';
+import { isBackendEnabled } from '../../services/api/client';
 
 interface LoginScreenProps {
   onNavigateToRegister: () => void;
@@ -154,43 +155,45 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
         </View>
       </Card>
 
-      {/* QUICK DEMO SWITCHER */}
-      <View style={styles.demoSection}>
-        <View style={styles.demoHeader}>
-          <Ionicons name="flash-outline" size={16} color={Colors.primary} />
-          <Text style={styles.demoTitle}>1-Tap Quick Demo Logins</Text>
-        </View>
-        <Text style={styles.demoSubtitle}>
-          Select any operational role below to immediately test its workflows:
-        </Text>
+      {/* QUICK DEMO SWITCHER - ONLY IN MOCK MODE */}
+      {!isBackendEnabled() && (
+        <View style={styles.demoSection}>
+          <View style={styles.demoHeader}>
+            <Ionicons name="flash-outline" size={16} color={Colors.primary} />
+            <Text style={styles.demoTitle}>1-Tap Quick Demo Logins</Text>
+          </View>
+          <Text style={styles.demoSubtitle}>
+            Select any operational role below to immediately test its workflows:
+          </Text>
 
-        <View style={styles.demoList}>
-          {quickDemoAccounts.map((acc) => (
-            <TouchableOpacity
-              key={acc.staffId}
-              style={styles.demoItem}
-              onPress={() => {
-                setStaffId(acc.staffId);
-                handleLogin(acc.staffId);
-              }}
-              activeOpacity={0.7}
-            >
-              <View style={styles.demoIconContainer}>
-                <Ionicons name={acc.icon as any} size={20} color={Colors.primary} />
-              </View>
-              <View style={styles.demoTextContainer}>
-                <View style={styles.demoTitleRow}>
-                  <Text style={styles.demoItemTitle}>{acc.title}</Text>
-                  <Badge label={acc.badge} variant={acc.badgeVariant} size="sm" />
+          <View style={styles.demoList}>
+            {quickDemoAccounts.map((acc) => (
+              <TouchableOpacity
+                key={acc.staffId}
+                style={styles.demoItem}
+                onPress={() => {
+                  setStaffId(acc.staffId);
+                  handleLogin(acc.staffId);
+                }}
+                activeOpacity={0.7}
+              >
+                <View style={styles.demoIconContainer}>
+                  <Ionicons name={acc.icon as any} size={20} color={Colors.primary} />
                 </View>
-                <Text style={styles.demoItemSubtitle}>{acc.subtitle}</Text>
-                <Text style={styles.demoStaffId}>Staff ID: {acc.staffId}</Text>
-              </View>
-              <Ionicons name="chevron-forward" size={16} color={Colors.textMuted} />
-            </TouchableOpacity>
-          ))}
+                <View style={styles.demoTextContainer}>
+                  <View style={styles.demoTitleRow}>
+                    <Text style={styles.demoItemTitle}>{acc.title}</Text>
+                    <Badge label={acc.badge} variant={acc.badgeVariant} size="sm" />
+                  </View>
+                  <Text style={styles.demoItemSubtitle}>{acc.subtitle}</Text>
+                  <Text style={styles.demoStaffId}>Staff ID: {acc.staffId}</Text>
+                </View>
+                <Ionicons name="chevron-forward" size={16} color={Colors.textMuted} />
+              </TouchableOpacity>
+            ))}
+          </View>
         </View>
-      </View>
+      )}
     </PageContainer>
   );
 };
