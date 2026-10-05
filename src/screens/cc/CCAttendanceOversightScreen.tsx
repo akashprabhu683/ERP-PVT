@@ -17,6 +17,8 @@ import { Colors } from '../../theme/colors';
 import { useAuth } from '../../context/AuthContext';
 import { mockCCService } from '../../services/mock/mockCCService';
 import { mockTeachingService } from '../../services/mock/mockTeachingService';
+import { ccApi } from '../../services/api/ccApi';
+import { isBackendEnabled } from '../../services/api/client';
 import { CCAssignment, CCEditAllowance, StudentLeaveODRecord, ClassTimetableSlot } from '../../types/cc';
 import {
   AttendanceSession,
@@ -456,24 +458,37 @@ export const CCAttendanceOversightScreen: React.FC = () => {
         toStatus,
       }));
 
-      const updatedAllowance = await mockCCService.recordCCEditBatch(
-        staffId,
-        editModal.session.id,
-        batchChanges
-      );
+      if (isBackendEnabled()) {
+        const result = await ccApi.submitCCBatchEdit(
+          editModal.session.id,
+          batchChanges
+        );
+        setEditModal(null);
+        await loadData();
+        Alert.alert(
+          'Edits Saved',
+          `${changes.length} change(s) recorded. Edits remaining: ${result.remainingEdits}`
+        );
+      } else {
+        const updatedAllowance = await mockCCService.recordCCEditBatch(
+          staffId,
+          editModal.session.id,
+          batchChanges
+        );
 
-      await mockTeachingService.applySessionRecords(
-        editModal.session.id,
-        editModal.pendingChanges,
-        staffId
-      );
+        await mockTeachingService.applySessionRecords(
+          editModal.session.id,
+          editModal.pendingChanges,
+          staffId
+        );
 
-      setEditModal(null);
-      await loadData();
-      Alert.alert(
-        'Edits Saved',
-        `${changes.length} change(s) recorded successfully. Edits remaining for this session: ${updatedAllowance.maxEdits - updatedAllowance.usedEdits}`
-      );
+        setEditModal(null);
+        await loadData();
+        Alert.alert(
+          'Edits Saved',
+          `${changes.length} change(s) recorded successfully. Edits remaining for this session: ${updatedAllowance.maxEdits - updatedAllowance.usedEdits}`
+        );
+      }
     } catch (e: any) {
       Alert.alert('Error', e.message || 'Failed to save edits');
     } finally {

@@ -14,6 +14,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../theme/colors';
 import { useAuth } from '../context/AuthContext';
 import { mockTeachingService } from '../services/mock/mockTeachingService';
+import { attendanceApi } from '../services/api/attendanceApi';
+import { isBackendEnabled } from '../services/api/client';
 import {
   PeriodScheduleService,
 } from '../utils/periodSchedule';
@@ -229,18 +231,35 @@ export const AttendanceScreen: React.FC<AttendanceScreenProps> = ({
       }));
 
       const isResubmission = activeSession?.academicStatus === 'REJECTED';
+      let saved: AttendanceSession;
 
-      const saved = await mockTeachingService.submitAttendance(
-        assignment,
-        staffId,
-        currentUser?.fullName || 'Faculty Member',
-        assignment.periodId,
-        records,
-        counts.p,
-        counts.a,
-        counts.od,
-        activeSession?.id
-      );
+      if (isBackendEnabled()) {
+        if (isResubmission && activeSession?.id) {
+          saved = await attendanceApi.resubmitSession(
+            activeSession.id,
+            records.map((r) => ({ studentId: r.studentId, status: r.status, remarks: r.remarks }))
+          );
+        } else {
+          const result = await attendanceApi.submitSession({
+            assignmentId: assignment.id,
+            periodId: assignment.periodId,
+            records: records.map((r) => ({ studentId: r.studentId, status: r.status, remarks: r.remarks })),
+          });
+          saved = result.session;
+        }
+      } else {
+        saved = await mockTeachingService.submitAttendance(
+          assignment,
+          staffId,
+          currentUser?.fullName || 'Faculty Member',
+          assignment.periodId,
+          records,
+          counts.p,
+          counts.a,
+          counts.od,
+          activeSession?.id
+        );
+      }
 
       setActiveSession(saved);
       setConfirmModalVisible(false);

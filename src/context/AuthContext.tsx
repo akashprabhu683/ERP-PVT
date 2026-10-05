@@ -1,6 +1,8 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { User, RegistrationPayload } from '../types/auth';
 import { mockAuthService } from '../services/mock/mockAuthService';
+import { authApi } from '../services/api/authApi';
+import { isBackendEnabled } from '../services/api/client';
 
 interface AuthContextType {
   currentUser: User | null;
@@ -30,10 +32,17 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const loadSession = async () => {
     try {
       setIsLoading(true);
+      if (isBackendEnabled()) {
+        const session = await authApi.getCurrentSession();
+        if (session) {
+          setCurrentUser(session);
+          return;
+        }
+      }
       const session = await mockAuthService.getCurrentSession();
       setCurrentUser(session);
     } catch (e: any) {
-      console.warn('Error loading mock auth session', e);
+      console.warn('Error loading auth session', e);
     } finally {
       setIsLoading(false);
     }
@@ -43,7 +52,12 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     try {
       setIsLoading(true);
       setError(null);
-      const user = await mockAuthService.login(staffId, password);
+      let user: User;
+      if (isBackendEnabled()) {
+        user = await authApi.login(staffId, password);
+      } else {
+        user = await mockAuthService.login(staffId, password);
+      }
       setCurrentUser(user);
       return user;
     } catch (e: any) {
@@ -58,7 +72,12 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     try {
       setIsLoading(true);
       setError(null);
-      const user = await mockAuthService.register(payload);
+      let user: User;
+      if (isBackendEnabled()) {
+        user = await authApi.register(payload);
+      } else {
+        user = await mockAuthService.register(payload);
+      }
       setCurrentUser(user);
       return user;
     } catch (e: any) {
@@ -72,6 +91,9 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const logout = async (): Promise<void> => {
     try {
       setIsLoading(true);
+      if (isBackendEnabled()) {
+        await authApi.logout();
+      }
       await mockAuthService.logout();
       setCurrentUser(null);
       setError(null);

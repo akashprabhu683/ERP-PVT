@@ -19,6 +19,8 @@ import { EmptyState } from '../../components/shell/EmptyState';
 import { AttendanceSession, AttendanceRecord, AttendanceStatus } from '../../types/attendance';
 import { mockHODService } from '../../services/mock/mockHODService';
 import { AttendanceStorage } from '../../services/attendanceStorage';
+import { hodApi } from '../../services/api/hodApi';
+import { isBackendEnabled } from '../../services/api/client';
 
 export const AttendanceReviewsScreen: React.FC = () => {
   const { currentUser } = useAuth();
@@ -109,7 +111,11 @@ export const AttendanceReviewsScreen: React.FC = () => {
           onPress: async () => {
             try {
               setActionInProgress(true);
-              await mockHODService.acceptSession(session.id, hodStaffId, hodName);
+              if (isBackendEnabled()) {
+                await hodApi.acceptSession(session.id);
+              } else {
+                await mockHODService.acceptSession(session.id, hodStaffId, hodName);
+              }
               Alert.alert('Approved', `Attendance session for ${session.className} has been approved.`);
               loadSessions();
             } catch (err: any) {
@@ -139,7 +145,11 @@ export const AttendanceReviewsScreen: React.FC = () => {
 
     try {
       setActionInProgress(true);
-      await mockHODService.rejectSession(sessionToReject.id, rejectionReason, hodStaffId, hodName);
+      if (isBackendEnabled()) {
+        await hodApi.rejectSession(sessionToReject.id, rejectionReason);
+      } else {
+        await mockHODService.rejectSession(sessionToReject.id, rejectionReason, hodStaffId, hodName);
+      }
       setRejectModalVisible(false);
       Alert.alert(
         'Submission Rejected',
