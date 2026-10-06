@@ -19,6 +19,7 @@ import { useAuth } from '../../context/AuthContext';
 import { mockCCService } from '../../services/mock/mockCCService';
 import { CCAssignment } from '../../types/cc';
 import { Student } from '../../types/attendance';
+import { GoogleSheetSyncModal } from '../../components/common/GoogleSheetSyncModal';
 
 type RosterStudent = Student & { membershipActive: boolean; membershipId?: string };
 
@@ -53,6 +54,7 @@ export const CCRosterScreen: React.FC = () => {
   const [formErrors, setFormErrors] = useState<Partial<AddStudentForm>>({});
   const [submitting, setSubmitting] = useState(false);
   const [deactivatingId, setDeactivatingId] = useState<string | null>(null);
+  const [sheetModalVisible, setSheetModalVisible] = useState(false);
 
   const loadRoster = useCallback(async () => {
     if (!currentUser?.staffId) return;
@@ -204,14 +206,24 @@ export const CCRosterScreen: React.FC = () => {
 
       {/* Header info */}
       <View style={styles.headerRow}>
-        <View>
+        <View style={{ flex: 1 }}>
           <Text style={styles.classLabel}>{currentAsg.classLabel}</Text>
           <Text style={styles.classSub}>{currentAsg.departmentName}</Text>
         </View>
-        <TouchableOpacity style={styles.addBtn} onPress={() => setAddModalVisible(true)}>
-          <Ionicons name="person-add-outline" size={16} color={Colors.surface} />
-          <Text style={styles.addBtnText}>Add Student</Text>
-        </TouchableOpacity>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <TouchableOpacity
+            style={[styles.addBtn, { backgroundColor: '#10B981' }]}
+            onPress={() => setSheetModalVisible(true)}
+            activeOpacity={0.75}
+          >
+            <Ionicons name="sync-outline" size={15} color={Colors.surface} />
+            <Text style={styles.addBtnText}>Sync Sheet</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.addBtn} onPress={() => setAddModalVisible(true)} activeOpacity={0.75}>
+            <Ionicons name="person-add-outline" size={15} color={Colors.surface} />
+            <Text style={styles.addBtnText}>Add</Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
       {/* Search */}
@@ -267,7 +279,7 @@ export const CCRosterScreen: React.FC = () => {
         renderItem={({ item, index }) => (
           <View style={[styles.row, !item.membershipActive && styles.rowInactive]}>
             <View style={styles.indexBadge}>
-              <Text style={styles.indexText}>{index + 1}</Text>
+              <Text style={styles.indexText}>{(item.fullName || 'S').trim().charAt(0).toUpperCase()}</Text>
             </View>
             <View style={styles.rowInfo}>
               <Text style={styles.rowRegNo}>{item.regNo}</Text>
@@ -375,6 +387,15 @@ export const CCRosterScreen: React.FC = () => {
           </View>
         </KeyboardAvoidingView>
       </Modal>
+
+      {/* Google Sheets Live Sync Modal */}
+      <GoogleSheetSyncModal
+        visible={sheetModalVisible}
+        onClose={() => {
+          setSheetModalVisible(false);
+          loadRoster();
+        }}
+      />
     </View>
   );
 };
@@ -436,8 +457,8 @@ const styles = StyleSheet.create({
 
   row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 12, backgroundColor: Colors.surface, borderBottomWidth: 1, borderBottomColor: Colors.border, gap: 12 },
   rowInactive: { backgroundColor: Colors.surfaceSubtle, opacity: 0.8 },
-  indexBadge: { width: 28, height: 28, borderRadius: 14, backgroundColor: Colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
-  indexText: { fontSize: 11, fontWeight: '700', color: Colors.primary },
+  indexBadge: { width: 36, height: 36, borderRadius: 18, backgroundColor: Colors.primarySoft, borderWidth: 1, borderColor: Colors.primaryBorder, alignItems: 'center', justifyContent: 'center' },
+  indexText: { fontSize: 15, fontWeight: '800', color: Colors.primary },
   rowInfo: { flex: 1 },
   rowRegNo: { fontSize: 11, fontWeight: '700', color: Colors.primary },
   rowName: { fontSize: 14, fontWeight: '600', color: Colors.text, marginTop: 1 },

@@ -1,4 +1,4 @@
-export type UserRole = 'PRINCIPAL' | 'HOD' | 'FACULTY';
+export type UserRole = 'SUPERADMIN' | 'PRINCIPAL' | 'HOD' | 'FACULTY';
 
 export type MembershipStatus = 'APPROVED' | 'PENDING' | 'REJECTED';
 

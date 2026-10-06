@@ -1,0 +1,10 @@
+export { SuperAdminDashboardScreen } from './SuperAdminDashboardScreen';
+export { SuperAdminStaffScreen } from './SuperAdminStaffScreen';
+export { SuperAdminDepartmentsScreen } from './SuperAdminDepartmentsScreen';
+export { SuperAdminClassesScreen } from './SuperAdminClassesScreen';
+export { SuperAdminDeptAttendanceScreen } from './SuperAdminDeptAttendanceScreen';
+export { SuperAdminStudentsScreen } from './SuperAdminStudentsScreen';
+export { SuperAdminAttendanceScreen } from './SuperAdminAttendanceScreen';
+export { SuperAdminStorageScreen } from './SuperAdminStorageScreen';
+export { SuperAdminLoginScreen } from './SuperAdminLoginScreen';
+export { SuperAdminPortal } from './SuperAdminPortal';

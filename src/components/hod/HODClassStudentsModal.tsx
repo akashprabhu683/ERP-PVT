@@ -316,17 +316,13 @@ export const HODClassStudentsModal: React.FC<HODClassStudentsModalProps> = ({
                       onPress={() => toggleExpand(item.id)}
                       activeOpacity={0.7}
                     >
-                      {/* Avatar / Roll No */}
+                      {/* First Letter Avatar / Roll No */}
                       <View style={styles.avatarSection}>
-                        {item.avatarUrl ? (
-                          <Image source={{ uri: item.avatarUrl }} style={styles.avatarImg} />
-                        ) : (
-                          <View style={styles.avatarFallback}>
-                            <Text style={styles.avatarFallbackText}>
-                              {item.fullName.slice(0, 2).toUpperCase()}
-                            </Text>
-                          </View>
-                        )}
+                        <View style={styles.avatarFallback}>
+                          <Text style={styles.avatarFallbackText}>
+                            {(item.fullName || 'S').trim().charAt(0).toUpperCase()}
+                          </Text>
+                        </View>
                         <View style={styles.rollBadge}>
                           <Text style={styles.rollBadgeText}>#{item.rollNo}</Text>
                         </View>
@@ -758,7 +754,7 @@ const styles = StyleSheet.create({
     borderColor: Colors.primaryBorder,
   },
   avatarFallbackText: {
-    fontSize: 14,
+    fontSize: 17,
     fontWeight: '800',
     color: Colors.primary,
   },

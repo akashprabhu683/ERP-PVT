@@ -17,7 +17,9 @@ class MockAuthService {
         const parsed: User[] = JSON.parse(stored);
         // Ensure initial mock users have latest passwords and metadata updated
         const updated = parsed.map((u) => {
-          const initUser = INITIAL_MOCK_USERS.find((init) => init.staffId === u.staffId || init.id === u.id);
+          const initUser = INITIAL_MOCK_USERS.find(
+            (init) => init.staffId.toUpperCase() === u.staffId.toUpperCase() || init.id === u.id
+          );
           if (initUser) {
             return {
               ...u,
@@ -30,6 +32,20 @@ class MockAuthService {
           }
           return u;
         });
+
+        // Seamlessly merge any new users in INITIAL_MOCK_USERS (such as SUPER001) that aren't in stored cache yet
+        INITIAL_MOCK_USERS.forEach((initUser) => {
+          const exists = updated.some(
+            (u) =>
+              u.staffId.toUpperCase() === initUser.staffId.toUpperCase() ||
+              u.id === initUser.id ||
+              u.email.toLowerCase() === initUser.email.toLowerCase()
+          );
+          if (!exists) {
+            updated.unshift(initUser);
+          }
+        });
+
         this.users = updated;
         await AsyncStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(this.users));
       } else {
@@ -55,9 +71,21 @@ class MockAuthService {
     const cleanId = staffIdOrEmail.trim().toUpperCase();
     const cleanEmail = staffIdOrEmail.trim().toLowerCase();
 
-    const user = this.users.find(
+    let user = this.users.find(
       (u) => u.staffId.toUpperCase() === cleanId || u.email.toLowerCase() === cleanEmail
     );
+
+    // Dynamic recovery fallback: check INITIAL_MOCK_USERS if user was added after storage initialized
+    if (!user) {
+      const fallback = INITIAL_MOCK_USERS.find(
+        (u) => u.staffId.toUpperCase() === cleanId || u.email.toLowerCase() === cleanEmail
+      );
+      if (fallback) {
+        this.users.unshift(fallback);
+        await this.persist();
+        user = fallback;
+      }
+    }
 
     if (!user) {
       throw new Error(`Staff ID or Email "${staffIdOrEmail}" not found in institutional records.`);

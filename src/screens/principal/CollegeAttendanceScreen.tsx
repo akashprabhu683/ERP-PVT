@@ -16,9 +16,11 @@ import { ReadOnlyBanner } from '../../components/shell/ReadOnlyBanner';
 import { Badge } from '../../components/common/Badge';
 import { EmptyState } from '../../components/shell/EmptyState';
 import { AttendanceSession, AcademicYear } from '../../types/attendance';
+import { DepartmentClassItem } from '../../types/hod';
 import { mockPrincipalService } from '../../services/mock/mockPrincipalService';
 import { INITIAL_DEPARTMENTS } from '../../data/seedData';
 import { AttendanceStorage } from '../../services/attendanceStorage';
+import { HODClassStudentsModal } from '../../components/hod/HODClassStudentsModal';
 
 export const CollegeAttendanceScreen: React.FC = () => {
   const [loading, setLoading] = useState(true);
@@ -35,6 +37,10 @@ export const CollegeAttendanceScreen: React.FC = () => {
   const [selectedSession, setSelectedSession] = useState<AttendanceSession | null>(null);
   const [auditModalVisible, setAuditModalVisible] = useState(false);
   const [sessionStudents, setSessionStudents] = useState<any[]>([]);
+
+  // Full Class Students Roster Modal
+  const [classStudentsModalVisible, setClassStudentsModalVisible] = useState(false);
+  const [selectedClassForStudents, setSelectedClassForStudents] = useState<DepartmentClassItem | null>(null);
 
   const loadSessions = useCallback(async () => {
     try {
@@ -75,6 +81,27 @@ export const CollegeAttendanceScreen: React.FC = () => {
     } catch {
       setSessionStudents([]);
     }
+  };
+
+  // Open Full Class Students Roster & Attendance Analysis
+  const openClassStudentsModal = (session: AttendanceSession) => {
+    const dept = INITIAL_DEPARTMENTS.find((d) => d.id === session.departmentId);
+    const classItem: DepartmentClassItem = {
+      id: `class-${session.departmentId || 'dept-cse'}-${session.year}-${(session.section || 'A').toLowerCase()}`,
+      departmentId: session.departmentId || 'dept-cse',
+      departmentName: dept?.name || session.departmentName || 'Department',
+      year: session.year,
+      section: session.section || 'A',
+      label: session.className || `${dept?.code || 'DEPT'} Year ${session.year}-${session.section || 'A'}`,
+      room: (session as any).room || 'Hall 301',
+      capacity: 60,
+      enrolledStudentsCount: session.totalStudents || 45,
+      classCoordinatorName: session.facultyName || 'Class Coordinator',
+      isActive: true,
+      createdAt: new Date().toISOString(),
+    };
+    setSelectedClassForStudents(classItem);
+    setClassStudentsModalVisible(true);
   };
 
   // Aggregated tallies
@@ -275,13 +302,19 @@ export const CollegeAttendanceScreen: React.FC = () => {
 
                 {/* Audit Button */}
                 <View style={styles.cardActionRow}>
-                  <Text style={styles.readOnlyNote}>🔒 Institutional Read-Only Inspection</Text>
+                  <TouchableOpacity
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}
+                    onPress={() => openClassStudentsModal(sess)}
+                  >
+                    <Ionicons name="people" size={13} color={Colors.primary} />
+                    <Text style={{ fontSize: 11, fontWeight: '700', color: Colors.primary }}>Class Roster ➔</Text>
+                  </TouchableOpacity>
                   <TouchableOpacity
                     style={styles.auditBtn}
                     onPress={() => openAudit(sess)}
                     activeOpacity={0.8}
                   >
-                    <Text style={styles.auditBtnText}>Inspect Student Roster</Text>
+                    <Text style={styles.auditBtnText}>Inspect Session Roster</Text>
                     <Ionicons name="chevron-forward" size={13} color={Colors.primaryDark} />
                   </TouchableOpacity>
                 </View>
@@ -292,7 +325,7 @@ export const CollegeAttendanceScreen: React.FC = () => {
       )}
 
       {/* ------------------------------------------------------------- */}
-      {/* READ-ONLY STUDENT ROSTER AUDIT MODAL */}
+      {/* 1. READ-ONLY STUDENT ROSTER AUDIT MODAL */}
       {/* ------------------------------------------------------------- */}
       <Modal visible={auditModalVisible} transparent animationType="slide">
         <View style={styles.modalOverlay}>
@@ -338,12 +371,34 @@ export const CollegeAttendanceScreen: React.FC = () => {
               )}
             </ScrollView>
 
+            <TouchableOpacity
+              style={styles.viewFullRosterBtn}
+              onPress={() => {
+                setAuditModalVisible(false);
+                if (selectedSession) openClassStudentsModal(selectedSession);
+              }}
+              activeOpacity={0.8}
+            >
+              <Ionicons name="people" size={15} color={Colors.primary} style={{ marginRight: 6 }} />
+              <Text style={styles.viewFullRosterBtnText}>View Full Class Roster & Overall Attendance</Text>
+              <Ionicons name="arrow-forward" size={14} color={Colors.primary} style={{ marginLeft: 4 }} />
+            </TouchableOpacity>
+
             <TouchableOpacity style={styles.modalCloseBtn} onPress={() => setAuditModalVisible(false)}>
               <Text style={styles.modalCloseBtnText}>Close Audit</Text>
             </TouchableOpacity>
           </View>
         </View>
       </Modal>
+
+      {/* ------------------------------------------------------------- */}
+      {/* 2. FULL CLASS STUDENTS ROSTER & ATTENDANCE MODAL */}
+      {/* ------------------------------------------------------------- */}
+      <HODClassStudentsModal
+        visible={classStudentsModalVisible}
+        classItem={selectedClassForStudents}
+        onClose={() => setClassStudentsModalVisible(false)}
+      />
     </ScrollView>
   );
 };
@@ -663,5 +718,21 @@ const styles = StyleSheet.create({
   studentAuditReg: {
     fontSize: 11,
     color: Colors.textMuted,
+  },
+  viewFullRosterBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: Colors.primarySoft,
+    borderWidth: 1,
+    borderColor: Colors.primaryBorder,
+    paddingVertical: 10,
+    borderRadius: 8,
+    marginTop: 10,
+  },
+  viewFullRosterBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: Colors.primaryDark,
   },
 });

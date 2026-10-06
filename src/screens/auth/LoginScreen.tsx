@@ -18,16 +18,17 @@ import { PageContainer } from '../../components/common/PageContainer';
 interface LoginScreenProps {
   onNavigateToRegister: () => void;
   onLoginSuccess: () => void;
+  onOpenSuperAdmin?: () => void;
 }
 
 export const LoginScreen: React.FC<LoginScreenProps> = ({
   onNavigateToRegister,
   onLoginSuccess,
+  onOpenSuperAdmin,
 }) => {
   const { login, error, clearError } = useAuth();
   const [staffId, setStaffId] = useState('');
   const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -91,31 +92,18 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
             required
           />
 
-          <View style={{ position: 'relative' }}>
-            <Input
-              label="Account Password"
-              placeholder="Enter your password"
-              value={password}
-              onChangeText={(val) => {
-                setPassword(val);
-                if (formError) setFormError(null);
-              }}
-              secureTextEntry={!showPassword}
-              icon="lock-closed-outline"
-              required
-            />
-            <TouchableOpacity
-              style={styles.eyeToggle}
-              onPress={() => setShowPassword((prev) => !prev)}
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-            >
-              <Ionicons
-                name={showPassword ? 'eye-off-outline' : 'eye-outline'}
-                size={18}
-                color={Colors.textMuted}
-              />
-            </TouchableOpacity>
-          </View>
+          <Input
+            label="Account Password"
+            placeholder="Enter your password"
+            value={password}
+            onChangeText={(val) => {
+              setPassword(val);
+              if (formError) setFormError(null);
+            }}
+            secureTextEntry
+            icon="lock-closed-outline"
+            required
+          />
 
           <Button
             title={loading ? 'Authenticating...' : 'Sign In to Portal'}
@@ -135,6 +123,19 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
               </Text>
             </Text>
           </View>
+
+          {onOpenSuperAdmin && (
+            <TouchableOpacity
+              style={styles.superAdminPortalBtn}
+              onPress={onOpenSuperAdmin}
+              activeOpacity={0.7}
+            >
+              <Ionicons name="shield-checkmark" size={14} color="#7C3AED" />
+              <Text style={styles.superAdminPortalText}>
+                Super Administrator Portal URL: <Text style={styles.urlBold}>/superadmin</Text>
+              </Text>
+            </TouchableOpacity>
+          )}
         </Card>
 
         {/* Security & Access Notice */}
@@ -203,11 +204,6 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     flex: 1,
   },
-  eyeToggle: {
-    position: 'absolute',
-    right: 14,
-    top: 38,
-  },
   registerRow: {
     alignItems: 'center',
     justifyContent: 'center',
@@ -225,6 +221,28 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '800',
     color: Colors.primary,
+  },
+  superAdminPortalBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#F5F3FF',
+    borderWidth: 1,
+    borderColor: '#DDD6FE',
+    borderRadius: 8,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    marginTop: 14,
+    gap: 6,
+  },
+  superAdminPortalText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#6D28D9',
+  },
+  urlBold: {
+    fontWeight: '800',
+    textDecorationLine: 'underline',
   },
   securityNotice: {
     flexDirection: 'row',

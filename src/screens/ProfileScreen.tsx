@@ -24,6 +24,7 @@ import { Badge } from '../components/common/Badge';
 import { ReadOnlyBanner } from '../components/shell/ReadOnlyBanner';
 import { HODClassStudentsModal } from '../components/hod/HODClassStudentsModal';
 import { DepartmentClassItem } from '../types/hod';
+import { GoogleSheetSyncModal } from '../components/common/GoogleSheetSyncModal';
 
 interface ProfileScreenProps {
   onNavigateToAvailability?: () => void;
@@ -50,12 +51,16 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ onNavigateToAvaila
     otaStatus,
     triggerMockUpdate,
     refreshData,
+    googleSheetConfig,
+    isSheetSyncing,
+    syncGoogleSheet,
   } = useAttendance();
 
   const [availabilityType, setAvailabilityType] = useState<string>('AVAILABLE');
   const [isEditModalOpen, setIsEditModalOpen] = useState<boolean>(false);
   const [isSaving, setIsSaving] = useState<boolean>(false);
   const [successBanner, setSuccessBanner] = useState<string | null>(null);
+  const [sheetModalVisible, setSheetModalVisible] = useState<boolean>(false);
 
   // HOD Classes & Students Modal State
   const [hodClasses, setHodClasses] = useState<DepartmentClassItem[]>([]);
@@ -460,6 +465,36 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ onNavigateToAvaila
         </View>
       )}
 
+      {/* Google Sheets Live Sync Card */}
+      <View style={[styles.card, { backgroundColor: '#F0FDF4', borderColor: '#BBF7D0', borderWidth: 1.5 }]}>
+        <View style={styles.cardHeader}>
+          <View style={styles.cardTitleRow}>
+            <Ionicons name="logo-google" size={20} color="#16A34A" />
+            <Text style={[styles.cardTitle, { color: '#15803D' }]}>Google Sheets Form Sync</Text>
+          </View>
+          <View style={[styles.statusBadge, { backgroundColor: '#DCFCE7', borderColor: '#86EFAC' }]}>
+            <Text style={[styles.statusBadgeText, { color: '#166534' }]}>
+              {googleSheetConfig?.totalSyncedStudents || 10} Students
+            </Text>
+          </View>
+        </View>
+
+        <Text style={[styles.cardDesc, { color: '#166534' }]}>
+          Auto-allocate Google Form response submissions into class rosters (MECH IV-A, MECH III-A, MECH III-E, MECH II-A, MECH II-E, CSE III-A).
+        </Text>
+
+        <View style={{ flexDirection: 'row', gap: 10, marginTop: 4 }}>
+          <TouchableOpacity
+            style={[styles.actionBtn, { backgroundColor: '#16A34A', flex: 1 }]}
+            onPress={() => setSheetModalVisible(true)}
+            activeOpacity={0.8}
+          >
+            <Ionicons name="sync-outline" size={18} color="#FFFFFF" style={{ marginRight: 6 }} />
+            <Text style={styles.actionBtnText}>Manage Sheet Sync</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+
       {/* Cloud & Supabase Sync Card */}
       <View style={styles.card}>
         <View style={styles.cardHeader}>
@@ -788,6 +823,12 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ onNavigateToAvaila
         visible={studentsModalVisible}
         classItem={selectedClassForStudents}
         onClose={() => setStudentsModalVisible(false)}
+      />
+
+      {/* Google Sheets Live Sync Modal */}
+      <GoogleSheetSyncModal
+        visible={sheetModalVisible}
+        onClose={() => setSheetModalVisible(false)}
       />
     </ScrollView>
   );

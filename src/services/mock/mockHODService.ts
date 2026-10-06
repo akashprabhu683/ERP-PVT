@@ -1447,13 +1447,27 @@ class MockHODService {
     let section = targetClass?.section || 'A';
 
     if (!targetClass) {
-      // Parse from classId e.g. class-cse-3-a
+      // Parse from classId e.g. class-dept-mech-4-a or class-cse-3-a or sec-4-dept-mech-a
       const parts = classId.split('-');
       if (parts.length >= 4) {
-        deptId = `dept-${parts[1]}`;
-        year = parseInt(parts[2], 10) as AcademicYear;
-        section = parts[3].toUpperCase();
+        if (parts[1] === 'dept') {
+          deptId = `dept-${parts[2]}`;
+          year = (parseInt(parts[3], 10) || 3) as AcademicYear;
+          section = parts[4]?.toUpperCase() || 'A';
+        } else if (parts[0] === 'sec') {
+          year = (parseInt(parts[1], 10) || 3) as AcademicYear;
+          deptId = parts.slice(2, parts.length - 1).join('-');
+          section = parts[parts.length - 1]?.toUpperCase() || 'A';
+        } else {
+          deptId = `dept-${parts[1]}`;
+          year = (parseInt(parts[2], 10) || 3) as AcademicYear;
+          section = parts[3]?.toUpperCase() || 'A';
+        }
       }
+    }
+
+    if (!deptId.startsWith('dept-')) {
+      deptId = `dept-${deptId}`;
     }
 
     const rawStudents = await AttendanceStorage.getStudentsForSection(deptId, year, section);

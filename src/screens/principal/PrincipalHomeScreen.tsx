@@ -153,9 +153,9 @@ export const PrincipalHomeScreen: React.FC<PrincipalHomeScreenProps> = ({ onNavi
               <View style={[styles.kpiIconBox, { backgroundColor: Colors.purpleSoft }]}>
                 <Ionicons name="business" size={20} color={Colors.purple} />
               </View>
-              <Text style={styles.kpiValue}>10 / 10</Text>
+              <Text style={styles.kpiValue}>{metrics?.totalDepartments || 21} / {metrics?.totalDepartments || 21}</Text>
               <Text style={styles.kpiLabel}>Active Departments ➔</Text>
-              <Text style={styles.kpiSub}>80 Active Class Sections</Text>
+              <Text style={styles.kpiSub}>{metrics?.activeClassesCount || 84} Active Class Sections</Text>
             </TouchableOpacity>
 
             {/* Condonation Shortages */}
@@ -183,7 +183,7 @@ export const PrincipalHomeScreen: React.FC<PrincipalHomeScreenProps> = ({ onNavi
                 <Text style={styles.sectionSub}>Calculated based on scheduled teaching sessions</Text>
               </View>
               <TouchableOpacity onPress={() => onNavigateTo('Departments')} activeOpacity={0.7}>
-                <Text style={styles.viewAllText}>View All 10 ➔</Text>
+                <Text style={styles.viewAllText}>View All ({deptSummaries.length || 21}) ➔</Text>
               </TouchableOpacity>
             </View>
 

@@ -99,7 +99,11 @@ export const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
 
               return (
                 <View style={styles.row}>
-                  <Image source={{ uri: item.avatarUrl }} style={styles.avatar} />
+                  <View style={styles.avatarLetterBox}>
+                    <Text style={styles.avatarLetterText}>
+                      {(item.fullName || 'S').trim().charAt(0).toUpperCase()}
+                    </Text>
+                  </View>
                   <View style={styles.info}>
                     <Text style={styles.rollNo}>Reg No: {item.regNo}</Text>
                     <Text style={styles.name}>{item.fullName}</Text>
@@ -212,12 +216,21 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: Colors.border,
   },
-  avatar: {
+  avatarLetterBox: {
     width: 42,
     height: 42,
     borderRadius: 21,
     marginRight: 12,
-    backgroundColor: Colors.border,
+    backgroundColor: Colors.primarySoft,
+    borderWidth: 1,
+    borderColor: Colors.primaryBorder,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarLetterText: {
+    fontSize: 17,
+    fontWeight: '800',
+    color: Colors.primary,
   },
   info: {
     flex: 1,

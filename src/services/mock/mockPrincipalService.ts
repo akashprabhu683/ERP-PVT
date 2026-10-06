@@ -16,18 +16,29 @@ import { AttendanceStorage } from '../attendanceStorage';
 
 const todayDateStr = new Date().toISOString().split('T')[0];
 
-// Fallback HOD mapping for all 10 departments
+// Fallback HOD mapping for all departments
 const DEPARTMENT_HEADS: Record<string, { name: string; staffId: string }> = {
-  'dept-cse': { name: 'Dr. K. Meenakshi', staffId: 'HOD001' },
-  'dept-it': { name: 'Dr. V. Chandran', staffId: 'HOD002' },
-  'dept-ece': { name: 'Dr. S. Radhakrishnan', staffId: 'HOD003' },
-  'dept-eee': { name: 'Dr. M. Soundararajan', staffId: 'HOD004' },
-  'dept-aiml': { name: 'Dr. N. Karthikeyan', staffId: 'HOD005' },
-  'dept-aids': { name: 'Dr. P. Revathi', staffId: 'HOD006' },
-  'dept-eni': { name: 'Dr. T. Balasubramanian', staffId: 'HOD007' },
-  'dept-mech': { name: 'Dr. R. Natarajan', staffId: 'HOD008' },
-  'dept-civil': { name: 'Dr. G. Venkatraman', staffId: 'HOD009' },
-  'dept-aero': { name: 'Dr. K. Swaminathan', staffId: 'HOD010' },
+  'dept-aero': { name: 'Dr. K. Swaminathan', staffId: 'HOD001' },
+  'dept-civil': { name: 'Dr. G. Venkatraman', staffId: 'HOD002' },
+  'dept-cse': { name: 'Dr. K. Meenakshi', staffId: 'HOD003' },
+  'dept-aiml': { name: 'Dr. N. Karthikeyan', staffId: 'HOD004' },
+  'dept-cce': { name: 'Dr. S. Vignesh', staffId: 'HOD005' },
+  'dept-csbs': { name: 'Dr. R. Shalini', staffId: 'HOD006' },
+  'dept-ece': { name: 'Dr. S. Radhakrishnan', staffId: 'HOD007' },
+  'dept-eee': { name: 'Dr. M. Soundararajan', staffId: 'HOD008' },
+  'dept-eie': { name: 'Dr. T. Balasubramanian', staffId: 'HOD009' },
+  'dept-mech': { name: 'Dr. R. Natarajan', staffId: 'HOD010' },
+  'dept-robotics': { name: 'Dr. P. Manoharan', staffId: 'HOD011' },
+  'dept-it': { name: 'Dr. V. Chandran', staffId: 'HOD012' },
+  'dept-textile': { name: 'Dr. M. Murugan', staffId: 'HOD013' },
+  'dept-me-se': { name: 'Dr. A. Raghuram', staffId: 'HOD014' },
+  'dept-me-cse': { name: 'Dr. P. Revathi', staffId: 'HOD015' },
+  'dept-me-ae': { name: 'Dr. T. Sangeetha', staffId: 'HOD016' },
+  'dept-me-vlsi': { name: 'Dr. D. Baskaran', staffId: 'HOD017' },
+  'dept-me-cad': { name: 'Dr. S. Elangovan', staffId: 'HOD018' },
+  'dept-mtech-txt': { name: 'Dr. V. Gomathi', staffId: 'HOD019' },
+  'dept-mba': { name: 'Dr. J. Suresh Kumar', staffId: 'HOD020' },
+  'dept-mca': { name: 'Dr. B. Vijayalakshmi', staffId: 'HOD021' },
 };
 
 class MockPrincipalService {
@@ -249,25 +260,35 @@ class MockPrincipalService {
     const summaries = await this.getDepartmentSummaries();
     const summary = summaries.find((s) => s.departmentId === departmentId) || summaries[0];
 
-    // Fetch classes
+    // Fetch classes dynamically from AttendanceStorage
+    const sections = await AttendanceStorage.getSections(undefined, departmentId);
+    const roman = ['I', 'II', 'III', 'IV'];
+
     let classes: any[] = [];
-    if (departmentId === 'dept-cse') {
-      const cseClasses = await mockHODService.getDepartmentClasses('dept-cse');
-      classes = cseClasses.map((c) => ({
-        id: c.id,
-        label: c.label,
-        year: c.year,
-        section: c.section,
-        room: c.room,
-        coordinatorName: c.classCoordinatorName,
-        enrolledCount: c.enrolledStudentsCount,
-      }));
+    if (sections && sections.length > 0) {
+      classes = await Promise.all(
+        sections.map(async (sec) => {
+          const students = await AttendanceStorage.getStudentsForSection(departmentId, sec.year, sec.section);
+          return {
+            id: `class-${departmentId}-${sec.year}-${sec.section.toLowerCase()}`,
+            departmentId: departmentId,
+            departmentName: summary.name,
+            label: `${summary.code} ${roman[sec.year - 1]}-${sec.section}`,
+            year: sec.year as AcademicYear,
+            section: sec.section,
+            room: `Hall ${sec.year}0${sec.section === 'A' ? '1' : sec.section === 'B' ? '2' : '3'}`,
+            coordinatorName: sec.section === 'A' ? 'Prof. Coordinator A' : sec.section === 'B' ? 'Prof. Coordinator B' : 'Prof. Coordinator E',
+            enrolledCount: students.length > 0 ? students.length : sec.studentCount,
+          };
+        })
+      );
     } else {
-      // Seeded sections for other departments
-      const roman = ['I', 'II', 'III', 'IV'];
+      // Seeded sections fallback
       classes = [1, 2, 3, 4].flatMap((yr) => [
         {
           id: `class-${departmentId}-${yr}-a`,
+          departmentId: departmentId,
+          departmentName: summary.name,
           label: `${summary.code} ${roman[yr - 1]}-A`,
           year: yr as AcademicYear,
           section: 'A',
@@ -277,6 +298,8 @@ class MockPrincipalService {
         },
         {
           id: `class-${departmentId}-${yr}-b`,
+          departmentId: departmentId,
+          departmentName: summary.name,
           label: `${summary.code} ${roman[yr - 1]}-B`,
           year: yr as AcademicYear,
           section: 'B',

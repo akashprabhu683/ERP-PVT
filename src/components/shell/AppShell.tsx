@@ -51,6 +51,17 @@ import { DepartmentsScreen } from '../../screens/principal/DepartmentsScreen';
 import { CollegeAttendanceScreen } from '../../screens/principal/CollegeAttendanceScreen';
 import { PrincipalReportsScreen } from '../../screens/principal/PrincipalReportsScreen';
 
+// Super Admin Screens
+import {
+  SuperAdminDashboardScreen,
+  SuperAdminStaffScreen,
+  SuperAdminDepartmentsScreen,
+  SuperAdminClassesScreen,
+  SuperAdminStudentsScreen,
+  SuperAdminAttendanceScreen,
+  SuperAdminStorageScreen,
+} from '../../superadmin';
+
 export const AppShell: React.FC = () => {
   const { currentUser } = useAuth();
   const { width } = useWindowDimensions();
@@ -179,6 +190,22 @@ export const AppShell: React.FC = () => {
         return <MembershipApprovalScreen />;
       case 'TransferApproval':
         return <TransferApprovalScreen />;
+
+      // Super Admin views
+      case 'SuperAdminDashboard':
+        return <SuperAdminDashboardScreen onNavigateTo={(screen) => setActiveScreen(screen)} />;
+      case 'SuperAdminStaff':
+        return <SuperAdminStaffScreen />;
+      case 'SuperAdminDepartments':
+        return <SuperAdminDepartmentsScreen />;
+      case 'SuperAdminClasses':
+        return <SuperAdminClassesScreen />;
+      case 'SuperAdminStudents':
+        return <SuperAdminStudentsScreen />;
+      case 'SuperAdminAttendance':
+        return <SuperAdminAttendanceScreen />;
+      case 'SuperAdminStorage':
+        return <SuperAdminStorageScreen />;
 
       // Principal views
       case 'PrincipalHome':

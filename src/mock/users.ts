@@ -2,6 +2,26 @@ import { User } from '../types/auth';
 
 export const INITIAL_MOCK_USERS: User[] = [
   {
+    id: 'user-superadmin-01',
+    staffId: 'SUPER001',
+    password: 'SuperAdmin@123',
+    fullName: 'Super Administrator',
+    email: 'superadmin@college.edu',
+    phone: '+91 99999 00000',
+    role: 'SUPERADMIN',
+    isCC: false,
+    departmentId: 'ADMIN',
+    departmentName: 'Central ERP & Institutional Governance',
+    age: 45,
+    designation: 'Chief ERP System Administrator',
+    qualification: 'M.S. (Software Systems), Ph.D.',
+    officeRoom: 'Central Data Center & Server Directorate',
+    consultationHours: '24x7 System Monitoring',
+    specialization: 'Enterprise Architecture, Database Administration, College Operations',
+    membershipStatus: 'APPROVED',
+    createdAt: '2024-01-01T00:00:00Z',
+  },
+  {
     id: 'user-principal-01',
     staffId: 'ADM001',
     password: 'Principal@123',

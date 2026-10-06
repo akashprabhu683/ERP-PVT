@@ -77,7 +77,7 @@ export const Input: React.FC<InputProps> = ({
           placeholderTextColor={Colors.textMuted}
           value={value}
           onChangeText={onChangeText}
-          secureTextEntry={hidePassword}
+          secureTextEntry={secureTextEntry ? hidePassword : false}
           keyboardType={keyboardType}
           autoCapitalize={autoCapitalize}
           editable={editable}
@@ -87,14 +87,15 @@ export const Input: React.FC<InputProps> = ({
 
         {secureTextEntry && (
           <TouchableOpacity
-            onPress={() => setHidePassword(!hidePassword)}
+            onPress={() => setHidePassword((prev) => !prev)}
             style={styles.eyeBtn}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
             activeOpacity={0.7}
           >
             <Ionicons
               name={hidePassword ? 'eye-off-outline' : 'eye-outline'}
-              size={18}
-              color={Colors.textMuted}
+              size={20}
+              color={hidePassword ? Colors.textMuted : Colors.primary}
             />
           </TouchableOpacity>
         )}
