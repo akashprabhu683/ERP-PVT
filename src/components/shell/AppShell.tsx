@@ -73,7 +73,6 @@ export const AppShell: React.FC = () => {
 
   const [activeScreen, setActiveScreen] = useState<ScreenId>(defaultScreen);
   const [profileMenuVisible, setProfileMenuVisible] = useState(false);
-  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 
   // Cross-screen navigation state for the faculty correction workflow
   // When faculty clicks "Correct" on a rejected session, we carry the assignment + session into AttendanceScreen
@@ -256,8 +255,6 @@ export const AppShell: React.FC = () => {
             onOpenProfileMenu={() => setProfileMenuVisible(true)}
             onOpenNotifications={() => setActiveScreen('Notifications')}
             unreadNotificationsCount={notificationBadgeCount}
-            onToggleSidebar={() => setIsSidebarOpen(!isSidebarOpen)}
-            isSidebarOpen={isSidebarOpen}
           />
 
           <View style={styles.screenWrapper}>

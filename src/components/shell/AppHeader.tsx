@@ -10,7 +10,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../../theme/colors';
 import { useAuth } from '../../context/AuthContext';
 import { Badge } from '../common/Badge';
-import { ConnectionSyncIndicator } from './ConnectionSyncIndicator';
 import { NotificationBadge } from './NotificationBadge';
 import { isActiveClassCoordinator } from '../../utils/permissions';
 
@@ -20,8 +19,6 @@ interface AppHeaderProps {
   onOpenProfileMenu: () => void;
   onOpenNotifications: () => void;
   unreadNotificationsCount?: number;
-  onToggleSidebar?: () => void;
-  isSidebarOpen?: boolean;
 }
 
 export const AppHeader: React.FC<AppHeaderProps> = ({
@@ -30,7 +27,6 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
   onOpenProfileMenu,
   onOpenNotifications,
   unreadNotificationsCount = 2,
-  onToggleSidebar,
 }) => {
   const { width } = useWindowDimensions();
   const isDesktop = width >= 768;
@@ -55,14 +51,8 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
 
   return (
     <View style={styles.header}>
-      {/* Left: Mobile hamburger or brand icon + Screen Title */}
+      {/* Left: Screen Title & Badge */}
       <View style={styles.left}>
-        {!isDesktop && onToggleSidebar ? (
-          <TouchableOpacity onPress={onToggleSidebar} style={styles.menuBtn} activeOpacity={0.7}>
-            <Ionicons name="menu" size={22} color={Colors.text} />
-          </TouchableOpacity>
-        ) : null}
-
         <View style={styles.titleWrapper}>
           <View style={styles.titleRow}>
             <Text style={styles.title} numberOfLines={1}>
@@ -78,10 +68,8 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
         </View>
       </View>
 
-      {/* Right: Sync Indicator, Notifications Bell, Profile Avatar */}
+      {/* Right: Notifications Bell, Profile Avatar */}
       <View style={styles.right}>
-        <ConnectionSyncIndicator compact={!isDesktop} />
-
         {/* Notifications Bell */}
         <TouchableOpacity
           style={styles.iconBtn}
@@ -139,12 +127,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     flex: 1,
     marginRight: 12,
-  },
-  menuBtn: {
-    padding: 6,
-    marginRight: 8,
-    borderRadius: 8,
-    backgroundColor: Colors.surfaceSubtle,
   },
   titleWrapper: {
     flex: 1,
