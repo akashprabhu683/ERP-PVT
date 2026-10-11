@@ -8,7 +8,7 @@
 import { FastifyRequest, FastifyReply } from 'fastify';
 import jwt from 'jsonwebtoken';
 import { env } from '../config/env';
-import { repository } from '../storage/repository';
+import { findStaffById } from '../storage/staffRepository'; // Phase 1: Prisma-backed
 
 export interface AuthContext {
   id: string;
@@ -71,7 +71,7 @@ export const authenticateToken = async (
   try {
     const payload = jwt.verify(token, env.JWT_SECRET) as any;
     // Always refresh with authoritative DB record to prevent stale token claims
-    const staff = await repository.findStaffById(payload.sub);
+    const staff = await findStaffById(payload.sub);
     if (!staff) {
       reply.status(401).send({
         success: false,

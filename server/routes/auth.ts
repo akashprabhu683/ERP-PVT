@@ -1,13 +1,16 @@
 /**
  * =============================================================================
  * AUTHENTICATION & REGISTRATION ROUTES (/api/v1/auth)
+ * Phase 1: Staff lookup/creation now reads from PostgreSQL via staffRepository.
+ * All other domains still use the in-memory repository.
  * =============================================================================
  */
 
 import { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import bcrypt from 'bcryptjs';
-import { repository } from '../storage/repository';
+import { repository } from '../storage/repository'; // kept for audit events (still in-memory)
+import * as staffRepo from '../storage/staffRepository'; // NEW: Prisma-backed staff layer
 import { authenticateToken, signAccessToken, signRefreshToken } from '../middleware/auth';
 
 const loginSchema = z.object({
@@ -40,7 +43,8 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
     }
 
     const { staffId, password } = parseRes.data;
-    const staff = await repository.findStaffByStaffId(staffId);
+    // ── PHASE 1: Read from PostgreSQL ──────────────────────────────────────
+    const staff = await staffRepo.findStaffByStaffId(staffId);
 
     if (!staff) {
       return reply.status(401).send({
@@ -69,7 +73,7 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
       membershipStatus: staff.membershipStatus,
     };
 
-    const accessToken = signAccessToken(authContext);
+    const accessToken  = signAccessToken(authContext);
     const refreshToken = signRefreshToken(staff.id);
 
     return reply.status(200).send({
@@ -103,7 +107,8 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
     }
 
     const data = parseRes.data;
-    const existing = await repository.findStaffByStaffId(data.staffId);
+    // ── PHASE 1: Check uniqueness in PostgreSQL ────────────────────────────
+    const existing = await staffRepo.findStaffByStaffId(data.staffId);
     if (existing) {
       return reply.status(409).send({
         success: false,
@@ -111,32 +116,31 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
       });
     }
 
-    const salt = bcrypt.genSaltSync(8);
+    const salt         = bcrypt.genSaltSync(10);
     const passwordHash = bcrypt.hashSync(data.password, salt);
 
-    const newStaff = await repository.createStaff({
-      id: `user-${Date.now()}`,
-      staffId: data.staffId.trim().toUpperCase(),
-      fullName: data.fullName.trim(),
-      email: data.email.trim(),
-      phone: data.phone.trim(),
+    // ── PHASE 1: Persist in PostgreSQL ────────────────────────────────────
+    const newStaff = await staffRepo.createStaff({
+      staffId:          data.staffId.trim().toUpperCase(),
+      fullName:         data.fullName.trim(),
+      email:            data.email.trim(),
+      phone:            data.phone.trim(),
       passwordHash,
-      systemRole: data.role,
+      systemRole:       data.role,
       homeDepartmentId: data.departmentId,
-      designation: data.designation.trim(),
-      qualification: data.qualification.trim(),
-      isCC: false,
-      membershipStatus: 'PENDING', // Registration does NOT automatically grant operational access!
+      designation:      data.designation.trim(),
+      qualification:    data.qualification.trim(),
     });
 
+    // Audit event still goes to in-memory log (Phase 2 will migrate it)
     await repository.appendAuditEvent({
-      action: 'STAFF_REGISTER',
+      action:     'STAFF_REGISTER',
       targetType: 'STAFF_ACCOUNT',
-      targetId: newStaff.id,
-      actorId: newStaff.id,
-      actorName: newStaff.fullName,
-      actorRole: newStaff.systemRole,
-      details: { staffId: newStaff.staffId, departmentId: newStaff.homeDepartmentId },
+      targetId:   newStaff.id,
+      actorId:    newStaff.id,
+      actorName:  newStaff.fullName,
+      actorRole:  newStaff.systemRole,
+      details:    { staffId: newStaff.staffId, departmentId: newStaff.homeDepartmentId },
     });
 
     return reply.status(201).send({
@@ -144,11 +148,11 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
       data: {
         message: 'Registration submitted successfully. Account is PENDING approval by Department HOD.',
         user: {
-          id: newStaff.id,
-          staffId: newStaff.staffId,
-          fullName: newStaff.fullName,
-          email: newStaff.email,
-          role: newStaff.systemRole,
+          id:               newStaff.id,
+          staffId:          newStaff.staffId,
+          fullName:         newStaff.fullName,
+          email:            newStaff.email,
+          role:             newStaff.systemRole,
           membershipStatus: newStaff.membershipStatus,
         },
       },

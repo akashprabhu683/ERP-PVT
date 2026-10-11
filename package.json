@@ -6,7 +6,7 @@
     "@expo/vector-icons": "^15.0.2",
     "@fastify/cors": "^11.3.0",
     "@fastify/rate-limit": "^11.2.0",
-    "@prisma/client": "^7.10.0",
+    "@prisma/client": "6.4.1",
     "@react-native-async-storage/async-storage": "2.2.0",
     "@react-navigation/bottom-tabs": "^7.19.2",
     "@react-navigation/native": "^7.4.1",
@@ -32,6 +32,7 @@
     "@types/bcryptjs": "^2.4.6",
     "@types/jsonwebtoken": "^9.0.10",
     "@types/react": "~19.2.2",
+    "prisma": "6.4.1",
     "typescript": "~6.0.3"
   },
   "scripts": {
@@ -47,7 +48,12 @@
     "server:test": "node scripts/test-backend.js",
     "prisma:migrate": "npx prisma migrate dev",
     "prisma:studio": "npx prisma studio",
-    "prisma:generate": "npx prisma generate"
+    "prisma:generate": "npx prisma generate",
+    "prisma:seed": "npx tsx prisma/seed.ts",
+    "prisma:deploy": "npx prisma migrate deploy"
+  },
+  "prisma": {
+    "seed": "npx tsx prisma/seed.ts"
   },
   "private": true
 }
