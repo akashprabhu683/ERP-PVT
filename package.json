@@ -1,59 +1,29 @@
 {
-  "name": "erp",
+  "name": "campus-erp",
   "version": "1.0.0",
-  "main": "index.ts",
-  "dependencies": {
-    "@expo/vector-icons": "^15.0.2",
-    "@fastify/cors": "^11.3.0",
-    "@fastify/rate-limit": "^11.2.0",
-    "@prisma/client": "6.4.1",
-    "@react-native-async-storage/async-storage": "2.2.0",
-    "@react-navigation/bottom-tabs": "^7.19.2",
-    "@react-navigation/native": "^7.4.1",
-    "@supabase/supabase-js": "^2.117.1",
-    "bcryptjs": "^3.0.3",
-    "dotenv": "^18.0.4",
-    "expo": "~57.0.24",
-    "expo-haptics": "~57.0.3",
-    "expo-image": "~57.0.5",
-    "expo-status-bar": "~57.0.1",
-    "fastify": "^5.12.5",
-    "jsonwebtoken": "^9.0.3",
-    "react": "19.2.3",
-    "react-dom": "19.2.3",
-    "react-native": "0.86.3",
-    "react-native-safe-area-context": "~5.7.0",
-    "react-native-screens": "~4.26.0",
-    "react-native-url-polyfill": "^4.0.0",
-    "react-native-web": "^0.21.2",
-    "zod": "^4.6.5"
-  },
-  "devDependencies": {
-    "@types/bcryptjs": "^2.4.6",
-    "@types/jsonwebtoken": "^9.0.10",
-    "@types/react": "~19.2.2",
-    "prisma": "6.4.1",
-    "typescript": "~6.0.3"
-  },
+  "private": true,
+  "workspaces": [
+    "frontend",
+    "backend"
+  ],
   "scripts": {
-    "start": "expo start",
+    "start": "npm run start --workspace=@campus-erp/frontend",
+    "android": "npm run android --workspace=@campus-erp/frontend",
+    "ios": "npm run ios --workspace=@campus-erp/frontend",
+    "web": "npm run web --workspace=@campus-erp/frontend",
+    "dev:frontend": "npm run start --workspace=@campus-erp/frontend",
+    "dev:backend": "npm run dev --workspace=@campus-erp/backend",
+    "server:dev": "npm run dev --workspace=@campus-erp/backend",
+    "server:start": "npm run start --workspace=@campus-erp/backend",
+    "server:test": "npm run test --workspace=@campus-erp/backend",
+    "test:integration": "node scripts/test-integration.js",
+    "test:frontend": "npm run test --workspace=@campus-erp/frontend",
     "test": "node scripts/test-integration.js",
-    "android": "expo start --android",
-    "ios": "expo start --ios",
-    "web": "expo start --web",
-    "update": "node scripts/publish-update.js",
-    "update:critical": "node scripts/publish-update.js --critical",
-    "server:dev": "npx tsx --watch server/index.ts",
-    "server:start": "npx tsx server/index.ts",
-    "server:test": "node scripts/test-backend.js",
-    "prisma:migrate": "npx prisma migrate dev",
-    "prisma:studio": "npx prisma studio",
-    "prisma:generate": "npx prisma generate",
-    "prisma:seed": "npx tsx prisma/seed.ts",
-    "prisma:deploy": "npx prisma migrate deploy"
-  },
-  "prisma": {
-    "seed": "npx tsx prisma/seed.ts"
-  },
-  "private": true
+    "prisma:migrate": "npm run prisma:migrate --workspace=@campus-erp/backend",
+    "prisma:studio": "npm run prisma:studio --workspace=@campus-erp/backend",
+    "prisma:generate": "npm run prisma:generate --workspace=@campus-erp/backend",
+    "prisma:seed": "npm run prisma:seed --workspace=@campus-erp/backend",
+    "prisma:deploy": "npm run prisma:deploy --workspace=@campus-erp/backend",
+    "db:check": "npm run db:check --workspace=@campus-erp/backend"
+  }
 }
