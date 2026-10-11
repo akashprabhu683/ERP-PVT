@@ -16,9 +16,11 @@ import { ReadOnlyBanner } from '../../components/shell/ReadOnlyBanner';
 import { Badge } from '../../components/common/Badge';
 import { EmptyState } from '../../components/shell/EmptyState';
 import { DepartmentSummaryItem, DepartmentDetailData } from '../../types/principal';
+import { DepartmentClassItem } from '../../types/hod';
 import { mockPrincipalService } from '../../services/mock/mockPrincipalService';
 import { AttendanceSession } from '../../types/attendance';
 import { AttendanceStorage } from '../../services/attendanceStorage';
+import { HODClassStudentsModal } from '../../components/hod/HODClassStudentsModal';
 
 export const DepartmentsScreen: React.FC = () => {
   const [loading, setLoading] = useState(true);
@@ -32,6 +34,10 @@ export const DepartmentsScreen: React.FC = () => {
   const [deptDetail, setDeptDetail] = useState<DepartmentDetailData | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailModalVisible, setDetailModalVisible] = useState(false);
+
+  // Class Students Roster & Attendance Modal
+  const [classStudentsModalVisible, setClassStudentsModalVisible] = useState(false);
+  const [selectedClassForStudents, setSelectedClassForStudents] = useState<DepartmentClassItem | null>(null);
 
   // Student Roll Call Audit Modal inside Department Detail
   const [sessionToInspect, setSessionToInspect] = useState<AttendanceSession | null>(null);
@@ -91,6 +97,26 @@ export const DepartmentsScreen: React.FC = () => {
     }
   };
 
+  // Open Full Class Student Roster & Attendance Modal
+  const handleOpenClassStudents = (cls: any) => {
+    const classItem: DepartmentClassItem = {
+      id: cls.id,
+      departmentId: cls.departmentId || deptDetail?.summary.departmentId || selectedDeptId || 'dept-cse',
+      departmentName: cls.departmentName || deptDetail?.summary.name || 'Department',
+      year: cls.year,
+      section: cls.section,
+      label: cls.label,
+      room: cls.room,
+      capacity: 60,
+      enrolledStudentsCount: cls.enrolledCount,
+      classCoordinatorName: cls.coordinatorName || 'Assigned Coordinator',
+      isActive: true,
+      createdAt: new Date().toISOString(),
+    };
+    setSelectedClassForStudents(classItem);
+    setClassStudentsModalVisible(true);
+  };
+
   return (
     <ScrollView
       style={styles.container}
@@ -102,7 +128,7 @@ export const DepartmentsScreen: React.FC = () => {
       <View style={styles.header}>
         <Text style={styles.title}>College Academic Departments Directory</Text>
         <Text style={styles.subtitle}>
-          10 active degree departments • Faculty strength, enrollment, completion rates & HOD oversight [READ-ONLY]
+          {departments.length > 0 ? departments.length : 21} active UG & PG departments • Faculty strength, enrollment, completion rates & HOD oversight [READ-ONLY]
         </Text>
 
         {/* Search & Sort Controls */}
@@ -263,10 +289,18 @@ export const DepartmentsScreen: React.FC = () => {
                 </View>
 
                 {/* Section 1: Active Classes & Class Coordinators */}
-                <Text style={styles.detailSectionTitle}>Active Batches & Coordinators</Text>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6, marginTop: 4 }}>
+                  <Text style={styles.detailSectionTitle}>Active Batches & Coordinators</Text>
+                  <Text style={styles.tapHintText}>Tap class to view students & attendance ➔</Text>
+                </View>
                 <View style={styles.detailGrid}>
                   {deptDetail?.classes.map((cls) => (
-                    <View key={cls.id} style={styles.classMiniCard}>
+                    <TouchableOpacity
+                      key={cls.id}
+                      style={styles.classMiniCard}
+                      onPress={() => handleOpenClassStudents(cls)}
+                      activeOpacity={0.75}
+                    >
                       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                         <Text style={styles.classLabel}>{cls.label}</Text>
                         <Badge label={`Year ${cls.year}`} variant="primary" size="sm" />
@@ -275,7 +309,12 @@ export const DepartmentsScreen: React.FC = () => {
                       <Text style={styles.classCC}>
                         CC: <Text style={{ fontWeight: '700', color: Colors.text }}>{cls.coordinatorName || 'Assigned Coordinator'}</Text>
                       </Text>
-                    </View>
+                      <View style={styles.viewStudentsRow}>
+                        <Ionicons name="people" size={13} color={Colors.primary} />
+                        <Text style={styles.viewStudentsText}>Student List & Attendance</Text>
+                        <Ionicons name="chevron-forward" size={12} color={Colors.primary} />
+                      </View>
+                    </TouchableOpacity>
                   ))}
                 </View>
 
@@ -377,6 +416,15 @@ export const DepartmentsScreen: React.FC = () => {
           </View>
         </View>
       </Modal>
+
+      {/* ------------------------------------------------------------- */}
+      {/* 3. CLASS STUDENTS ROSTER & ATTENDANCE MODAL */}
+      {/* ------------------------------------------------------------- */}
+      <HODClassStudentsModal
+        visible={classStudentsModalVisible}
+        classItem={selectedClassForStudents}
+        onClose={() => setClassStudentsModalVisible(false)}
+      />
     </ScrollView>
   );
 };
@@ -708,5 +756,25 @@ const styles = StyleSheet.create({
   studentAuditReg: {
     fontSize: 11,
     color: Colors.textMuted,
+  },
+  tapHintText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: Colors.primary,
+  },
+  viewStudentsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginTop: 6,
+    paddingTop: 6,
+    borderTopWidth: 1,
+    borderTopColor: Colors.border,
+  },
+  viewStudentsText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: Colors.primary,
+    flex: 1,
   },
 });

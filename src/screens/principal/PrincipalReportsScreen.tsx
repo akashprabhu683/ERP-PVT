@@ -57,7 +57,7 @@ export const PrincipalReportsScreen: React.FC = () => {
   const handleExportCSV = () => {
     Alert.alert(
       'Export Accreditation Audit Report',
-      `Generate CSV compliance report for all 10 departments?\n\nIncludes: Semester roll call tallies, NIRF/AICTE percentage benchmarks, condonation shortage rosters (<75%), and departmental completion audits.`,
+      `Generate CSV compliance report for all ${deptReports.length || 21} departments?\n\nIncludes: Semester roll call tallies, NIRF/AICTE percentage benchmarks, condonation shortage rosters (<75%), and departmental completion audits.`,
       [
         { text: 'Cancel', style: 'cancel' },
         {

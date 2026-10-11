@@ -9,6 +9,7 @@ import {
   FacultyDutyStatus,
   DailyAttendanceMetric,
   StudentAttendanceSummary,
+  HODClassStudentDetail,
   DayOfWeek,
 } from '../../types/hod';
 import {
@@ -1141,6 +1142,227 @@ class MockHODService {
     return active || this.timetableVersions[0] || null;
   }
 
+  async uploadTimetable(
+    payload: {
+      departmentId: string;
+      versionNumber: string;
+      academicYear?: AcademicYear;
+      semester?: number;
+      notes?: string;
+      effectiveFrom: string;
+      slots: TimetableSlot[];
+      makeActive?: boolean;
+    },
+    hodStaffId: string,
+    hodName: string
+  ): Promise<TimetableVersion> {
+    await this.initialize();
+
+    if (!payload.slots || payload.slots.length === 0) {
+      throw new Error('Cannot upload timetable without any schedule slots.');
+    }
+
+    const versionNum = payload.versionNumber?.trim() || `v${this.timetableVersions.length + 1}.0`;
+    const makeActive = payload.makeActive !== false;
+
+    if (makeActive) {
+      this.timetableVersions = this.timetableVersions.map((v) => {
+        if (v.departmentId === payload.departmentId && v.status === 'ACTIVE') {
+          return { ...v, status: 'ARCHIVED' as const };
+        }
+        return v;
+      });
+    }
+
+    const newVersion: TimetableVersion = {
+      id: `tt-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      departmentId: payload.departmentId,
+      academicYear: payload.academicYear || 3,
+      semester: payload.semester || 5,
+      versionNumber: versionNum,
+      status: makeActive ? 'ACTIVE' : 'DRAFT',
+      effectiveFrom: payload.effectiveFrom || todayDateStr,
+      slots: payload.slots,
+      createdDate: new Date().toISOString(),
+      approvedBy: `${hodName} (HOD)`,
+      approvedAt: new Date().toISOString(),
+      notes: payload.notes?.trim() || 'Weekly Department Timetable',
+    };
+
+    this.timetableVersions.unshift(newVersion);
+    await this.persistTimetables();
+
+    await this.logAudit({
+      action: 'UPDATE_TIMETABLE',
+      targetId: newVersion.id,
+      targetDescription: `Uploaded weekly timetable ${newVersion.versionNumber} (${newVersion.slots.length} slots, ${newVersion.status})`,
+      performedBy: hodStaffId,
+      performedByName: hodName,
+    });
+
+    return newVersion;
+  }
+
+  async setActiveTimetableVersion(
+    versionId: string,
+    hodStaffId: string,
+    hodName: string
+  ): Promise<TimetableVersion> {
+    await this.initialize();
+    const targetIdx = this.timetableVersions.findIndex((v) => v.id === versionId);
+    if (targetIdx === -1) throw new Error('Timetable version not found.');
+
+    const targetDept = this.timetableVersions[targetIdx].departmentId;
+
+    this.timetableVersions = this.timetableVersions.map((v, idx) => {
+      if (idx === targetIdx) {
+        return {
+          ...v,
+          status: 'ACTIVE' as const,
+          approvedBy: `${hodName} (HOD)`,
+          approvedAt: new Date().toISOString(),
+        };
+      }
+      if (v.departmentId === targetDept && v.status === 'ACTIVE') {
+        return { ...v, status: 'ARCHIVED' as const };
+      }
+      return v;
+    });
+
+    await this.persistTimetables();
+
+    const updated = this.timetableVersions[targetIdx];
+    await this.logAudit({
+      action: 'UPDATE_TIMETABLE',
+      targetId: updated.id,
+      targetDescription: `Activated weekly timetable version ${updated.versionNumber}`,
+      performedBy: hodStaffId,
+      performedByName: hodName,
+    });
+
+    return updated;
+  }
+
+  async addTimetableSlot(
+    versionId: string,
+    slotData: Omit<TimetableSlot, 'id'>,
+    hodStaffId: string,
+    hodName: string
+  ): Promise<TimetableSlot> {
+    await this.initialize();
+    const vIdx = this.timetableVersions.findIndex((v) => v.id === versionId);
+    if (vIdx === -1) throw new Error('Timetable version not found.');
+
+    const newSlot: TimetableSlot = {
+      ...slotData,
+      id: `slot-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+    };
+
+    this.timetableVersions[vIdx] = {
+      ...this.timetableVersions[vIdx],
+      slots: [...this.timetableVersions[vIdx].slots, newSlot],
+    };
+
+    await this.persistTimetables();
+
+    await this.logAudit({
+      action: 'UPDATE_TIMETABLE',
+      targetId: newSlot.id,
+      targetDescription: `Added slot ${newSlot.periodId} (${newSlot.subjectCode} - ${newSlot.className}) on ${newSlot.dayOfWeek}`,
+      performedBy: hodStaffId,
+      performedByName: hodName,
+    });
+
+    return newSlot;
+  }
+
+  async updateTimetableSlot(
+    versionId: string,
+    updatedSlot: TimetableSlot,
+    hodStaffId: string,
+    hodName: string
+  ): Promise<TimetableSlot> {
+    await this.initialize();
+    const vIdx = this.timetableVersions.findIndex((v) => v.id === versionId);
+    if (vIdx === -1) throw new Error('Timetable version not found.');
+
+    const slots = [...this.timetableVersions[vIdx].slots];
+    const sIdx = slots.findIndex((s) => s.id === updatedSlot.id);
+    if (sIdx === -1) throw new Error('Timetable slot not found.');
+
+    slots[sIdx] = updatedSlot;
+
+    this.timetableVersions[vIdx] = {
+      ...this.timetableVersions[vIdx],
+      slots,
+    };
+
+    await this.persistTimetables();
+
+    await this.logAudit({
+      action: 'UPDATE_TIMETABLE',
+      targetId: updatedSlot.id,
+      targetDescription: `Updated slot ${updatedSlot.periodId} (${updatedSlot.subjectCode} - ${updatedSlot.className}) on ${updatedSlot.dayOfWeek}`,
+      performedBy: hodStaffId,
+      performedByName: hodName,
+    });
+
+    return updatedSlot;
+  }
+
+  async deleteTimetableSlot(
+    versionId: string,
+    slotId: string,
+    hodStaffId: string,
+    hodName: string
+  ): Promise<void> {
+    await this.initialize();
+    const vIdx = this.timetableVersions.findIndex((v) => v.id === versionId);
+    if (vIdx === -1) throw new Error('Timetable version not found.');
+
+    const slotToDelete = this.timetableVersions[vIdx].slots.find((s) => s.id === slotId);
+    this.timetableVersions[vIdx] = {
+      ...this.timetableVersions[vIdx],
+      slots: this.timetableVersions[vIdx].slots.filter((s) => s.id !== slotId),
+    };
+
+    await this.persistTimetables();
+
+    await this.logAudit({
+      action: 'UPDATE_TIMETABLE',
+      targetId: slotId,
+      targetDescription: slotToDelete
+        ? `Deleted slot ${slotToDelete.periodId} (${slotToDelete.subjectCode}) on ${slotToDelete.dayOfWeek}`
+        : `Deleted slot ${slotId}`,
+      performedBy: hodStaffId,
+      performedByName: hodName,
+    });
+  }
+
+  async deleteTimetableVersion(
+    versionId: string,
+    hodStaffId: string,
+    hodName: string
+  ): Promise<void> {
+    await this.initialize();
+    const v = this.timetableVersions.find((item) => item.id === versionId);
+    if (!v) throw new Error('Version not found.');
+    if (v.status === 'ACTIVE') {
+      throw new Error('Cannot delete currently ACTIVE timetable version. Please activate another version first.');
+    }
+
+    this.timetableVersions = this.timetableVersions.filter((item) => item.id !== versionId);
+    await this.persistTimetables();
+
+    await this.logAudit({
+      action: 'UPDATE_TIMETABLE',
+      targetId: versionId,
+      targetDescription: `Deleted timetable version ${v.versionNumber}`,
+      performedBy: hodStaffId,
+      performedByName: hodName,
+    });
+  }
+
   async getTimetableRequests(departmentId: string): Promise<TimetableModificationRequest[]> {
     await this.initialize();
     return this.timetableRequests.filter((r) => r.departmentId === departmentId);
@@ -1435,6 +1657,96 @@ class MockHODService {
       };
     });
   }
+
+  async getClassStudents(classId: string, departmentId?: string): Promise<HODClassStudentDetail[]> {
+    await this.initialize();
+    
+    // Find the class item
+    let targetClass = this.classes.find((c) => c.id === classId);
+    let deptId = departmentId || targetClass?.departmentId || 'dept-cse';
+    let year: AcademicYear = targetClass?.year || 3;
+    let section = targetClass?.section || 'A';
+
+    if (!targetClass) {
+      // Parse from classId e.g. class-dept-mech-4-a or class-cse-3-a or sec-4-dept-mech-a
+      const parts = classId.split('-');
+      if (parts.length >= 4) {
+        if (parts[1] === 'dept') {
+          deptId = `dept-${parts[2]}`;
+          year = (parseInt(parts[3], 10) || 3) as AcademicYear;
+          section = parts[4]?.toUpperCase() || 'A';
+        } else if (parts[0] === 'sec') {
+          year = (parseInt(parts[1], 10) || 3) as AcademicYear;
+          deptId = parts.slice(2, parts.length - 1).join('-');
+          section = parts[parts.length - 1]?.toUpperCase() || 'A';
+        } else {
+          deptId = `dept-${parts[1]}`;
+          year = (parseInt(parts[2], 10) || 3) as AcademicYear;
+          section = parts[3]?.toUpperCase() || 'A';
+        }
+      }
+    }
+
+    if (!deptId.startsWith('dept-')) {
+      deptId = `dept-${deptId}`;
+    }
+
+    const rawStudents = await AttendanceStorage.getStudentsForSection(deptId, year, section);
+
+    return rawStudents.map((stud, idx) => {
+      const rollNum = idx + 1;
+      const rollNo = rollNum < 10 ? `0${rollNum}` : `${rollNum}`;
+      
+      // Calculate realistic metrics
+      const totalSessions = 40;
+      let attended = 36 - (idx % 11);
+      let odSessions = (idx % 5 === 0) ? 2 : (idx % 7 === 0) ? 1 : 0;
+      
+      if (idx === 3 || idx === 11 || idx === 17) {
+        attended = 27; // < 75% Shortage
+      } else if (idx === 7 || idx === 15 || idx === 24) {
+        attended = 29; // ~72.5% Shortage
+      } else if (idx % 4 === 0) {
+        attended = 39; // ~97.5% Exemplary
+      }
+
+      const absentSessions = Math.max(0, totalSessions - attended);
+      const percentage = Math.min(100, Math.round((attended / totalSessions) * 100));
+
+      const attendanceStatus: 'EXEMPLARY' | 'NORMAL' | 'SHORTAGE' =
+        percentage < 75 ? 'SHORTAGE' : percentage >= 90 ? 'EXEMPLARY' : 'NORMAL';
+
+      const lastMarkedStatus: 'P' | 'A' | 'OD' =
+        odSessions > 0 && idx % 3 === 0 ? 'OD' : (idx === 3 || idx === 11 || idx === 17) ? 'A' : 'P';
+
+      const isFemale = (idx % 2 !== 0) || stud.fullName.toLowerCase().includes('a') || stud.fullName.toLowerCase().includes('priya') || stud.fullName.toLowerCase().includes('divya') || stud.fullName.toLowerCase().includes('meena') || stud.fullName.toLowerCase().includes('anitha');
+      const category: 'Day Scholar' | 'Hosteler' = (idx % 3 === 0) ? 'Hosteler' : 'Day Scholar';
+      const admissionQuota: 'Merit' | 'Management' | 'Government' = (idx % 4 === 0) ? 'Management' : (idx % 3 === 0) ? 'Government' : 'Merit';
+
+      return {
+        id: stud.id,
+        regNo: stud.regNo,
+        rollNo,
+        fullName: stud.fullName,
+        email: stud.email || `${stud.regNo.toLowerCase()}@student.college.edu`,
+        phone: stud.phone || '+91 98401 23456',
+        parentPhone: stud.parentPhone || '+91 94440 67890',
+        avatarUrl: stud.avatarUrl,
+        address: stud.address || 'Chennai, Tamil Nadu',
+        gender: isFemale ? 'Female' : 'Male',
+        category,
+        admissionQuota,
+        totalSessions,
+        attendedSessions: attended,
+        absentSessions,
+        odSessions,
+        attendancePercentage: percentage,
+        attendanceStatus,
+        lastMarkedStatus,
+      };
+    });
+  }
 }
 
 export const mockHODService = new MockHODService();
+

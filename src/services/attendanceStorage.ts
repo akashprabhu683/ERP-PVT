@@ -77,35 +77,58 @@ export const AttendanceStorage = {
   },
 
   async getStudentsForSection(departmentId: string, year: AcademicYear, section: string): Promise<Student[]> {
-    const key = `sec-${year}-${departmentId}-${section}`.toLowerCase();
+    const rawDept = departmentId.toLowerCase().replace('dept-', '');
+    const key1 = `sec-${year}-dept-${rawDept}-${section}`.toLowerCase();
+    const key2 = `sec-${year}-${rawDept}-${section}`.toLowerCase();
+    const key3 = `cls-${year}-${rawDept}-${section}`.toLowerCase();
+
     try {
       const data = await AsyncStorage.getItem(KEYS.STUDENTS);
       const map: Record<string, Student[]> = data ? JSON.parse(data) : INITIAL_STUDENTS_MAP;
-      if (map[key] && map[key].length > 0) {
-        return map[key];
-      }
-      const generated = generateStudentsForSection(departmentId, year, section, 45);
-      map[key] = generated;
+      
+      if (map[key1] && map[key1].length > 0) return map[key1];
+      if (map[key2] && map[key2].length > 0) return map[key2];
+      if (map[key3] && map[key3].length > 0) return map[key3];
+
+      const generated = generateStudentsForSection(departmentId, year, section, section.toUpperCase() === 'E' ? 1 : 45);
+      map[key1] = generated;
+      map[key2] = generated;
       await AsyncStorage.setItem(KEYS.STUDENTS, JSON.stringify(map));
       return generated;
     } catch {
-      return generateStudentsForSection(departmentId, year, section, 45);
+      return generateStudentsForSection(departmentId, year, section, section.toUpperCase() === 'E' ? 1 : 45);
     }
   },
 
   async getStudentsForClass(classOrSectionId: string): Promise<Student[]> {
     try {
+      const normalizedKey = classOrSectionId.toLowerCase();
       const data = await AsyncStorage.getItem(KEYS.STUDENTS);
       const map: Record<string, Student[]> = data ? JSON.parse(data) : INITIAL_STUDENTS_MAP;
-      if (map[classOrSectionId] && map[classOrSectionId].length > 0) {
-        return map[classOrSectionId];
+      
+      if (map[normalizedKey] && map[normalizedKey].length > 0) {
+        return map[normalizedKey];
       }
-      const generated = generateStudentsForClass(classOrSectionId, 45);
-      map[classOrSectionId] = generated;
+
+      // Check if it's in sec-3-dept-cse-a format or sec-3-cse-a
+      const parts = normalizedKey.split('-');
+      if (parts.length >= 4) {
+        const yr = parseInt(parts[1]) as AcademicYear;
+        const sec = parts[parts.length - 1];
+        const deptPart = parts.slice(2, parts.length - 1).join('-').replace('dept-', '');
+        
+        const altKey1 = `sec-${yr}-dept-${deptPart}-${sec}`;
+        const altKey2 = `sec-${yr}-${deptPart}-${sec}`;
+        if (map[altKey1] && map[altKey1].length > 0) return map[altKey1];
+        if (map[altKey2] && map[altKey2].length > 0) return map[altKey2];
+      }
+
+      const generated = generateStudentsForClass(classOrSectionId, classOrSectionId.endsWith('e') ? 1 : 45);
+      map[normalizedKey] = generated;
       await AsyncStorage.setItem(KEYS.STUDENTS, JSON.stringify(map));
       return generated;
     } catch {
-      return generateStudentsForClass(classOrSectionId, 45);
+      return generateStudentsForClass(classOrSectionId, classOrSectionId.endsWith('e') ? 1 : 45);
     }
   },
 

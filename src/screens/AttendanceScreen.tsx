@@ -33,6 +33,7 @@ import {
   getAcademicStatusConfig,
 } from '../utils/attendanceCalculations';
 import { Badge } from '../components/common/Badge';
+import { GoogleSheetSyncModal } from '../components/common/GoogleSheetSyncModal';
 
 interface AttendanceScreenProps {
   onSessionSubmitted?: () => void;
@@ -74,6 +75,7 @@ export const AttendanceScreen: React.FC<AttendanceScreenProps> = ({
   const [confirmModalVisible, setConfirmModalVisible] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submissionFeedback, setSubmissionFeedback] = useState<string | null>(null);
+  const [sheetModalVisible, setSheetModalVisible] = useState(false);
 
   useEffect(() => {
     const periodSlot = PeriodScheduleService.resolveCurrentSlot().slot;
@@ -443,6 +445,14 @@ export const AttendanceScreen: React.FC<AttendanceScreenProps> = ({
               <TouchableOpacity style={[styles.batchBtn, styles.batchBtnAbsent]} onPress={() => handleMarkAll('A')} activeOpacity={0.7}>
                 <Text style={[styles.batchBtnText, { color: Colors.absentDark }]}>All A</Text>
               </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.batchBtn, { backgroundColor: '#ECFDF5', borderColor: '#A7F3D0' }]}
+                onPress={() => setSheetModalVisible(true)}
+                activeOpacity={0.7}
+              >
+                <Ionicons name="sync-outline" size={13} color="#059669" />
+                <Text style={[styles.batchBtnText, { color: '#059669', marginLeft: 3 }]}>Sheet</Text>
+              </TouchableOpacity>
             </View>
           )}
         </View>
@@ -652,6 +662,15 @@ export const AttendanceScreen: React.FC<AttendanceScreenProps> = ({
           </View>
         </View>
       </Modal>
+
+      {/* Google Sheets Live Sync Modal */}
+      <GoogleSheetSyncModal
+        visible={sheetModalVisible}
+        onClose={() => {
+          setSheetModalVisible(false);
+          loadRosterAndAssignment();
+        }}
+      />
     </View>
   );
 };

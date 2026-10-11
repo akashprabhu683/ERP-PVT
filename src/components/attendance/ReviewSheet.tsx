@@ -114,7 +114,11 @@ export const ReviewSheet: React.FC<ReviewSheetProps> = ({
             return (
               <View style={styles.absenteeCard}>
                 <View style={styles.absenteeHeader}>
-                  <Image source={{ uri: item.avatarUrl }} style={styles.avatar} />
+                  <View style={styles.avatarLetterBox}>
+                    <Text style={styles.avatarLetterText}>
+                      {(item.fullName || 'S').trim().charAt(0).toUpperCase()}
+                    </Text>
+                  </View>
                   <View style={styles.absenteeInfo}>
                     <Text style={styles.rollNo}>Reg No: {item.regNo}</Text>
                     <Text style={styles.name}>{item.fullName}</Text>
@@ -273,12 +277,21 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
   },
-  avatar: {
+  avatarLetterBox: {
     width: 44,
     height: 44,
     borderRadius: 22,
     marginRight: 12,
-    backgroundColor: Colors.border,
+    backgroundColor: Colors.absentSoft,
+    borderWidth: 1,
+    borderColor: Colors.absentBorder,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarLetterText: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: Colors.absentDark,
   },
   absenteeInfo: {
     flex: 1,

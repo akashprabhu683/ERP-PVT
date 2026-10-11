@@ -51,6 +51,17 @@ import { DepartmentsScreen } from '../../screens/principal/DepartmentsScreen';
 import { CollegeAttendanceScreen } from '../../screens/principal/CollegeAttendanceScreen';
 import { PrincipalReportsScreen } from '../../screens/principal/PrincipalReportsScreen';
 
+// Super Admin Screens
+import {
+  SuperAdminDashboardScreen,
+  SuperAdminStaffScreen,
+  SuperAdminDepartmentsScreen,
+  SuperAdminClassesScreen,
+  SuperAdminStudentsScreen,
+  SuperAdminAttendanceScreen,
+  SuperAdminStorageScreen,
+} from '../../superadmin';
+
 export const AppShell: React.FC = () => {
   const { currentUser } = useAuth();
   const { width } = useWindowDimensions();
@@ -62,7 +73,6 @@ export const AppShell: React.FC = () => {
 
   const [activeScreen, setActiveScreen] = useState<ScreenId>(defaultScreen);
   const [profileMenuVisible, setProfileMenuVisible] = useState(false);
-  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 
   // Cross-screen navigation state for the faculty correction workflow
   // When faculty clicks "Correct" on a rejected session, we carry the assignment + session into AttendanceScreen
@@ -180,6 +190,22 @@ export const AppShell: React.FC = () => {
       case 'TransferApproval':
         return <TransferApprovalScreen />;
 
+      // Super Admin views
+      case 'SuperAdminDashboard':
+        return <SuperAdminDashboardScreen onNavigateTo={(screen) => setActiveScreen(screen)} />;
+      case 'SuperAdminStaff':
+        return <SuperAdminStaffScreen />;
+      case 'SuperAdminDepartments':
+        return <SuperAdminDepartmentsScreen />;
+      case 'SuperAdminClasses':
+        return <SuperAdminClassesScreen />;
+      case 'SuperAdminStudents':
+        return <SuperAdminStudentsScreen />;
+      case 'SuperAdminAttendance':
+        return <SuperAdminAttendanceScreen />;
+      case 'SuperAdminStorage':
+        return <SuperAdminStorageScreen />;
+
       // Principal views
       case 'PrincipalHome':
         return <PrincipalHomeScreen onNavigateTo={(screen) => setActiveScreen(screen)} />;
@@ -229,8 +255,6 @@ export const AppShell: React.FC = () => {
             onOpenProfileMenu={() => setProfileMenuVisible(true)}
             onOpenNotifications={() => setActiveScreen('Notifications')}
             unreadNotificationsCount={notificationBadgeCount}
-            onToggleSidebar={() => setIsSidebarOpen(!isSidebarOpen)}
-            isSidebarOpen={isSidebarOpen}
           />
 
           <View style={styles.screenWrapper}>

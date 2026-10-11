@@ -48,6 +48,7 @@ export interface SectionItem {
   section: string;       // e.g. 'A', 'B'
   name: string;          // e.g. 'Section A', 'Section B'
   studentCount: number;
+  totalStudents?: number;
 }
 
 export type ClassItem = SectionItem;
@@ -59,12 +60,16 @@ export interface Student {
   section: string;       // e.g. 'A', 'B'
   regNo: string;
   fullName: string;
+  name?: string;         // Alias for fullName
+  rollNumber?: string;   // Alias for regNo / Roll No
+  registrationNumber?: string; // Alias for regNo
   email: string;
   phone: string;
   parentPhone: string;
   address?: string;
   avatarUrl: string;
   classId?: string;
+  attendancePercentage?: number;
 }
 
 export interface AttendanceRecord {

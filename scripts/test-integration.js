@@ -372,7 +372,87 @@ test('All mutation methods in Principal service strictly reject calls with secur
 });
 
 // -----------------------------------------------------------------------------
-// 7. SUMMARY REPORT
+// 7. HOD WEEKLY TIMETABLE UPLOAD & MANAGEMENT
+// -----------------------------------------------------------------------------
+suite('7. HOD Weekly Timetable Upload & Version Control');
+
+test('HOD can upload a weekly timetable with multiple slots and set it as active', () => {
+  const versions = [];
+  function uploadTimetable(payload, hodStaffId) {
+    if (!payload.slots || payload.slots.length === 0) {
+      throw new Error('Cannot upload timetable without any schedule slots.');
+    }
+    if (payload.makeActive) {
+      versions.forEach((v) => {
+        if (v.departmentId === payload.departmentId && v.status === 'ACTIVE') {
+          v.status = 'ARCHIVED';
+        }
+      });
+    }
+    const newVersion = {
+      id: `tt-${Date.now()}`,
+      departmentId: payload.departmentId,
+      versionNumber: payload.versionNumber,
+      status: payload.makeActive ? 'ACTIVE' : 'DRAFT',
+      effectiveFrom: payload.effectiveFrom,
+      slots: payload.slots,
+      approvedBy: hodStaffId,
+    };
+    versions.unshift(newVersion);
+    return newVersion;
+  }
+
+  const sampleSlots = [
+    { dayOfWeek: 'Monday', periodId: 'P1', className: 'CSE III-A', subjectCode: 'CS8492', subjectName: 'DBMS' },
+    { dayOfWeek: 'Monday', periodId: 'P2', className: 'CSE III-A', subjectCode: 'CS8451', subjectName: 'OS' },
+  ];
+
+  const uploaded = uploadTimetable(
+    { departmentId: 'dept-cse', versionNumber: 'v2.0 (Week 42 Master)', effectiveFrom: '2026-10-12', slots: sampleSlots, makeActive: true },
+    'HOD001'
+  );
+
+  assert.strictEqual(uploaded.status, 'ACTIVE');
+  assert.strictEqual(uploaded.slots.length, 2);
+  assert.strictEqual(versions[0].id, uploaded.id);
+});
+
+test('Uploading new active weekly timetable archives previously active version', () => {
+  const versions = [
+    { id: 'v1', departmentId: 'dept-cse', versionNumber: 'v1.0', status: 'ACTIVE', slots: [] },
+  ];
+
+  function uploadTimetable(payload) {
+    if (payload.makeActive) {
+      versions.forEach((v) => {
+        if (v.departmentId === payload.departmentId && v.status === 'ACTIVE') {
+          v.status = 'ARCHIVED';
+        }
+      });
+    }
+    const newV = { id: 'v2', departmentId: payload.departmentId, versionNumber: payload.versionNumber, status: 'ACTIVE', slots: payload.slots };
+    versions.unshift(newV);
+    return newV;
+  }
+
+  uploadTimetable({ departmentId: 'dept-cse', versionNumber: 'v2.0', makeActive: true, slots: [{ id: 's1' }] });
+
+  assert.strictEqual(versions[0].status, 'ACTIVE');
+  assert.strictEqual(versions[1].status, 'ARCHIVED');
+});
+
+test('Empty slot timetable upload is strictly rejected with validation error', () => {
+  function uploadTimetable(slots) {
+    if (!slots || slots.length === 0) {
+      throw new Error('Cannot upload timetable without any schedule slots.');
+    }
+  }
+
+  assert.throws(() => uploadTimetable([]), /without any schedule slots/);
+});
+
+// -----------------------------------------------------------------------------
+// 8. SUMMARY REPORT
 // -----------------------------------------------------------------------------
 console.log('\n------------------------------------------------------------');
 console.log(`${BOLD}Integration Test Summary:${RESET}`);

@@ -10,9 +10,13 @@ type AuthScreenState = 'splash' | 'login' | 'register' | 'pending';
 
 interface AuthNavigatorProps {
   onAuthenticated: () => void;
+  onOpenSuperAdminPortal?: () => void;
 }
 
-export const AuthNavigator: React.FC<AuthNavigatorProps> = ({ onAuthenticated }) => {
+export const AuthNavigator: React.FC<AuthNavigatorProps> = ({
+  onAuthenticated,
+  onOpenSuperAdminPortal,
+}) => {
   const { currentUser } = useAuth();
   const [currentScreen, setCurrentScreen] = useState<AuthScreenState>('splash');
 
@@ -67,6 +71,7 @@ export const AuthNavigator: React.FC<AuthNavigatorProps> = ({ onAuthenticated })
       return (
         <LoginScreen
           onNavigateToRegister={() => setCurrentScreen('register')}
+          onOpenSuperAdmin={onOpenSuperAdminPortal}
           onLoginSuccess={() => {
             if (currentUser && currentUser.membershipStatus !== 'APPROVED') {
               setCurrentScreen('pending');

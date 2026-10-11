@@ -35,6 +35,9 @@ export const ProfileMenuModal: React.FC<ProfileMenuModalProps> = ({
   const isPrincipal = currentUser.role === 'PRINCIPAL';
 
   const getRoleBadge = () => {
+    if (currentUser.role === 'SUPERADMIN') {
+      return <Badge label="SUPER ADMINISTRATOR" variant="purple" size="sm" />;
+    }
     if (currentUser.role === 'PRINCIPAL') {
       return <Badge label="PRINCIPAL • READ-ONLY" variant="primary" size="sm" />;
     }
@@ -156,7 +159,7 @@ export const ProfileMenuModal: React.FC<ProfileMenuModalProps> = ({
                           {u.fullName}
                         </Text>
                         <Text style={styles.switchRole}>
-                          {u.role === 'PRINCIPAL' ? '👑 Principal' : u.role === 'HOD' ? '👔 HOD' : u.isCC ? '🎓 CC' : '🧑‍🏫 Faculty'} • {u.staffId}
+                          {u.role === 'SUPERADMIN' ? '⚡ Super Admin' : u.role === 'PRINCIPAL' ? '👑 Principal' : u.role === 'HOD' ? '👔 HOD' : u.isCC ? '🎓 CC' : '🧑‍🏫 Faculty'} • {u.staffId}
                         </Text>
                       </View>
                       {isActive && <Ionicons name="checkmark-circle" size={18} color={Colors.primary} />}

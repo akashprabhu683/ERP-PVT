@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { StyleSheet, StatusBar } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from './src/context/AuthContext';
@@ -7,16 +7,52 @@ import { Colors } from './src/theme/colors';
 import { UpdateBanner } from './src/components/update/UpdateBanner';
 import { AuthNavigator } from './src/navigation/AuthNavigator';
 import { AppShell } from './src/components/shell/AppShell';
+import { SuperAdminPortal, isSuperAdminUrl, subscribeToUrlChanges, navigateToMainUrl, navigateToSuperAdminUrl } from './src/superadmin';
 
 const MainAppContent: React.FC = () => {
   const { currentUser } = useAuth();
+  const [isSuperAdminRoute, setIsSuperAdminRoute] = useState<boolean>(isSuperAdminUrl());
 
-  // If not logged in or membership is pending/rejected, present AuthNavigator
-  if (!currentUser || currentUser.membershipStatus !== 'APPROVED') {
-    return <AuthNavigator onAuthenticated={() => {}} />;
+  useEffect(() => {
+    const unsubscribe = subscribeToUrlChanges(() => {
+      setIsSuperAdminRoute(isSuperAdminUrl());
+    });
+    return () => unsubscribe();
+  }, []);
+
+  // If current logged-in user is SUPERADMIN and on web, ensure address bar reflects /superadmin
+  useEffect(() => {
+    if (currentUser?.role === 'SUPERADMIN' && currentUser.membershipStatus === 'APPROVED') {
+      navigateToSuperAdminUrl();
+    }
+  }, [currentUser?.role]);
+
+  // 1. Dedicated Super Admin URL Route (e.g. /superadmin, /admin, #superadmin)
+  if (isSuperAdminRoute) {
+    return (
+      <SuperAdminPortal
+        onBackToMain={() => {
+          navigateToMainUrl();
+          setIsSuperAdminRoute(false);
+        }}
+      />
+    );
   }
 
-  // Approved authenticated session: Shared Application Shell
+  // 2. Standard Portal: If not logged in or membership is pending/rejected, present AuthNavigator
+  if (!currentUser || currentUser.membershipStatus !== 'APPROVED') {
+    return (
+      <AuthNavigator
+        onAuthenticated={() => {}}
+        onOpenSuperAdminPortal={() => {
+          navigateToSuperAdminUrl();
+          setIsSuperAdminRoute(true);
+        }}
+      />
+    );
+  }
+
+  // 3. Approved authenticated session: Shared Application Shell
   return <AppShell />;
 };
 
@@ -42,4 +78,3 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.surface,
   },
 });
-
