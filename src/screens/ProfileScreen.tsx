@@ -19,8 +19,12 @@ import { useAttendance } from '../context/AttendanceContext';
 import { useAuth } from '../context/AuthContext';
 import { AttendanceStorage } from '../services/attendanceStorage';
 import { mockTeachingService } from '../services/mock/mockTeachingService';
+import { mockHODService } from '../services/mock/mockHODService';
 import { Badge } from '../components/common/Badge';
 import { ReadOnlyBanner } from '../components/shell/ReadOnlyBanner';
+import { HODClassStudentsModal } from '../components/hod/HODClassStudentsModal';
+import { DepartmentClassItem } from '../types/hod';
+import { GoogleSheetSyncModal } from '../components/common/GoogleSheetSyncModal';
 
 interface ProfileScreenProps {
   onNavigateToAvailability?: () => void;
@@ -38,6 +42,7 @@ const AVATAR_OPTIONS = [
 export const ProfileScreen: React.FC<ProfileScreenProps> = ({ onNavigateToAvailability }) => {
   const { currentUser, updateProfile } = useAuth();
   const isPrincipal = currentUser?.role === 'PRINCIPAL';
+  const isHOD = currentUser?.role === 'HOD';
   const {
     faculty,
     pendingSyncCount,
@@ -46,12 +51,22 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ onNavigateToAvaila
     otaStatus,
     triggerMockUpdate,
     refreshData,
+    googleSheetConfig,
+    isSheetSyncing,
+    syncGoogleSheet,
   } = useAttendance();
 
   const [availabilityType, setAvailabilityType] = useState<string>('AVAILABLE');
   const [isEditModalOpen, setIsEditModalOpen] = useState<boolean>(false);
   const [isSaving, setIsSaving] = useState<boolean>(false);
   const [successBanner, setSuccessBanner] = useState<string | null>(null);
+  const [sheetModalVisible, setSheetModalVisible] = useState<boolean>(false);
+
+  // HOD Classes & Students Modal State
+  const [hodClasses, setHodClasses] = useState<DepartmentClassItem[]>([]);
+  const [hodClassesLoading, setHodClassesLoading] = useState(false);
+  const [studentsModalVisible, setStudentsModalVisible] = useState(false);
+  const [selectedClassForStudents, setSelectedClassForStudents] = useState<DepartmentClassItem | null>(null);
 
   // Edit form state
   const [formData, setFormData] = useState({
@@ -73,6 +88,16 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ onNavigateToAvaila
       });
     }
   }, [currentUser?.staffId]);
+
+  useEffect(() => {
+    if (isHOD && currentUser?.departmentId) {
+      setHodClassesLoading(true);
+      mockHODService.getDepartmentClasses(currentUser.departmentId).then((cls) => {
+        setHodClasses(cls);
+        setHodClassesLoading(false);
+      });
+    }
+  }, [isHOD, currentUser?.departmentId]);
 
   const handleOpenEditModal = () => {
     setFormData({
@@ -327,6 +352,60 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ onNavigateToAvaila
         </View>
       )}
 
+      {/* HOD Departmental Classes & Student Registers Card */}
+      {isHOD && (
+        <View style={styles.card}>
+          <View style={styles.cardHeader}>
+            <View style={styles.cardTitleRow}>
+              <Ionicons name="school" size={20} color={Colors.primary} />
+              <Text style={styles.cardTitle}>Department Classes & Student Registers</Text>
+            </View>
+            <Badge label="HOD OVERSIGHT" variant="purple" size="sm" />
+          </View>
+          <Text style={styles.cardDesc}>
+            Select any class batch below to inspect the live student register, attendance percentages, contact directory, and shortage alert status:
+          </Text>
+
+          {hodClassesLoading ? (
+            <View style={{ padding: 20, alignItems: 'center' }}>
+              <ActivityIndicator size="small" color={Colors.primary} />
+              <Text style={{ fontSize: 12, color: Colors.textMuted, marginTop: 6 }}>Loading classes...</Text>
+            </View>
+          ) : (
+            <View style={styles.hodClassList}>
+              {hodClasses.map((cls) => (
+                <TouchableOpacity
+                  key={cls.id}
+                  style={styles.hodClassItem}
+                  onPress={() => {
+                    setSelectedClassForStudents(cls);
+                    setStudentsModalVisible(true);
+                  }}
+                  activeOpacity={0.7}
+                >
+                  <View style={styles.hodClassInfo}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 2 }}>
+                      <Text style={styles.hodClassLabel}>{cls.label}</Text>
+                      <Badge label={`Year ${cls.year}`} variant="primary" size="sm" />
+                    </View>
+                    <Text style={styles.hodClassMeta}>
+                      Coordinator: {cls.classCoordinatorName || 'Unassigned'} • Room: {cls.room}
+                    </Text>
+                  </View>
+                  <View style={styles.hodClassRight}>
+                    <View style={styles.hodStudentCountBadge}>
+                      <Ionicons name="people" size={13} color={Colors.primary} style={{ marginRight: 4 }} />
+                      <Text style={styles.hodStudentCountText}>{cls.enrolledStudentsCount} Students</Text>
+                    </View>
+                    <Ionicons name="chevron-forward" size={16} color={Colors.primary} />
+                  </View>
+                </TouchableOpacity>
+              ))}
+            </View>
+          )}
+        </View>
+      )}
+
       {/* Executive Oversight Section for Principal or Teaching Availability for Faculty */}
       {isPrincipal ? (
         <View style={styles.card}>
@@ -385,6 +464,36 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ onNavigateToAvaila
           )}
         </View>
       )}
+
+      {/* Google Sheets Live Sync Card */}
+      <View style={[styles.card, { backgroundColor: '#F0FDF4', borderColor: '#BBF7D0', borderWidth: 1.5 }]}>
+        <View style={styles.cardHeader}>
+          <View style={styles.cardTitleRow}>
+            <Ionicons name="logo-google" size={20} color="#16A34A" />
+            <Text style={[styles.cardTitle, { color: '#15803D' }]}>Google Sheets Form Sync</Text>
+          </View>
+          <View style={[styles.statusBadge, { backgroundColor: '#DCFCE7', borderColor: '#86EFAC' }]}>
+            <Text style={[styles.statusBadgeText, { color: '#166534' }]}>
+              {googleSheetConfig?.totalSyncedStudents || 10} Students
+            </Text>
+          </View>
+        </View>
+
+        <Text style={[styles.cardDesc, { color: '#166534' }]}>
+          Auto-allocate Google Form response submissions into class rosters (MECH IV-A, MECH III-A, MECH III-E, MECH II-A, MECH II-E, CSE III-A).
+        </Text>
+
+        <View style={{ flexDirection: 'row', gap: 10, marginTop: 4 }}>
+          <TouchableOpacity
+            style={[styles.actionBtn, { backgroundColor: '#16A34A', flex: 1 }]}
+            onPress={() => setSheetModalVisible(true)}
+            activeOpacity={0.8}
+          >
+            <Ionicons name="sync-outline" size={18} color="#FFFFFF" style={{ marginRight: 6 }} />
+            <Text style={styles.actionBtnText}>Manage Sheet Sync</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
 
       {/* Cloud & Supabase Sync Card */}
       <View style={styles.card}>
@@ -708,6 +817,19 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ onNavigateToAvaila
           </View>
         </KeyboardAvoidingView>
       </Modal>
+
+      {/* HOD Student Details Modal */}
+      <HODClassStudentsModal
+        visible={studentsModalVisible}
+        classItem={selectedClassForStudents}
+        onClose={() => setStudentsModalVisible(false)}
+      />
+
+      {/* Google Sheets Live Sync Modal */}
+      <GoogleSheetSyncModal
+        visible={sheetModalVisible}
+        onClose={() => setSheetModalVisible(false)}
+      />
     </ScrollView>
   );
 };
@@ -1230,5 +1352,54 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
     color: Colors.surface,
+  },
+  hodClassList: {
+    gap: 8,
+    marginTop: 8,
+  },
+  hodClassItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: Colors.surfaceSubtle,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  hodClassInfo: {
+    flex: 1,
+    marginRight: 10,
+  },
+  hodClassLabel: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: Colors.text,
+  },
+  hodClassMeta: {
+    fontSize: 12,
+    color: Colors.textSecondary,
+    marginTop: 2,
+  },
+  hodClassRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  hodStudentCountBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.primarySoft,
+    borderWidth: 1,
+    borderColor: Colors.primaryBorder,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+  },
+  hodStudentCountText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: Colors.primary,
   },
 });

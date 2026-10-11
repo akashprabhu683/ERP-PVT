@@ -136,13 +136,9 @@ export const AttendanceListView: React.FC<AttendanceListViewProps> = ({
         <View style={styles.cardMainRow}>
           {/* Avatar / Index */}
           <View style={styles.avatarContainer}>
-            {item.avatarUrl ? (
-              <Image source={{ uri: item.avatarUrl }} style={styles.avatar} />
-            ) : (
-              <View style={[styles.avatarFallback, isAbsent && styles.avatarFallbackAbsent]}>
-                <Text style={styles.fallbackText}>{item.fullName.charAt(0)}</Text>
-              </View>
-            )}
+            <View style={[styles.avatarFallback, isAbsent && styles.avatarFallbackAbsent]}>
+              <Text style={styles.fallbackText}>{(item.fullName || 'S').trim().charAt(0).toUpperCase()}</Text>
+            </View>
             <View style={[styles.rollBadge, isAbsent && styles.rollBadgeAbsent]}>
               <Text style={[styles.rollBadgeText, isAbsent && styles.rollBadgeTextAbsent]}>
                 #{rollNo}

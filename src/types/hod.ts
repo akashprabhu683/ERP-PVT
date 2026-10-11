@@ -157,3 +157,25 @@ export interface StudentAttendanceSummary {
   percentage: number;
   status: 'EXEMPLARY' | 'NORMAL' | 'SHORTAGE'; // < 75% is Shortage
 }
+
+export interface HODClassStudentDetail {
+  id: string;
+  regNo: string;
+  rollNo: string;
+  fullName: string;
+  email: string;
+  phone: string;
+  parentPhone: string;
+  avatarUrl?: string;
+  address?: string;
+  gender: 'Male' | 'Female';
+  category: 'Day Scholar' | 'Hosteler';
+  admissionQuota: 'Merit' | 'Management' | 'Government';
+  totalSessions: number;
+  attendedSessions: number;
+  absentSessions: number;
+  odSessions: number;
+  attendancePercentage: number;
+  attendanceStatus: 'EXEMPLARY' | 'NORMAL' | 'SHORTAGE';
+  lastMarkedStatus: 'P' | 'A' | 'OD';
+}

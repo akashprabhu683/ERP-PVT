@@ -14,6 +14,8 @@ import { Colors } from '../../theme/colors';
 import { useAuth } from '../../context/AuthContext';
 import { mockCCService } from '../../services/mock/mockCCService';
 import { ImportSession, ImportedStudentRow } from '../../types/cc';
+import { GoogleSheetSyncModal } from '../../components/common/GoogleSheetSyncModal';
+import { useAttendance } from '../../context/AttendanceContext';
 
 // ─── Mock file definitions ────────────────────────────────────────────────────
 // Since React Native (without Expo DocumentPicker) cannot access the filesystem,
@@ -61,12 +63,14 @@ type Step = 'SELECT' | 'PREVIEW' | 'CONFIRM' | 'DONE';
 
 export const CCImportScreen: React.FC = () => {
   const { currentUser } = useAuth();
+  const { googleSheetConfig, isSheetSyncing, lastSheetSyncResult, syncGoogleSheet } = useAttendance();
   const [step, setStep] = useState<Step>('SELECT');
   const [selectedFileIdx, setSelectedFileIdx] = useState<number | null>(null);
   const [session, setSession] = useState<ImportSession | null>(null);
   const [loading, setLoading] = useState(false);
   const [sectionId, setSectionId] = useState('sec-3-dept-cse-a'); // CC assignment sectionId
   const [classLabel] = useState('CSE III-A');
+  const [sheetModalVisible, setSheetModalVisible] = useState(false);
 
   const handleSelectFile = async (idx: number) => {
     setSelectedFileIdx(idx);
@@ -112,38 +116,63 @@ export const CCImportScreen: React.FC = () => {
   if (step === 'SELECT') {
     return (
       <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+        {/* Live Google Sheets Integration Card */}
+        <View style={[styles.infoCard, { backgroundColor: '#F0FDF4', borderColor: '#BBF7D0', borderWidth: 1.5 }]}>
+          <View style={styles.infoTitleRow}>
+            <Ionicons name="logo-google" size={20} color="#16A34A" />
+            <Text style={[styles.infoTitle, { color: '#15803D' }]}>Live Google Sheets Integration</Text>
+          </View>
+          <Text style={[styles.infoSub, { color: '#166534' }]}>
+            Connect your Google Form responses sheet to auto-sync and allocate students across all classes and sections in real-time.
+          </Text>
+          
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10, paddingVertical: 6 }}>
+            <View>
+              <Text style={{ fontSize: 13, fontWeight: '700', color: '#14532D' }}>
+                {googleSheetConfig?.totalSyncedStudents || 10} Students Synced
+              </Text>
+              <Text style={{ fontSize: 11, color: '#15803D' }}>
+                Auto-allocated into {googleSheetConfig?.allocatedClassesCount || 6} Classes
+              </Text>
+            </View>
+            <TouchableOpacity
+              style={{
+                backgroundColor: '#16A34A',
+                paddingHorizontal: 14,
+                paddingVertical: 8,
+                borderRadius: 8,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 6,
+              }}
+              onPress={() => setSheetModalVisible(true)}
+            >
+              <Ionicons name="sync-outline" size={15} color="#FFFFFF" />
+              <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 12 }}>Open Sync Manager</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+
         {/* Expected columns */}
         <View style={styles.infoCard}>
           <View style={styles.infoTitleRow}>
             <Ionicons name="document-text-outline" size={18} color={Colors.primaryLight} />
-            <Text style={styles.infoTitle}>Expected Columns</Text>
+            <Text style={styles.infoTitle}>Expected Columns (Excel/Sheet)</Text>
           </View>
-          <Text style={styles.infoSub}>Your file must contain these column headers (case-sensitive):</Text>
+          <Text style={styles.infoSub}>Your spreadsheet must contain these column headers:</Text>
           <View style={styles.columnsRow}>
-            {mockCCService.constructor === mockCCService.constructor && MockCCServiceHelper.EXPECTED_COLUMNS.map((col) => (
+            {['RegNo', 'FullName', 'Department', 'Section', 'Academic Year', 'Phone', 'ParentPhone'].map((col) => (
               <View key={col} style={styles.colBadge}>
                 <Text style={styles.colBadgeText}>{col}</Text>
               </View>
             ))}
           </View>
           <Text style={styles.infoNote}>
-            RegNo and FullName are required. Email, Phone, and ParentPhone are optional but recommended.
+            RegNo and FullName are required. Department, Section, and Academic Year will automatically allocate students to their exact classroom.
           </Text>
         </View>
 
-        <View style={styles.infoCard}>
-          <View style={styles.infoTitleRow}>
-            <Ionicons name="alert-circle-outline" size={18} color={Colors.pending} />
-            <Text style={[styles.infoTitle, { color: Colors.pending }]}>Mock File Selection</Text>
-          </View>
-          <Text style={styles.infoNote}>
-            This is a demo environment. Real file upload via DocumentPicker is available when
-            the expo-document-picker package is configured. For now, select a pre-defined mock file
-            to simulate the import workflow.
-          </Text>
-        </View>
-
-        <Text style={styles.sectionHeader}>Select a Mock File</Text>
+        <Text style={styles.sectionHeader}>Select a Mock File or Google Sheet</Text>
         {MOCK_FILES.map((f, i) => (
           <TouchableOpacity
             key={i}
@@ -165,6 +194,11 @@ export const CCImportScreen: React.FC = () => {
             )}
           </TouchableOpacity>
         ))}
+
+        <GoogleSheetSyncModal
+          visible={sheetModalVisible}
+          onClose={() => setSheetModalVisible(false)}
+        />
       </ScrollView>
     );
   }

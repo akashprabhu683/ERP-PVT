@@ -4,6 +4,14 @@ export type ScreenId =
   // Shared
   | 'Profile'
   | 'Notifications'
+  // Super Admin
+  | 'SuperAdminDashboard'
+  | 'SuperAdminStaff'
+  | 'SuperAdminDepartments'
+  | 'SuperAdminClasses'
+  | 'SuperAdminStudents'
+  | 'SuperAdminAttendance'
+  | 'SuperAdminStorage'
   // Faculty
   | 'FacultyHome'
   | 'Attendance'
@@ -40,6 +48,60 @@ export interface NavItemConfig {
   isCCFeature?: boolean;
   isReadOnly?: boolean;
 }
+
+/**
+ * Navigation items permitted for SUPER ADMIN.
+ */
+export const SUPERADMIN_NAV_ITEMS: NavItemConfig[] = [
+  {
+    id: 'SuperAdminDashboard',
+    label: 'Command Center',
+    iconName: 'grid-outline',
+    activeIconName: 'grid',
+  },
+  {
+    id: 'SuperAdminStaff',
+    label: 'Staff & Roles',
+    iconName: 'people-outline',
+    activeIconName: 'people',
+  },
+  {
+    id: 'SuperAdminDepartments',
+    label: '21 Depts',
+    iconName: 'business-outline',
+    activeIconName: 'business',
+  },
+  {
+    id: 'SuperAdminClasses',
+    label: 'Classes & Sec',
+    iconName: 'school-outline',
+    activeIconName: 'school',
+  },
+  {
+    id: 'SuperAdminStudents',
+    label: 'Dept Attendance',
+    iconName: 'analytics-outline',
+    activeIconName: 'analytics',
+  },
+  {
+    id: 'SuperAdminAttendance',
+    label: 'Attendance Logs',
+    iconName: 'checkbox-outline',
+    activeIconName: 'checkbox',
+  },
+  {
+    id: 'SuperAdminStorage',
+    label: 'Storage Engines',
+    iconName: 'server-outline',
+    activeIconName: 'server',
+  },
+  {
+    id: 'Profile',
+    label: 'Profile',
+    iconName: 'person-outline',
+    activeIconName: 'person',
+  },
+];
 
 /**
  * Navigation items permitted for FACULTY.
@@ -80,12 +142,6 @@ export const FACULTY_NAV_ITEMS: NavItemConfig[] = [
 
 /**
  * Navigation items permitted for CLASS COORDINATOR (CC).
- * 5 primary navigation tabs:
- * 1. Home (Today's attendance %, Leave & OD students)
- * 2. Attendance (Period-based attendance marker)
- * 3. Schedule (Class period schedule)
- * 4. Reviews / Oversight (Class attendance list, Approve, Edit, Send to HOD)
- * 5. Profile (CC Profile section)
  */
 export const CC_NAV_ITEMS: NavItemConfig[] = [
   {
@@ -121,9 +177,6 @@ export const CC_NAV_ITEMS: NavItemConfig[] = [
   },
 ];
 
-/**
- * Legacy extra CC items (if needed)
- */
 export const CC_EXTRA_NAV_ITEMS: NavItemConfig[] = [
   {
     id: 'CCDashboard',
@@ -136,7 +189,6 @@ export const CC_EXTRA_NAV_ITEMS: NavItemConfig[] = [
 
 /**
  * Navigation items permitted for HOD.
- * Total 8 destinations.
  */
 export const HOD_NAV_ITEMS: NavItemConfig[] = [
   {
@@ -151,6 +203,12 @@ export const HOD_NAV_ITEMS: NavItemConfig[] = [
     iconName: 'checkmark-circle-outline',
     activeIconName: 'checkmark-circle',
     badgeCount: 3,
+  },
+  {
+    id: 'MembershipApproval',
+    label: 'Approvals',
+    iconName: 'person-add-outline',
+    activeIconName: 'person-add',
   },
   {
     id: 'Classes',
@@ -193,7 +251,6 @@ export const HOD_NAV_ITEMS: NavItemConfig[] = [
 
 /**
  * Navigation items permitted for PRINCIPAL.
- * All destinations are Read-Only oversight views.
  */
 export const PRINCIPAL_NAV_ITEMS: NavItemConfig[] = [
   {
@@ -248,6 +305,8 @@ export const getNavItemsForUser = (user: User | null): NavItemConfig[] => {
   if (!user || user.membershipStatus !== 'APPROVED') return [];
 
   switch (user.role) {
+    case 'SUPERADMIN':
+      return SUPERADMIN_NAV_ITEMS;
     case 'PRINCIPAL':
       return PRINCIPAL_NAV_ITEMS;
     case 'HOD':
@@ -255,7 +314,6 @@ export const getNavItemsForUser = (user: User | null): NavItemConfig[] => {
     case 'FACULTY':
     default: {
       if (user.isCC && user.ccClassId) {
-        // CC gets the dedicated 5-tab CC navigation
         return CC_NAV_ITEMS;
       }
       return FACULTY_NAV_ITEMS;
@@ -269,6 +327,8 @@ export const getNavItemsForUser = (user: User | null): NavItemConfig[] => {
 export const getDefaultScreenForUser = (user: User | null): ScreenId => {
   if (!user) return 'FacultyHome';
   switch (user.role) {
+    case 'SUPERADMIN':
+      return 'SuperAdminDashboard';
     case 'PRINCIPAL':
       return 'PrincipalHome';
     case 'HOD':
@@ -284,10 +344,12 @@ export const getDefaultScreenForUser = (user: User | null): ScreenId => {
 
 /**
  * Centralized Route Guard check.
- * Verifies whether the specified role has permission to access a screen.
  */
 export const canUserAccessScreen = (user: User | null, screenId: ScreenId): boolean => {
   if (!user || user.membershipStatus !== 'APPROVED') return false;
+
+  // Super Admin has master authorization to all screens
+  if (user.role === 'SUPERADMIN') return true;
 
   // Shared routes
   if (screenId === 'Profile' || screenId === 'Notifications') return true;
@@ -312,7 +374,6 @@ export const canUserAccessScreen = (user: User | null, screenId: ScreenId): bool
   if (user.role === 'FACULTY') {
     const facultyScreens = ['FacultyHome', 'Attendance', 'History'];
     if (facultyScreens.includes(screenId)) return true;
-    // CC-only screens
     const ccScreens = [
       'CCHome',
       'CCSchedule',
@@ -344,6 +405,44 @@ export const getScreenTitle = (screenId: ScreenId, user: User | null): { title: 
   const isCC = isActiveClassCoordinator(user);
 
   switch (screenId) {
+    // Super Admin Screens
+    case 'SuperAdminDashboard':
+      return {
+        title: 'Super Admin Command Center',
+        subtitle: 'College-Wide ERP 2.0 Central Command & Metrics',
+      };
+    case 'SuperAdminStaff':
+      return {
+        title: 'Staff & Faculty Master',
+        subtitle: 'Principal, HODs, Coordinators, and Faculty Directory',
+      };
+    case 'SuperAdminDepartments':
+      return {
+        title: '21 Academic Departments',
+        subtitle: 'UG & PG Engineering & Management Branches',
+      };
+    case 'SuperAdminClasses':
+      return {
+        title: 'Classes & Sections Master',
+        subtitle: 'Academic Batches, Sections A–E, and Coordinators',
+      };
+    case 'SuperAdminStudents':
+      return {
+        title: 'Dept ➔ Class ➔ Section Attendance Inspector',
+        subtitle: 'Inspect Roll Call Percentages by Department, Year Class, and Section',
+      };
+    case 'SuperAdminAttendance':
+      return {
+        title: 'Global Attendance Logs',
+        subtitle: 'Live Roll Call Sessions, Daily Records, and Approval Logs',
+      };
+    case 'SuperAdminStorage':
+      return {
+        title: 'Storage Engines & Inspector',
+        subtitle: 'AsyncStorage, Google Sheet Sync, and Cloud State',
+      };
+
+    // CC Screens
     case 'CCHome':
       return {
         title: `CC OF ${user?.ccClassId || 'III CSE A'}`,

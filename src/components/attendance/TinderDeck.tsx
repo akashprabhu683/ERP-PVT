@@ -200,7 +200,16 @@ export const TinderDeck: React.FC<TinderDeckProps> = ({
         {/* Next Card in Stack (Preview underneath) */}
         {nextStudent && (
           <View style={[styles.card, styles.nextCard]}>
-            <Image source={{ uri: nextStudent.avatarUrl }} style={styles.cardImage} />
+            <View style={styles.cardAvatarHero}>
+              <View style={styles.avatarLargeCircle}>
+                <Text style={styles.avatarLargeLetter}>
+                  {(nextStudent.fullName || 'S').trim().charAt(0).toUpperCase()}
+                </Text>
+              </View>
+              <View style={styles.cardRollPill}>
+                <Text style={styles.cardRollPillText}>Roll #{nextStudent.regNo.slice(-3)}</Text>
+              </View>
+            </View>
             <View style={styles.cardInfo}>
               <View style={styles.studentTextGroup}>
                 <Text style={styles.studentName} numberOfLines={1}>{nextStudent.fullName}</Text>
@@ -226,8 +235,17 @@ export const TinderDeck: React.FC<TinderDeckProps> = ({
               <Text style={styles.absentStampText}>ABSENT</Text>
             </Animated.View>
 
-            {/* Student Image */}
-            <Image source={{ uri: currentStudent.avatarUrl }} style={styles.cardImage} resizeMode="cover" />
+            {/* Student Initial Letter Avatar Hero */}
+            <View style={styles.cardAvatarHero}>
+              <View style={styles.avatarLargeCircle}>
+                <Text style={styles.avatarLargeLetter}>
+                  {(currentStudent.fullName || 'S').trim().charAt(0).toUpperCase()}
+                </Text>
+              </View>
+              <View style={styles.cardRollPill}>
+                <Text style={styles.cardRollPillText}>Roll #{currentStudent.regNo.slice(-3)}</Text>
+              </View>
+            </View>
 
             {/* Student Info */}
             <View style={styles.cardInfo}>
@@ -392,10 +410,48 @@ const styles = StyleSheet.create({
     transform: [{ scale: 0.94 }, { translateY: 14 }],
     opacity: 0.7,
   },
-  cardImage: {
+  cardAvatarHero: {
     width: '100%',
-    height: '65%',
+    height: '62%',
     backgroundColor: Colors.surfaceSubtle,
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.border,
+  },
+  avatarLargeCircle: {
+    width: 120,
+    height: 120,
+    borderRadius: 60,
+    backgroundColor: Colors.primarySoft,
+    borderWidth: 3,
+    borderColor: Colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: Colors.primary,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 8,
+    elevation: 3,
+  },
+  avatarLargeLetter: {
+    fontSize: 58,
+    fontWeight: '900',
+    color: Colors.primary,
+  },
+  cardRollPill: {
+    position: 'absolute',
+    bottom: 12,
+    backgroundColor: Colors.primaryDark,
+    paddingHorizontal: 14,
+    paddingVertical: 4,
+    borderRadius: 14,
+  },
+  cardRollPillText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: Colors.textInverse,
   },
   cardInfo: {
     flex: 1,

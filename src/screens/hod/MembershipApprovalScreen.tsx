@@ -18,6 +18,7 @@ import { Badge } from '../../components/common/Badge';
 import { EmptyState } from '../../components/shell/EmptyState';
 import { User } from '../../types/auth';
 import { mockHODService } from '../../services/mock/mockHODService';
+import { mockAuthService } from '../../services/mock/mockAuthService';
 
 export const MembershipApprovalScreen: React.FC = () => {
   const { currentUser } = useAuth();
@@ -49,10 +50,16 @@ export const MembershipApprovalScreen: React.FC = () => {
 
   useEffect(() => {
     loadPending();
-    const unsub = mockHODService.subscribe(() => {
+    const unsubHOD = mockHODService.subscribe(() => {
       loadPending();
     });
-    return unsub;
+    const unsubAuth = mockAuthService.subscribe(() => {
+      loadPending();
+    });
+    return () => {
+      unsubHOD();
+      unsubAuth();
+    };
   }, [loadPending]);
 
   const onRefresh = () => {

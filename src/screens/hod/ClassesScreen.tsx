@@ -16,6 +16,7 @@ import { Colors } from '../../theme/colors';
 import { useAuth } from '../../context/AuthContext';
 import { Badge } from '../../components/common/Badge';
 import { EmptyState } from '../../components/shell/EmptyState';
+import { HODClassStudentsModal } from '../../components/hod/HODClassStudentsModal';
 import { DepartmentClassItem } from '../../types/hod';
 import { AcademicYear } from '../../types/attendance';
 import { User } from '../../types/auth';
@@ -48,6 +49,15 @@ export const ClassesScreen: React.FC = () => {
   const [classToAssign, setClassToAssign] = useState<DepartmentClassItem | null>(null);
   const [selectedFacultyId, setSelectedFacultyId] = useState('');
   const [actionInProgress, setActionInProgress] = useState(false);
+
+  // Student Details Modal
+  const [studentsModalVisible, setStudentsModalVisible] = useState(false);
+  const [selectedClassForStudents, setSelectedClassForStudents] = useState<DepartmentClassItem | null>(null);
+
+  const openStudentsModal = (cls: DepartmentClassItem) => {
+    setSelectedClassForStudents(cls);
+    setStudentsModalVisible(true);
+  };
 
   // Edit Class Modal
   const [editModalVisible, setEditModalVisible] = useState(false);
@@ -278,17 +288,28 @@ export const ClassesScreen: React.FC = () => {
 
             return (
               <View key={item.id} style={styles.card}>
-                <View style={styles.cardHeader}>
+                <TouchableOpacity
+                  style={styles.cardHeader}
+                  onPress={() => openStudentsModal(item)}
+                  activeOpacity={0.7}
+                >
                   <View style={styles.labelRow}>
                     <Text style={styles.cardClassLabel}>{item.label}</Text>
                     <Badge label={`Year ${item.year}`} variant="primary" size="sm" />
                   </View>
-                  <TouchableOpacity onPress={() => openEditModal(item)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-                    <Ionicons name="create-outline" size={18} color={Colors.textMuted} />
-                  </TouchableOpacity>
-                </View>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    <TouchableOpacity onPress={() => openEditModal(item)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+                      <Ionicons name="create-outline" size={18} color={Colors.textMuted} />
+                    </TouchableOpacity>
+                    <Ionicons name="chevron-forward" size={18} color={Colors.primary} />
+                  </View>
+                </TouchableOpacity>
 
-                <View style={styles.cardBody}>
+                <TouchableOpacity
+                  style={styles.cardBody}
+                  onPress={() => openStudentsModal(item)}
+                  activeOpacity={0.7}
+                >
                   <View style={styles.infoRow}>
                     <Ionicons name="people-outline" size={15} color={Colors.textMuted} />
                     <Text style={styles.infoLabel}>Enrolled / Capacity:</Text>
@@ -313,7 +334,16 @@ export const ClassesScreen: React.FC = () => {
                       {item.classCoordinatorName || 'Unassigned'}
                     </Text>
                   </View>
-                </View>
+
+                  {/* View Students CTA */}
+                  <View style={styles.viewStudentsBtn}>
+                    <Ionicons name="people" size={14} color={Colors.primary} style={{ marginRight: 6 }} />
+                    <Text style={styles.viewStudentsBtnText}>
+                      View Student Roster ({item.enrolledStudentsCount} Students)
+                    </Text>
+                    <Ionicons name="arrow-forward" size={13} color={Colors.primary} style={{ marginLeft: 'auto' }} />
+                  </View>
+                </TouchableOpacity>
 
                 {/* CC Assignment Button */}
                 <TouchableOpacity
@@ -570,6 +600,13 @@ export const ClassesScreen: React.FC = () => {
           </View>
         </View>
       </Modal>
+
+      {/* STUDENT DETAILS MODAL */}
+      <HODClassStudentsModal
+        visible={studentsModalVisible}
+        classItem={selectedClassForStudents}
+        onClose={() => setStudentsModalVisible(false)}
+      />
     </ScrollView>
   );
 };
@@ -709,6 +746,22 @@ const styles = StyleSheet.create({
   cardBody: {
     gap: 8,
     marginBottom: 14,
+  },
+  viewStudentsBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.primarySoft,
+    borderWidth: 1,
+    borderColor: Colors.primaryBorder,
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    marginTop: 6,
+  },
+  viewStudentsBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: Colors.primary,
   },
   infoRow: {
     flexDirection: 'row',

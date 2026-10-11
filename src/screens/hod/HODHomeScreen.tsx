@@ -14,6 +14,7 @@ import { useAuth } from '../../context/AuthContext';
 import { Badge } from '../../components/common/Badge';
 import { ScreenId } from '../../utils/permissions';
 import { mockHODService } from '../../services/mock/mockHODService';
+import { mockAuthService } from '../../services/mock/mockAuthService';
 import { PeriodScheduleService } from '../../utils/periodSchedule';
 
 interface HODHomeScreenProps {
@@ -60,11 +61,15 @@ export const HODHomeScreen: React.FC<HODHomeScreenProps> = ({ onNavigateTo }) =>
     const unsubHOD = mockHODService.subscribe(() => {
       loadData();
     });
+    const unsubAuth = mockAuthService.subscribe(() => {
+      loadData();
+    });
     const unsubPeriod = PeriodScheduleService.subscribe(() => {
       loadData();
     });
     return () => {
       unsubHOD();
+      unsubAuth();
       unsubPeriod();
     };
   }, [loadData]);

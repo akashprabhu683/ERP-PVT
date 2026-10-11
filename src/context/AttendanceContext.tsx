@@ -3,6 +3,7 @@ import { AttendanceSession, SectionItem, ClassItem, Department, FacultyProfile, 
 import { AttendanceStorage } from '../services/attendanceStorage';
 import { INITIAL_FACULTY } from '../data/seedData';
 import { otaUpdateManager, OTAUpdateStatus } from '../services/otaUpdateService';
+import { googleSheetService, GoogleSheetConfig, SheetParseResult } from '../services/googleSheetService';
 
 interface AttendanceContextType {
   faculty: FacultyProfile;
@@ -14,11 +15,15 @@ interface AttendanceContextType {
   pendingSyncCount: number;
   isSyncing: boolean;
   otaStatus: OTAUpdateStatus;
+  googleSheetConfig: GoogleSheetConfig | null;
+  isSheetSyncing: boolean;
+  lastSheetSyncResult: SheetParseResult | null;
   refreshData: () => Promise<void>;
   getStudentsForSection: (departmentId: string, year: AcademicYear, section: string) => Promise<Student[]>;
   getStudentsForClass: (classOrSectionId: string) => Promise<Student[]>;
   saveSession: (session: AttendanceSession) => Promise<void>;
   syncNow: () => Promise<{ success: boolean; message: string }>;
+  syncGoogleSheet: (url?: string) => Promise<SheetParseResult>;
   checkForUpdates: () => Promise<void>;
   triggerMockUpdate: (isCritical?: boolean) => void;
   restartApp: () => void;
@@ -35,6 +40,9 @@ export const AttendanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   const [allSessions, setAllSessions] = useState<AttendanceSession[]>([]);
   const [pendingSyncCount, setPendingSyncCount] = useState<number>(0);
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
+  const [googleSheetConfig, setGoogleSheetConfig] = useState<GoogleSheetConfig | null>(null);
+  const [isSheetSyncing, setIsSheetSyncing] = useState<boolean>(false);
+  const [lastSheetSyncResult, setLastSheetSyncResult] = useState<SheetParseResult | null>(null);
   const [otaStatus, setOtaStatus] = useState<OTAUpdateStatus>({
     isChecking: false,
     updateAvailable: false,
@@ -46,12 +54,13 @@ export const AttendanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
   const loadData = async () => {
     await AttendanceStorage.initialize();
-    const [depts, secs, today, all, count] = await Promise.all([
+    const [depts, secs, today, all, count, sheetCfg] = await Promise.all([
       AttendanceStorage.getDepartments(),
       AttendanceStorage.getSections(),
       AttendanceStorage.getTodayActivity(),
       AttendanceStorage.getSessions(),
       AttendanceStorage.getPendingSyncCount(),
+      googleSheetService.getConfig(),
     ]);
 
     setDepartments(depts);
@@ -59,22 +68,45 @@ export const AttendanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     setTodaySessions(today);
     setAllSessions(all);
     setPendingSyncCount(count);
+    setGoogleSheetConfig(sheetCfg);
   };
 
   useEffect(() => {
     loadData();
+    googleSheetService.initialize();
+
+    // Subscribe to Google Sheets sync events
+    const unsubSheet = googleSheetService.subscribe((res) => {
+      setLastSheetSyncResult(res);
+      loadData();
+    });
 
     // Subscribe to OTA update manager
     const unsub = otaUpdateManager.subscribe((status) => {
       setOtaStatus(status);
     });
 
-    return () => unsub();
+    return () => {
+      unsub();
+      unsubSheet();
+    };
   }, []);
 
   const saveSession = async (session: AttendanceSession) => {
     await AttendanceStorage.saveSession(session);
     await loadData();
+  };
+
+  const syncGoogleSheet = async (url?: string): Promise<SheetParseResult> => {
+    setIsSheetSyncing(true);
+    try {
+      const res = await googleSheetService.syncGoogleSheet(url);
+      setLastSheetSyncResult(res);
+      await loadData();
+      return res;
+    } finally {
+      setIsSheetSyncing(false);
+    }
   };
 
   const syncNow = async () => {
@@ -116,11 +148,15 @@ export const AttendanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         pendingSyncCount,
         isSyncing,
         otaStatus,
+        googleSheetConfig,
+        isSheetSyncing,
+        lastSheetSyncResult,
         refreshData: loadData,
         getStudentsForSection: (deptId, year, sec) => AttendanceStorage.getStudentsForSection(deptId, year, sec),
         getStudentsForClass: (id) => AttendanceStorage.getStudentsForClass(id),
         saveSession,
         syncNow,
+        syncGoogleSheet,
         checkForUpdates,
         triggerMockUpdate,
         restartApp,
