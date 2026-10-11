@@ -1142,6 +1142,227 @@ class MockHODService {
     return active || this.timetableVersions[0] || null;
   }
 
+  async uploadTimetable(
+    payload: {
+      departmentId: string;
+      versionNumber: string;
+      academicYear?: AcademicYear;
+      semester?: number;
+      notes?: string;
+      effectiveFrom: string;
+      slots: TimetableSlot[];
+      makeActive?: boolean;
+    },
+    hodStaffId: string,
+    hodName: string
+  ): Promise<TimetableVersion> {
+    await this.initialize();
+
+    if (!payload.slots || payload.slots.length === 0) {
+      throw new Error('Cannot upload timetable without any schedule slots.');
+    }
+
+    const versionNum = payload.versionNumber?.trim() || `v${this.timetableVersions.length + 1}.0`;
+    const makeActive = payload.makeActive !== false;
+
+    if (makeActive) {
+      this.timetableVersions = this.timetableVersions.map((v) => {
+        if (v.departmentId === payload.departmentId && v.status === 'ACTIVE') {
+          return { ...v, status: 'ARCHIVED' as const };
+        }
+        return v;
+      });
+    }
+
+    const newVersion: TimetableVersion = {
+      id: `tt-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      departmentId: payload.departmentId,
+      academicYear: payload.academicYear || 3,
+      semester: payload.semester || 5,
+      versionNumber: versionNum,
+      status: makeActive ? 'ACTIVE' : 'DRAFT',
+      effectiveFrom: payload.effectiveFrom || todayDateStr,
+      slots: payload.slots,
+      createdDate: new Date().toISOString(),
+      approvedBy: `${hodName} (HOD)`,
+      approvedAt: new Date().toISOString(),
+      notes: payload.notes?.trim() || 'Weekly Department Timetable',
+    };
+
+    this.timetableVersions.unshift(newVersion);
+    await this.persistTimetables();
+
+    await this.logAudit({
+      action: 'UPDATE_TIMETABLE',
+      targetId: newVersion.id,
+      targetDescription: `Uploaded weekly timetable ${newVersion.versionNumber} (${newVersion.slots.length} slots, ${newVersion.status})`,
+      performedBy: hodStaffId,
+      performedByName: hodName,
+    });
+
+    return newVersion;
+  }
+
+  async setActiveTimetableVersion(
+    versionId: string,
+    hodStaffId: string,
+    hodName: string
+  ): Promise<TimetableVersion> {
+    await this.initialize();
+    const targetIdx = this.timetableVersions.findIndex((v) => v.id === versionId);
+    if (targetIdx === -1) throw new Error('Timetable version not found.');
+
+    const targetDept = this.timetableVersions[targetIdx].departmentId;
+
+    this.timetableVersions = this.timetableVersions.map((v, idx) => {
+      if (idx === targetIdx) {
+        return {
+          ...v,
+          status: 'ACTIVE' as const,
+          approvedBy: `${hodName} (HOD)`,
+          approvedAt: new Date().toISOString(),
+        };
+      }
+      if (v.departmentId === targetDept && v.status === 'ACTIVE') {
+        return { ...v, status: 'ARCHIVED' as const };
+      }
+      return v;
+    });
+
+    await this.persistTimetables();
+
+    const updated = this.timetableVersions[targetIdx];
+    await this.logAudit({
+      action: 'UPDATE_TIMETABLE',
+      targetId: updated.id,
+      targetDescription: `Activated weekly timetable version ${updated.versionNumber}`,
+      performedBy: hodStaffId,
+      performedByName: hodName,
+    });
+
+    return updated;
+  }
+
+  async addTimetableSlot(
+    versionId: string,
+    slotData: Omit<TimetableSlot, 'id'>,
+    hodStaffId: string,
+    hodName: string
+  ): Promise<TimetableSlot> {
+    await this.initialize();
+    const vIdx = this.timetableVersions.findIndex((v) => v.id === versionId);
+    if (vIdx === -1) throw new Error('Timetable version not found.');
+
+    const newSlot: TimetableSlot = {
+      ...slotData,
+      id: `slot-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+    };
+
+    this.timetableVersions[vIdx] = {
+      ...this.timetableVersions[vIdx],
+      slots: [...this.timetableVersions[vIdx].slots, newSlot],
+    };
+
+    await this.persistTimetables();
+
+    await this.logAudit({
+      action: 'UPDATE_TIMETABLE',
+      targetId: newSlot.id,
+      targetDescription: `Added slot ${newSlot.periodId} (${newSlot.subjectCode} - ${newSlot.className}) on ${newSlot.dayOfWeek}`,
+      performedBy: hodStaffId,
+      performedByName: hodName,
+    });
+
+    return newSlot;
+  }
+
+  async updateTimetableSlot(
+    versionId: string,
+    updatedSlot: TimetableSlot,
+    hodStaffId: string,
+    hodName: string
+  ): Promise<TimetableSlot> {
+    await this.initialize();
+    const vIdx = this.timetableVersions.findIndex((v) => v.id === versionId);
+    if (vIdx === -1) throw new Error('Timetable version not found.');
+
+    const slots = [...this.timetableVersions[vIdx].slots];
+    const sIdx = slots.findIndex((s) => s.id === updatedSlot.id);
+    if (sIdx === -1) throw new Error('Timetable slot not found.');
+
+    slots[sIdx] = updatedSlot;
+
+    this.timetableVersions[vIdx] = {
+      ...this.timetableVersions[vIdx],
+      slots,
+    };
+
+    await this.persistTimetables();
+
+    await this.logAudit({
+      action: 'UPDATE_TIMETABLE',
+      targetId: updatedSlot.id,
+      targetDescription: `Updated slot ${updatedSlot.periodId} (${updatedSlot.subjectCode} - ${updatedSlot.className}) on ${updatedSlot.dayOfWeek}`,
+      performedBy: hodStaffId,
+      performedByName: hodName,
+    });
+
+    return updatedSlot;
+  }
+
+  async deleteTimetableSlot(
+    versionId: string,
+    slotId: string,
+    hodStaffId: string,
+    hodName: string
+  ): Promise<void> {
+    await this.initialize();
+    const vIdx = this.timetableVersions.findIndex((v) => v.id === versionId);
+    if (vIdx === -1) throw new Error('Timetable version not found.');
+
+    const slotToDelete = this.timetableVersions[vIdx].slots.find((s) => s.id === slotId);
+    this.timetableVersions[vIdx] = {
+      ...this.timetableVersions[vIdx],
+      slots: this.timetableVersions[vIdx].slots.filter((s) => s.id !== slotId),
+    };
+
+    await this.persistTimetables();
+
+    await this.logAudit({
+      action: 'UPDATE_TIMETABLE',
+      targetId: slotId,
+      targetDescription: slotToDelete
+        ? `Deleted slot ${slotToDelete.periodId} (${slotToDelete.subjectCode}) on ${slotToDelete.dayOfWeek}`
+        : `Deleted slot ${slotId}`,
+      performedBy: hodStaffId,
+      performedByName: hodName,
+    });
+  }
+
+  async deleteTimetableVersion(
+    versionId: string,
+    hodStaffId: string,
+    hodName: string
+  ): Promise<void> {
+    await this.initialize();
+    const v = this.timetableVersions.find((item) => item.id === versionId);
+    if (!v) throw new Error('Version not found.');
+    if (v.status === 'ACTIVE') {
+      throw new Error('Cannot delete currently ACTIVE timetable version. Please activate another version first.');
+    }
+
+    this.timetableVersions = this.timetableVersions.filter((item) => item.id !== versionId);
+    await this.persistTimetables();
+
+    await this.logAudit({
+      action: 'UPDATE_TIMETABLE',
+      targetId: versionId,
+      targetDescription: `Deleted timetable version ${v.versionNumber}`,
+      performedBy: hodStaffId,
+      performedByName: hodName,
+    });
+  }
+
   async getTimetableRequests(departmentId: string): Promise<TimetableModificationRequest[]> {
     await this.initialize();
     return this.timetableRequests.filter((r) => r.departmentId === departmentId);
