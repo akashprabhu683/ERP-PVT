@@ -1,20 +1,15 @@
 {
-  "extends": "expo/tsconfig.base.json",
   "compilerOptions": {
-    "target": "ESNext",
-    "lib": [
-      "DOM",
-      "ESNext"
-    ],
-    "moduleResolution": "bundler",
-    "jsx": "react-jsx",
-    "esModuleInterop": true,
+    "allowJs": true,
     "skipLibCheck": true,
-    "strict": true,
-    "types": []
+    "noEmit": true
   },
   "include": [
-    "**/*.ts",
-    "**/*.tsx"
+    "scripts/**/*"
+  ],
+  "exclude": [
+    "node_modules",
+    "frontend",
+    "backend"
   ]
 }
