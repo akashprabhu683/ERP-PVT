@@ -471,7 +471,12 @@ export const AttendanceScreen: React.FC<AttendanceScreenProps> = ({
         <ScrollView style={styles.rosterScroll} contentContainerStyle={styles.rosterContent}>
           {filteredStudents.length === 0 ? (
             <View style={styles.emptyRoster}>
-              <Text style={styles.emptyRosterText}>No students match "{searchQuery}"</Text>
+              <Ionicons name="people-outline" size={32} color={Colors.textMuted} style={{ marginBottom: 8 }} />
+              <Text style={styles.emptyRosterText}>
+                {searchQuery.trim()
+                  ? `No students match "${searchQuery}"`
+                  : 'No students registered for this class in the linked Google Sheet.'}
+              </Text>
             </View>
           ) : (
             filteredStudents.map((student, index) => {

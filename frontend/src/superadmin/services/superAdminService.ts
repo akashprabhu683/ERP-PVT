@@ -5,7 +5,6 @@ import { ERPSummaryMetrics, DepartmentFullOverview, ClassSectionOverview, Storag
 import { mockAuthService } from '../../services/mock/mockAuthService';
 import { AttendanceStorage } from '../../services/attendanceStorage';
 import { googleSheetService } from '../../services/googleSheetService';
-import { INITIAL_STUDENTS_MAP } from '../../data/seedData';
 
 const ALL_STORAGE_KEYS = [
   { key: '@campus_erp_mock_users_v1', desc: 'Faculty & Administration user accounts & credentials' },
@@ -270,12 +269,6 @@ class SuperAdminService {
           }
         });
       } catch {}
-    }
-
-    if (allStudents.length === 0) {
-      Object.values(INITIAL_STUDENTS_MAP).forEach((list) => {
-        allStudents.push(...list);
-      });
     }
 
     // Deduplicate by ID or regNo

@@ -122,7 +122,7 @@ export interface DepartmentClassItem {
 // --- HOD Audit Log ---
 export interface HODAuditLogEntry {
   id: string;
-  action: 'ACCEPT_ATTENDANCE' | 'REJECT_ATTENDANCE' | 'EDIT_ATTENDANCE' | 'APPROVE_MEMBERSHIP' | 'REJECT_MEMBERSHIP' | 'ASSIGN_CC' | 'APPROVE_TRANSFER' | 'REJECT_TRANSFER' | 'ASSIGN_SUBSTITUTE' | 'UPDATE_TIMETABLE' | 'CONFIGURE_SATURDAY';
+  action: 'ACCEPT_ATTENDANCE' | 'REJECT_ATTENDANCE' | 'EDIT_ATTENDANCE' | 'APPROVE_MEMBERSHIP' | 'REJECT_MEMBERSHIP' | 'REGISTER_FACULTY' | 'ASSIGN_CC' | 'APPROVE_TRANSFER' | 'REJECT_TRANSFER' | 'ASSIGN_SUBSTITUTE' | 'UPDATE_TIMETABLE' | 'CONFIGURE_SATURDAY';
   targetId: string;
   targetDescription: string;
   performedBy: string; // Staff ID
@@ -177,5 +177,5 @@ export interface HODClassStudentDetail {
   odSessions: number;
   attendancePercentage: number;
   attendanceStatus: 'EXEMPLARY' | 'NORMAL' | 'SHORTAGE';
-  lastMarkedStatus: 'P' | 'A' | 'OD';
+  lastMarkedStatus?: 'P' | 'A' | 'OD';
 }

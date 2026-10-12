@@ -30,6 +30,7 @@ import { NotificationsScreen } from '../../screens/common/NotificationsScreen';
 import { HODHomeScreen } from '../../screens/hod/HODHomeScreen';
 import { AttendanceReviewsScreen } from '../../screens/hod/AttendanceReviewsScreen';
 import { ClassesScreen } from '../../screens/hod/ClassesScreen';
+import { HODStaffScreen } from '../../screens/hod/HODStaffScreen';
 import { TimetableScreen } from '../../screens/hod/TimetableScreen';
 import { SubstitutionScreen } from '../../screens/hod/SubstitutionScreen';
 import { HODReportsScreen } from '../../screens/hod/HODReportsScreen';
@@ -179,6 +180,8 @@ export const AppShell: React.FC = () => {
         return <AttendanceReviewsScreen />;
       case 'Classes':
         return <ClassesScreen />;
+      case 'HODStaff':
+        return <HODStaffScreen />;
       case 'Timetable':
         return <TimetableScreen />;
       case 'Substitution':

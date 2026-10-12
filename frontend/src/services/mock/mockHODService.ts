@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   DepartmentClassItem,
   TimetableVersion,
+  TimetableSlot,
   TimetableModificationRequest,
   SaturdayScheduleConfig,
   SubstitutionItem,
@@ -883,6 +884,63 @@ class MockHODService {
     return user;
   }
 
+  /**
+   * Permission granted to Department HODs: directly register & onboard faculty into their department.
+   * Creates the user with APPROVED status and logs the institutional audit record.
+   */
+  async registerDepartmentFaculty(
+    payload: {
+      staffId: string;
+      fullName: string;
+      email: string;
+      phone: string;
+      designation: string;
+      qualification: string;
+      password?: string;
+      age?: number;
+    },
+    hodStaffId: string,
+    hodName: string,
+    departmentId: string,
+    departmentName?: string
+  ): Promise<User> {
+    await this.initialize();
+
+    if (!payload.staffId || !payload.staffId.trim()) {
+      throw new Error('Staff ID is required.');
+    }
+    if (!payload.fullName || !payload.fullName.trim()) {
+      throw new Error('Faculty full name is required.');
+    }
+    if (!payload.email) {
+      throw new Error('Email address is required.');
+    }
+
+    const deptName = departmentName || 'Computer Science & Engineering';
+
+    const newUser = await mockAuthService.registerFacultyByHOD({
+      ...payload,
+      departmentId,
+      departmentName: deptName,
+    });
+
+    await this.logAudit({
+      action: 'REGISTER_FACULTY',
+      targetId: newUser.id,
+      targetDescription: `HOD registered faculty: ${newUser.fullName} (${newUser.staffId}) • ${newUser.designation}`,
+      performedBy: hodStaffId,
+      performedByName: hodName,
+      details: {
+        departmentId,
+        designation: newUser.designation,
+        email: newUser.email,
+      },
+    });
+
+    this.notify();
+    return newUser;
+  }
+
   // ---------------------------------------------------------------------------
   // 5. CLASS MANAGEMENT
   // ---------------------------------------------------------------------------
@@ -983,6 +1041,20 @@ class MockHODService {
     return all.filter(
       (u) => u.departmentId === departmentId && u.role === 'FACULTY' && u.membershipStatus === 'APPROVED'
     );
+  }
+
+  /**
+   * Returns ALL staff (FACULTY + HOD) belonging to the given department,
+   * regardless of membership status – so HOD can see pending, approved, and rejected.
+   */
+  async getDepartmentStaff(departmentId: string): Promise<User[]> {
+    await mockAuthService.initialize();
+    const all = await mockAuthService.getAllUsers();
+    const clean = departmentId.toLowerCase();
+    return all.filter((u) => {
+      const uDept = (u.departmentId || '').toLowerCase();
+      return uDept === clean && (u.role === 'FACULTY' || u.role === 'HOD');
+    });
   }
 
   async assignClassCoordinator(
@@ -1628,32 +1700,20 @@ class MockHODService {
 
   async getStudentShortageList(departmentId: string): Promise<StudentAttendanceSummary[]> {
     await this.initialize();
-    // Fetch students for Year 3 CSE
+    // Fetch students for all classes in the department (start with Year 3 Section A as default)
     const students = await AttendanceStorage.getStudentsForSection(departmentId, 3, 'A');
 
-    // Generate accurate calculated summaries
-    return students.map((stud, idx) => {
-      // Deterministic spread of attendance for demonstration
-      const totalSessions = 40;
-      let attended = 36 - (idx % 12);
-      if (idx === 3 || idx === 11 || idx === 17) {
-        attended = 27; // < 75% -> Shortage alert!
-      } else if (idx === 7 || idx === 15) {
-        attended = 29; // Exactly 72.5% -> Shortage alert!
-      }
-      const percentage = Math.round(((attended) / totalSessions) * 100);
-      const status: 'EXEMPLARY' | 'NORMAL' | 'SHORTAGE' =
-        percentage < 75 ? 'SHORTAGE' : percentage >= 90 ? 'EXEMPLARY' : 'NORMAL';
-
+    // Return real student list with zero/unknown attendance – no fake numbers
+    return students.map((stud) => {
       return {
         studentId: stud.id,
         regNo: stud.regNo,
         fullName: stud.fullName,
         className: 'CSE III-A',
-        totalSessions,
-        attendedSessions: attended,
-        percentage,
-        status,
+        totalSessions: 0,
+        attendedSessions: 0,
+        percentage: 0,
+        status: 'NORMAL' as const,
       };
     });
   }
@@ -1693,35 +1753,18 @@ class MockHODService {
 
     const rawStudents = await AttendanceStorage.getStudentsForSection(deptId, year, section);
 
+    // No fake/mock attendance percentages – show real data only (0 until sessions are marked)
     return rawStudents.map((stud, idx) => {
       const rollNum = idx + 1;
       const rollNo = rollNum < 10 ? `0${rollNum}` : `${rollNum}`;
-      
-      // Calculate realistic metrics
-      const totalSessions = 40;
-      let attended = 36 - (idx % 11);
-      let odSessions = (idx % 5 === 0) ? 2 : (idx % 7 === 0) ? 1 : 0;
-      
-      if (idx === 3 || idx === 11 || idx === 17) {
-        attended = 27; // < 75% Shortage
-      } else if (idx === 7 || idx === 15 || idx === 24) {
-        attended = 29; // ~72.5% Shortage
-      } else if (idx % 4 === 0) {
-        attended = 39; // ~97.5% Exemplary
-      }
 
-      const absentSessions = Math.max(0, totalSessions - attended);
-      const percentage = Math.min(100, Math.round((attended / totalSessions) * 100));
-
-      const attendanceStatus: 'EXEMPLARY' | 'NORMAL' | 'SHORTAGE' =
-        percentage < 75 ? 'SHORTAGE' : percentage >= 90 ? 'EXEMPLARY' : 'NORMAL';
-
-      const lastMarkedStatus: 'P' | 'A' | 'OD' =
-        odSessions > 0 && idx % 3 === 0 ? 'OD' : (idx === 3 || idx === 11 || idx === 17) ? 'A' : 'P';
-
-      const isFemale = (idx % 2 !== 0) || stud.fullName.toLowerCase().includes('a') || stud.fullName.toLowerCase().includes('priya') || stud.fullName.toLowerCase().includes('divya') || stud.fullName.toLowerCase().includes('meena') || stud.fullName.toLowerCase().includes('anitha');
-      const category: 'Day Scholar' | 'Hosteler' = (idx % 3 === 0) ? 'Hosteler' : 'Day Scholar';
-      const admissionQuota: 'Merit' | 'Management' | 'Government' = (idx % 4 === 0) ? 'Management' : (idx % 3 === 0) ? 'Government' : 'Merit';
+      const isFemale =
+        stud.fullName.toLowerCase().includes('priya') ||
+        stud.fullName.toLowerCase().includes('divya') ||
+        stud.fullName.toLowerCase().includes('meena') ||
+        stud.fullName.toLowerCase().includes('anitha') ||
+        stud.fullName.toLowerCase().includes('rekha') ||
+        stud.fullName.toLowerCase().includes('kavitha');
 
       return {
         id: stud.id,
@@ -1729,20 +1772,21 @@ class MockHODService {
         rollNo,
         fullName: stud.fullName,
         email: stud.email || `${stud.regNo.toLowerCase()}@student.college.edu`,
-        phone: stud.phone || '+91 98401 23456',
-        parentPhone: stud.parentPhone || '+91 94440 67890',
+        phone: stud.phone || '',
+        parentPhone: stud.parentPhone || '',
         avatarUrl: stud.avatarUrl,
-        address: stud.address || 'Chennai, Tamil Nadu',
+        address: stud.address || '',
         gender: isFemale ? 'Female' : 'Male',
-        category,
-        admissionQuota,
-        totalSessions,
-        attendedSessions: attended,
-        absentSessions,
-        odSessions,
-        attendancePercentage: percentage,
-        attendanceStatus,
-        lastMarkedStatus,
+        category: ((stud as any).category || 'Day Scholar') as 'Day Scholar' | 'Hosteler',
+        admissionQuota: ((stud as any).admissionQuota || 'Merit') as 'Merit' | 'Management' | 'Government',
+        // No fake percentages — real sessions start at 0
+        totalSessions: 0,
+        attendedSessions: 0,
+        absentSessions: 0,
+        odSessions: 0,
+        attendancePercentage: 0,
+        attendanceStatus: 'NORMAL' as const,
+        lastMarkedStatus: undefined,
       };
     });
   }

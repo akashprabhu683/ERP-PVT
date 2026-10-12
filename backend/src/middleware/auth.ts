@@ -68,6 +68,18 @@ export const authenticateToken = async (
 
   const token = authHeader.substring(7);
 
+  const isRevoked = await repository.isTokenRevoked(token);
+  if (isRevoked) {
+    reply.status(401).send({
+      success: false,
+      error: {
+        code: 'TOKEN_REVOKED',
+        message: 'Authentication token has been revoked or session logged out.',
+      },
+    });
+    return;
+  }
+
   try {
     const payload = jwt.verify(token, env.JWT_SECRET) as any;
     // Always refresh with authoritative DB record to prevent stale token claims

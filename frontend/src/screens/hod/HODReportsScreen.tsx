@@ -69,7 +69,7 @@ export const HODReportsScreen: React.FC = () => {
   const overallDepartmentPercentage =
     totalDepartmentEligible > 0
       ? Math.min(100, Math.round(((totalDepartmentPresent + totalDepartmentOD) / totalDepartmentEligible) * 100))
-      : 92;
+      : 0;
 
   const totalShortageStudents = shortageList.filter((s) => s.status === 'SHORTAGE').length;
   const totalExemplaryStudents = shortageList.filter((s) => s.status === 'EXEMPLARY').length;
@@ -319,10 +319,18 @@ export const HODReportsScreen: React.FC = () => {
                           : { color: Colors.text },
                       ]}
                     >
-                      {st.percentage}%
+                      {st.totalSessions > 0 ? `${st.percentage}%` : '—'}
                     </Text>
                     <Badge
-                      label={isShortage ? 'SHORTAGE (<75%)' : isExemplary ? 'EXEMPLARY' : 'NORMAL'}
+                      label={
+                        st.totalSessions === 0
+                          ? 'NO SESSIONS'
+                          : isShortage
+                          ? 'SHORTAGE (<75%)'
+                          : isExemplary
+                          ? 'EXEMPLARY'
+                          : 'NORMAL'
+                      }
                       variant={isShortage ? 'error' : isExemplary ? 'success' : 'neutral'}
                       size="sm"
                     />

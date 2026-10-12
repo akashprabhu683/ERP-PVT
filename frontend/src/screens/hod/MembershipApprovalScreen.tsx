@@ -132,6 +132,13 @@ export const MembershipApprovalScreen: React.FC = () => {
         </Text>
       </View>
 
+      <View style={styles.directOnboardNotice}>
+        <Ionicons name="information-circle-outline" size={18} color={Colors.primary} />
+        <Text style={styles.directOnboardText}>
+          As Department HOD, you also have permission to directly register & activate faculty under <Text style={{ fontWeight: '700', color: Colors.primaryDark }}>Department Staff</Text> without waiting for requests.
+        </Text>
+      </View>
+
       {loading ? (
         <View style={styles.loadingBox}>
           <ActivityIndicator size="small" color={Colors.primary} />
@@ -495,5 +502,22 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
     color: Colors.textInverse,
+  },
+  directOnboardNotice: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#EFF6FF',
+    borderWidth: 1,
+    borderColor: '#BFDBFE',
+    borderRadius: 10,
+    padding: 12,
+    marginBottom: 16,
+    gap: 10,
+  },
+  directOnboardText: {
+    flex: 1,
+    fontSize: 12,
+    color: Colors.textSecondary,
+    lineHeight: 17,
   },
 });

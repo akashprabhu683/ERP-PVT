@@ -46,7 +46,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
     try {
       setLoading(true);
       clearError();
-      await login(staffId.trim(), password.trim());
+      // Preserve exact password characters without any trimming
+      await login(staffId.trim(), password);
       onLoginSuccess();
     } catch (err: any) {
       const errMsg = err.message || 'Authentication failed. Please verify your Staff ID and password.';

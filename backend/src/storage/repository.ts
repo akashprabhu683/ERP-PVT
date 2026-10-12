@@ -167,6 +167,8 @@ export class AppRepository {
   private availabilities: Map<string, DbFacultyAvailability> = new Map();
   private auditEvents: DbAuditEvent[] = [];
   private syncOperations: Map<string, DbSyncOperation> = new Map();
+  private revokedTokens: Set<string> = new Set();
+  private resetTokens: Map<string, { token: string; expiresAt: number; attempts: number }> = new Map();
 
   constructor() {
     this.seedDefaults();
@@ -263,6 +265,46 @@ export class AppRepository {
       }
     }
     return null;
+  }
+
+  public async findStaffByEmail(email: string): Promise<SeedStaff | null> {
+    const cleanEmail = email.toLowerCase();
+    for (const staff of this.staffAccounts.values()) {
+      if (staff.email.toLowerCase() === cleanEmail) {
+        return staff;
+      }
+    }
+    return null;
+  }
+
+  // --- Token Revocation & Invalidation ---
+  public async revokeToken(token: string): Promise<void> {
+    this.revokedTokens.add(token);
+  }
+
+  public async isTokenRevoked(token: string): Promise<boolean> {
+    return this.revokedTokens.has(token);
+  }
+
+  // --- Password Recovery & OTP ---
+  public async createResetToken(staffId: string): Promise<string> {
+    const token = Math.floor(100000 + Math.random() * 900000).toString();
+    const expiresAt = Date.now() + 15 * 60 * 1000; // 15 mins
+    this.resetTokens.set(staffId, { token, expiresAt, attempts: 0 });
+    return token;
+  }
+
+  public async getResetToken(staffId: string): Promise<{ token: string; expiresAt: number; attempts: number } | null> {
+    return this.resetTokens.get(staffId) || null;
+  }
+
+  public async recordResetAttempt(staffId: string): Promise<void> {
+    const item = this.resetTokens.get(staffId);
+    if (item) item.attempts += 1;
+  }
+
+  public async invalidateResetToken(staffId: string): Promise<void> {
+    this.resetTokens.delete(staffId);
   }
 
   public async createStaff(staff: SeedStaff): Promise<SeedStaff> {

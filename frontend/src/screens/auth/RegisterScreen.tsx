@@ -16,6 +16,7 @@ import { Button } from '../../components/common/Button';
 import { Card } from '../../components/common/Card';
 import { PageContainer } from '../../components/common/PageContainer';
 import { Badge } from '../../components/common/Badge';
+import { validateEmail, validatePassword } from '../../utils/security';
 
 interface RegisterScreenProps {
   onNavigateToLogin: () => void;
@@ -48,14 +49,23 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({
     MOCK_DEPARTMENTS.find((d) => d.id === departmentId) || MOCK_DEPARTMENTS[0];
 
   const handleRegister = async () => {
-    // Basic Validations
-    if (!fullName.trim() || !staffId.trim() || !email.trim() || !phone.trim() || !designation.trim() || !qualification.trim()) {
+    // Basic Required Fields Check
+    if (!fullName.trim() || !staffId.trim() || !email || !phone.trim() || !designation.trim() || !qualification.trim()) {
       setErrorMessage('Please fill in all required fields.');
       return;
     }
 
-    if (!password || password.length < 4) {
-      setErrorMessage('Password must be at least 4 characters.');
+    // 1. Strict Email Validation (Rejects leading, trailing, and internal whitespace)
+    const emailRes = validateEmail(email);
+    if (!emailRes.valid) {
+      setErrorMessage(emailRes.error || 'Invalid email address.');
+      return;
+    }
+
+    // 2. Strict Password Policy (8-128 chars, complexity, blacklist check, no trimming)
+    const passRes = validatePassword(password);
+    if (!passRes.valid) {
+      setErrorMessage(passRes.error || 'Password does not meet institutional security requirements.');
       return;
     }
 
