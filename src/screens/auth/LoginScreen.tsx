@@ -33,11 +33,17 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   const [formError, setFormError] = useState<string | null>(null);
 
   const handleLogin = async () => {
-    if (!staffId.trim()) {
+    if (!staffId) {
       setFormError('Please enter your institutional Staff ID or Email address.');
       return;
     }
-    if (!password.trim()) {
+
+    if (staffId.includes('@') && /\s/.test(staffId)) {
+      setFormError('Email address must not contain leading, trailing, or internal whitespace.');
+      return;
+    }
+
+    if (!password) {
       setFormError('Please enter your account password.');
       return;
     }
@@ -46,7 +52,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
       setLoading(true);
       setFormError(null);
       clearError();
-      await login(staffId.trim(), password.trim());
+      // Preserve exact password characters without any trimming
+      await login(staffId.trim(), password);
       onLoginSuccess();
     } catch (err: any) {
       setFormError(err.message || 'Authentication failed. Please verify your Staff ID and password.');

@@ -34,7 +34,7 @@ export const SuperAdminLoginScreen: React.FC<SuperAdminLoginScreenProps> = ({
 
   const handleSuperAdminLogin = async (idToUse?: string, passToUse?: string) => {
     const id = (idToUse || adminId).trim();
-    const pass = (passToUse || password).trim();
+    const pass = passToUse !== undefined ? passToUse : password;
 
     if (!id) {
       setFormError('Please enter your Super Administrator ID or Email.');

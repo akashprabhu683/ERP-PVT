@@ -1,14 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AttendanceSession, SectionItem, ClassItem, Department, Student, ERPAppConfig, AcademicYear } from '../types/attendance';
-import {
-  INITIAL_SECTIONS,
-  INITIAL_DEPARTMENTS,
-  INITIAL_FACULTY,
-  INITIAL_PAST_SESSIONS,
-  INITIAL_STUDENTS_MAP,
-  generateStudentsForSection,
-  generateStudentsForClass,
-} from '../data/seedData';
+import { INITIAL_DEPARTMENTS } from '../data/seedData';
 import { supabase, isSupabaseConfigured } from '../config/supabase';
 
 const KEYS = {
@@ -21,17 +13,26 @@ const KEYS = {
 };
 
 export const AttendanceStorage = {
-  // Initialize storage with seed data if empty
+  // Initialize storage cleanly (resets legacy dummy data if present)
   async initialize(): Promise<void> {
     try {
+      // One-time cleanup of legacy mock/dummy data so only the linked Google Sheet is displayed
+      const isCleaned = await AsyncStorage.getItem('@erp_cleaned_dummy_v2');
+      if (!isCleaned) {
+        await AsyncStorage.removeItem(KEYS.STUDENTS);
+        await AsyncStorage.removeItem(KEYS.SECTIONS);
+        await AsyncStorage.removeItem(KEYS.SESSIONS);
+        await AsyncStorage.setItem('@erp_cleaned_dummy_v2', 'true');
+      }
+
       const existingSessions = await AsyncStorage.getItem(KEYS.SESSIONS);
       if (!existingSessions) {
-        await AsyncStorage.setItem(KEYS.SESSIONS, JSON.stringify(INITIAL_PAST_SESSIONS));
+        await AsyncStorage.setItem(KEYS.SESSIONS, JSON.stringify([]));
       }
 
       const existingSections = await AsyncStorage.getItem(KEYS.SECTIONS);
       if (!existingSections) {
-        await AsyncStorage.setItem(KEYS.SECTIONS, JSON.stringify(INITIAL_SECTIONS));
+        await AsyncStorage.setItem(KEYS.SECTIONS, JSON.stringify([]));
       }
 
       const existingDepts = await AsyncStorage.getItem(KEYS.DEPARTMENTS);
@@ -41,7 +42,7 @@ export const AttendanceStorage = {
 
       const existingStudents = await AsyncStorage.getItem(KEYS.STUDENTS);
       if (!existingStudents) {
-        await AsyncStorage.setItem(KEYS.STUDENTS, JSON.stringify(INITIAL_STUDENTS_MAP));
+        await AsyncStorage.setItem(KEYS.STUDENTS, JSON.stringify({}));
       }
     } catch (e) {
       console.error('Error initializing storage', e);
@@ -60,14 +61,14 @@ export const AttendanceStorage = {
   async getSections(year?: number, departmentId?: string): Promise<SectionItem[]> {
     try {
       const data = await AsyncStorage.getItem(KEYS.SECTIONS);
-      const all: SectionItem[] = data ? JSON.parse(data) : INITIAL_SECTIONS;
+      const all: SectionItem[] = data ? JSON.parse(data) : [];
       return all.filter((s) => {
         if (year && s.year !== year) return false;
         if (departmentId && s.departmentId !== departmentId) return false;
         return true;
       });
     } catch {
-      return INITIAL_SECTIONS;
+      return [];
     }
   },
 
@@ -84,19 +85,16 @@ export const AttendanceStorage = {
 
     try {
       const data = await AsyncStorage.getItem(KEYS.STUDENTS);
-      const map: Record<string, Student[]> = data ? JSON.parse(data) : INITIAL_STUDENTS_MAP;
+      const map: Record<string, Student[]> = data ? JSON.parse(data) : {};
       
       if (map[key1] && map[key1].length > 0) return map[key1];
       if (map[key2] && map[key2].length > 0) return map[key2];
       if (map[key3] && map[key3].length > 0) return map[key3];
 
-      const generated = generateStudentsForSection(departmentId, year, section, section.toUpperCase() === 'E' ? 1 : 45);
-      map[key1] = generated;
-      map[key2] = generated;
-      await AsyncStorage.setItem(KEYS.STUDENTS, JSON.stringify(map));
-      return generated;
+      // Purely linked sheet data: return empty if this section has no sheet students
+      return [];
     } catch {
-      return generateStudentsForSection(departmentId, year, section, section.toUpperCase() === 'E' ? 1 : 45);
+      return [];
     }
   },
 
@@ -104,7 +102,7 @@ export const AttendanceStorage = {
     try {
       const normalizedKey = classOrSectionId.toLowerCase();
       const data = await AsyncStorage.getItem(KEYS.STUDENTS);
-      const map: Record<string, Student[]> = data ? JSON.parse(data) : INITIAL_STUDENTS_MAP;
+      const map: Record<string, Student[]> = data ? JSON.parse(data) : {};
       
       if (map[normalizedKey] && map[normalizedKey].length > 0) {
         return map[normalizedKey];
@@ -117,18 +115,15 @@ export const AttendanceStorage = {
         const sec = parts[parts.length - 1];
         const deptPart = parts.slice(2, parts.length - 1).join('-').replace('dept-', '');
         
-        const altKey1 = `sec-${yr}-dept-${deptPart}-${sec}`;
-        const altKey2 = `sec-${yr}-${deptPart}-${sec}`;
+        const altKey1 = `sec-${yr}-dept-${deptPart}-${sec}`.toLowerCase();
+        const altKey2 = `sec-${yr}-${deptPart}-${sec}`.toLowerCase();
         if (map[altKey1] && map[altKey1].length > 0) return map[altKey1];
         if (map[altKey2] && map[altKey2].length > 0) return map[altKey2];
       }
 
-      const generated = generateStudentsForClass(classOrSectionId, classOrSectionId.endsWith('e') ? 1 : 45);
-      map[normalizedKey] = generated;
-      await AsyncStorage.setItem(KEYS.STUDENTS, JSON.stringify(map));
-      return generated;
+      return [];
     } catch {
-      return generateStudentsForClass(classOrSectionId, classOrSectionId.endsWith('e') ? 1 : 45);
+      return [];
     }
   },
 
@@ -145,8 +140,8 @@ export const AttendanceStorage = {
     const toKey = `sec-${toYear}-${toDept}-${toSec}`.toLowerCase();
     try {
       const data = await AsyncStorage.getItem(KEYS.STUDENTS);
-      const map: Record<string, Student[]> = data ? JSON.parse(data) : { ...INITIAL_STUDENTS_MAP };
-      const fromList = map[fromKey] || generateStudentsForSection(fromDept, fromYear, fromSec, 45);
+      const map: Record<string, Student[]> = data ? JSON.parse(data) : {};
+      const fromList = map[fromKey] || [];
       const studentIdx = fromList.findIndex((s) => s.id === studentId);
       if (studentIdx === -1) return false;
 
@@ -158,7 +153,7 @@ export const AttendanceStorage = {
         section: toSec,
       };
 
-      const toList = map[toKey] || generateStudentsForSection(toDept, toYear, toSec, 45);
+      const toList = map[toKey] || [];
       toList.push(updatedStudent);
 
       map[fromKey] = fromList;
@@ -175,9 +170,9 @@ export const AttendanceStorage = {
   async getSessions(): Promise<AttendanceSession[]> {
     try {
       const data = await AsyncStorage.getItem(KEYS.SESSIONS);
-      return data ? JSON.parse(data) : INITIAL_PAST_SESSIONS;
+      return data ? JSON.parse(data) : [];
     } catch {
-      return INITIAL_PAST_SESSIONS;
+      return [];
     }
   },
 
@@ -245,20 +240,45 @@ export const AttendanceStorage = {
       const queue: AttendanceSession[] = JSON.parse(queueRaw);
       if (queue.length === 0) return { success: true, syncedCount: 0, message: 'All records synced' };
 
+      const DEPT_UUID_MAP: Record<string, string> = {
+        cse: 'a0000000-0000-0000-0000-000000000001',
+        it: 'a0000000-0000-0000-0000-000000000002',
+        ece: 'a0000000-0000-0000-0000-000000000003',
+        eee: 'a0000000-0000-0000-0000-000000000004',
+        aiml: 'a0000000-0000-0000-0000-000000000005',
+        aids: 'a0000000-0000-0000-0000-000000000006',
+        'e&i': 'a0000000-0000-0000-0000-000000000007',
+        mech: 'a0000000-0000-0000-0000-000000000008',
+        civil: 'a0000000-0000-0000-0000-000000000009',
+        aero: 'a0000000-0000-0000-0000-000000000010',
+        aeronautical: 'a0000000-0000-0000-0000-000000000010',
+      };
+      const isUuid = (val?: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(val || '');
+
       for (const session of queue) {
-        const { error: sessionError } = await supabase.from('attendance_sessions').upsert({
-          id: session.id,
-          faculty_id: session.facultyId,
-          department_id: session.departmentId,
+        const rawDept = (session.departmentId || '').toLowerCase().replace('dept-', '');
+        const deptUuid = DEPT_UUID_MAP[rawDept] || DEPT_UUID_MAP.cse;
+
+        const payload: any = {
+          department_id: deptUuid,
           year: session.year,
           section: session.section,
           session_date: session.sessionDate,
           time_slot: session.timeSlot,
-          status: session.status,
+          status: session.status || 'completed',
           total_students: session.totalStudents,
           present_count: session.presentCount,
           absent_count: session.absentCount,
-        });
+        };
+
+        if (isUuid(session.id)) {
+          payload.id = session.id;
+        }
+        if (isUuid(session.facultyId)) {
+          payload.faculty_id = session.facultyId;
+        }
+
+        const { error: sessionError } = await supabase.from('attendance_sessions').insert(payload);
 
         if (sessionError) {
           console.warn('Supabase session push error:', sessionError.message);

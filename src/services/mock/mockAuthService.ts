@@ -1,6 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import bcrypt from 'bcryptjs';
 import { User, RegistrationPayload } from '../../types/auth';
 import { INITIAL_MOCK_USERS } from '../../mock/users';
+import { validateEmail, validatePassword } from '../../utils/security';
 
 const USERS_STORAGE_KEY = '@campus_erp_mock_users_v1';
 const CURRENT_USER_KEY = '@campus_erp_current_user_v1';
@@ -8,6 +10,7 @@ const CURRENT_USER_KEY = '@campus_erp_current_user_v1';
 class MockAuthService {
   private users: User[] = [];
   private initialized: boolean = false;
+  private loginAttempts = new Map<string, { attempts: number; firstAttemptAt: number; lockedUntil?: number }>();
 
   async initialize() {
     if (this.initialized) return;
@@ -68,8 +71,34 @@ class MockAuthService {
 
   async login(staffIdOrEmail: string, password?: string): Promise<User> {
     await this.initialize();
-    const cleanId = staffIdOrEmail.trim().toUpperCase();
-    const cleanEmail = staffIdOrEmail.trim().toLowerCase();
+    const cleanId = staffIdOrEmail.toUpperCase();
+    const cleanEmail = staffIdOrEmail.toLowerCase();
+    const rateKey = cleanId;
+
+    // Rate limiting check
+    const now = Date.now();
+    const attemptRecord = this.loginAttempts.get(rateKey);
+    if (attemptRecord) {
+      if (attemptRecord.lockedUntil && attemptRecord.lockedUntil > now) {
+        const remainingSeconds = Math.ceil((attemptRecord.lockedUntil - now) / 1000);
+        throw new Error(`Too many failed login attempts. Please try again after ${remainingSeconds} seconds.`);
+      }
+      if (now - attemptRecord.firstAttemptAt > 15 * 60 * 1000) {
+        this.loginAttempts.delete(rateKey);
+      }
+    }
+
+    const recordFailure = () => {
+      const rec = this.loginAttempts.get(rateKey);
+      if (!rec || now - rec.firstAttemptAt > 15 * 60 * 1000) {
+        this.loginAttempts.set(rateKey, { attempts: 1, firstAttemptAt: now });
+      } else {
+        rec.attempts += 1;
+        if (rec.attempts >= 5) {
+          rec.lockedUntil = now + 15 * 60 * 1000;
+        }
+      }
+    };
 
     let user = this.users.find(
       (u) => u.staffId.toUpperCase() === cleanId || u.email.toLowerCase() === cleanEmail
@@ -87,17 +116,35 @@ class MockAuthService {
       }
     }
 
+    const GENERIC_ERROR = 'Invalid institutional credentials. Please check your Staff ID or password.';
+
     if (!user) {
-      throw new Error(`Staff ID or Email "${staffIdOrEmail}" not found in institutional records.`);
+      recordFailure();
+      throw new Error(GENERIC_ERROR);
     }
 
-    if (!password || !password.trim()) {
-      throw new Error('Please enter your institutional password.');
+    if (!password) {
+      recordFailure();
+      throw new Error(GENERIC_ERROR);
     }
 
-    if (user.password && user.password !== password.trim()) {
-      throw new Error('Incorrect password. Please verify your credentials.');
+    // Secure verification without modifying/trimming password characters
+    let isMatch = false;
+    if (user.password) {
+      if (user.password.startsWith('$2')) {
+        isMatch = bcrypt.compareSync(password, user.password);
+      } else {
+        isMatch = user.password === password;
+      }
     }
+
+    if (!isMatch) {
+      recordFailure();
+      throw new Error(GENERIC_ERROR);
+    }
+
+    // Reset rate limiter on successful authentication
+    this.loginAttempts.delete(rateKey);
 
     // Persist current session
     await AsyncStorage.setItem(CURRENT_USER_KEY, JSON.stringify(user));
@@ -145,20 +192,38 @@ class MockAuthService {
 
   async register(payload: RegistrationPayload): Promise<User> {
     await this.initialize();
-    const cleanStaffId = payload.staffId.trim().toUpperCase();
 
-    // Check if staff ID already exists
-    const existing = this.users.find((u) => u.staffId.toUpperCase() === cleanStaffId);
-    if (existing) {
-      throw new Error(`Staff ID "${cleanStaffId}" is already registered. Please log in.`);
+    // 1. Validate email (reject whitespace, length, syntax)
+    const emailRes = validateEmail(payload.email);
+    if (!emailRes.valid) {
+      throw new Error(emailRes.error);
     }
+
+    // 2. Validate password policy (no trimming, 8-128 chars, complexity, blacklist)
+    const passRes = validatePassword(payload.password);
+    if (!passRes.valid) {
+      throw new Error(passRes.error);
+    }
+
+    const cleanStaffId = payload.staffId.trim().toUpperCase();
+    const cleanEmail = payload.email.toLowerCase();
+
+    // 3. Database uniqueness enforcement (Staff ID and Email)
+    const existingId = this.users.find((u) => u.staffId.toUpperCase() === cleanStaffId);
+    const existingEmail = this.users.find((u) => u.email.toLowerCase() === cleanEmail);
+    if (existingId || existingEmail) {
+      throw new Error('An account with these institutional credentials already exists or is pending approval.');
+    }
+
+    // 4. Secure bcrypt hashing (salt rounds: 10)
+    const hashedPassword = bcrypt.hashSync(payload.password, 10);
 
     const newUser: User = {
       id: `user-${Date.now()}`,
       staffId: cleanStaffId,
-      password: payload.password,
+      password: hashedPassword,
       fullName: payload.fullName.trim(),
-      email: payload.email.trim(),
+      email: cleanEmail,
       phone: payload.phone.trim(),
       role: payload.role, // 'FACULTY' or 'HOD'
       isCC: false,
@@ -167,13 +232,78 @@ class MockAuthService {
       age: payload.age,
       designation: payload.designation.trim(),
       qualification: payload.qualification.trim(),
-      membershipStatus: 'PENDING', // Registration does NOT automatically grant department access!
+      membershipStatus: 'PENDING',
       createdAt: new Date().toISOString(),
     };
 
     this.users.unshift(newUser);
     await this.persist();
     await AsyncStorage.setItem(CURRENT_USER_KEY, JSON.stringify(newUser));
+    this.notify();
+
+    return newUser;
+  }
+
+  /**
+   * Directly onboards a faculty member by Department HOD authority.
+   * Auto-approved and associated with the HOD's department without changing active session.
+   */
+  async registerFacultyByHOD(payload: {
+    staffId: string;
+    fullName: string;
+    email: string;
+    phone: string;
+    designation: string;
+    qualification: string;
+    departmentId: string;
+    departmentName: string;
+    password?: string;
+    age?: number;
+  }): Promise<User> {
+    await this.initialize();
+
+    const emailRes = validateEmail(payload.email);
+    if (!emailRes.valid) {
+      throw new Error(emailRes.error);
+    }
+
+    const rawPassword = payload.password || 'Faculty@123';
+    const passRes = validatePassword(rawPassword);
+    if (!passRes.valid) {
+      throw new Error(passRes.error);
+    }
+
+    const cleanStaffId = payload.staffId.trim().toUpperCase();
+    const cleanEmail = payload.email.toLowerCase();
+
+    const existingId = this.users.find((u) => u.staffId.toUpperCase() === cleanStaffId);
+    const existingEmail = this.users.find((u) => u.email.toLowerCase() === cleanEmail);
+    if (existingId || existingEmail) {
+      throw new Error('An account with these institutional credentials already exists.');
+    }
+
+    const hashedPassword = bcrypt.hashSync(rawPassword, 10);
+
+    const newUser: User = {
+      id: `user-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      staffId: cleanStaffId,
+      password: hashedPassword,
+      fullName: payload.fullName.trim(),
+      email: cleanEmail,
+      phone: payload.phone.trim(),
+      role: 'FACULTY',
+      isCC: false,
+      departmentId: payload.departmentId,
+      departmentName: payload.departmentName,
+      age: payload.age || 32,
+      designation: payload.designation.trim() || 'Assistant Professor',
+      qualification: payload.qualification.trim() || 'M.E. / M.Tech',
+      membershipStatus: 'APPROVED', // Pre-approved by Department HOD!
+      createdAt: new Date().toISOString(),
+    };
+
+    this.users.unshift(newUser);
+    await this.persist();
     this.notify();
 
     return newUser;

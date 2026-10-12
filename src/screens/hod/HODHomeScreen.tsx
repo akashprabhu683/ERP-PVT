@@ -92,13 +92,6 @@ export const HODHomeScreen: React.FC<HODHomeScreenProps> = ({ onNavigateTo }) =>
       contentContainerStyle={styles.content}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[Colors.primary]} />}
     >
-      {/* Simulation/Mock Data Notice */}
-      <View style={styles.demoNotice}>
-        <Ionicons name="information-circle-outline" size={16} color={Colors.primaryDark} />
-        <Text style={styles.demoNoticeText}>
-          Department Operational Mock State • Department: {currentUser?.departmentName || 'Computer Science & Engineering'}
-        </Text>
-      </View>
 
       {/* Top Department Identity Header */}
       <View style={styles.header}>
@@ -409,6 +402,22 @@ export const HODHomeScreen: React.FC<HODHomeScreenProps> = ({ onNavigateTo }) =>
                 <Ionicons name="chevron-forward" size={18} color={Colors.textMuted} />
               </TouchableOpacity>
 
+              {/* Department Staff Directory */}
+              <TouchableOpacity
+                style={styles.actionTile}
+                onPress={() => onNavigateTo('HODStaff')}
+                activeOpacity={0.7}
+              >
+                <View style={[styles.actionIconBox, { backgroundColor: Colors.presentSoft }]}>
+                  <Ionicons name="people" size={24} color={Colors.presentDark} />
+                </View>
+                <View style={styles.actionInfo}>
+                  <Text style={styles.actionTitle}>Department Staff & Registration</Text>
+                  <Text style={styles.actionSub}>Faculty directory, onboard new faculty & CC assignments</Text>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color={Colors.textMuted} />
+              </TouchableOpacity>
+
               {/* Attendance Reports */}
               <TouchableOpacity
                 style={styles.actionTile}
@@ -431,6 +440,7 @@ export const HODHomeScreen: React.FC<HODHomeScreenProps> = ({ onNavigateTo }) =>
     </ScrollView>
   );
 };
+
 
 const styles = StyleSheet.create({
   container: {

@@ -72,8 +72,12 @@ export const AttendanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   };
 
   useEffect(() => {
-    loadData();
-    googleSheetService.initialize();
+    const init = async () => {
+      await AttendanceStorage.initialize();
+      await googleSheetService.initialize();
+      await loadData();
+    };
+    init();
 
     // Subscribe to Google Sheets sync events
     const unsubSheet = googleSheetService.subscribe((res) => {

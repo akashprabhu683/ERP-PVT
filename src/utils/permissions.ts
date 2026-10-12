@@ -28,6 +28,7 @@ export type ScreenId =
   | 'HODHome'
   | 'AttendanceReviews'
   | 'Classes'
+  | 'HODStaff'
   | 'Timetable'
   | 'Substitution'
   | 'HODReports'
@@ -211,6 +212,12 @@ export const HOD_NAV_ITEMS: NavItemConfig[] = [
     activeIconName: 'person-add',
   },
   {
+    id: 'HODStaff',
+    label: 'Staff',
+    iconName: 'people-outline',
+    activeIconName: 'people',
+  },
+  {
     id: 'Classes',
     label: 'Classes',
     iconName: 'school-outline',
@@ -363,6 +370,7 @@ export const canUserAccessScreen = (user: User | null, screenId: ScreenId): bool
       'HODHome',
       'AttendanceReviews',
       'Classes',
+      'HODStaff',
       'Timetable',
       'Substitution',
       'HODReports',
@@ -396,6 +404,16 @@ export const canUserAccessScreen = (user: User | null, screenId: ScreenId): bool
  */
 export const isActiveClassCoordinator = (user: User | null): boolean => {
   return !!user && user.role === 'FACULTY' && user.isCC === true && !!user.ccClassId;
+};
+
+/**
+ * Check if the user has permission to directly register/onboard new faculty.
+ * Department HODs have direct authority to onboard faculty for their own department.
+ * Super Admin has college-wide onboarding permission.
+ */
+export const canRegisterFaculty = (user: User | null): boolean => {
+  if (!user || user.membershipStatus !== 'APPROVED') return false;
+  return user.role === 'HOD' || user.role === 'SUPERADMIN';
 };
 
 /**
@@ -507,6 +525,11 @@ export const getScreenTitle = (screenId: ScreenId, user: User | null): { title: 
       return {
         title: 'Department Classes',
         subtitle: 'Course batches, sections & faculty allocations',
+      };
+    case 'HODStaff':
+      return {
+        title: 'Department Staff',
+        subtitle: 'Faculty directory, roles & CC assignments',
       };
     case 'Timetable':
       return {

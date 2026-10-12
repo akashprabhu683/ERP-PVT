@@ -4,6 +4,7 @@ import { Colors } from '../../theme/colors';
 
 type BadgeVariant =
   | 'primary'
+  | 'secondary'
   | 'success'
   | 'danger'
   | 'error'

@@ -290,6 +290,17 @@ export const AttendanceListView: React.FC<AttendanceListViewProps> = ({
         renderItem={renderStudentItem}
         contentContainerStyle={styles.listContent}
         keyboardShouldPersistTaps="handled"
+        ListEmptyComponent={
+          <View style={{ alignItems: 'center', justifyContent: 'center', paddingVertical: 48, paddingHorizontal: 24 }}>
+            <Ionicons name="document-text-outline" size={48} color={Colors.textMuted} style={{ marginBottom: 12 }} />
+            <Text style={{ fontSize: 16, fontWeight: '700', color: Colors.text, textAlign: 'center', marginBottom: 6 }}>
+              No Students in this Class
+            </Text>
+            <Text style={{ fontSize: 13, color: Colors.textMuted, textAlign: 'center', lineHeight: 18 }}>
+              No students were found for this section in the linked Google Sheet. Only students registered in the sheet are shown.
+            </Text>
+          </View>
+        }
         ListFooterComponent={
           <View style={styles.listFooter}>
             <View style={styles.footerSummaryCard}>

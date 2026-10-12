@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Student, AcademicYear, SectionItem, Department } from '../types/attendance';
 import { AttendanceStorage } from './attendanceStorage';
 import { INITIAL_DEPARTMENTS } from '../data/seedData';
+import { supabase, isSupabaseConfigured } from '../config/supabase';
 
 export interface GoogleSheetConfig {
   sheetUrl: string;
@@ -579,31 +580,17 @@ class GoogleSheetService {
 
       await AsyncStorage.setItem('@erp_students_map_v1', JSON.stringify(studentsMap));
 
-      // 2. Ensure all allocated sections exist in sections registry
-      const sectionsRaw = await AsyncStorage.getItem('@erp_sections_v1');
-      const sections: SectionItem[] = sectionsRaw ? JSON.parse(sectionsRaw) : [];
-
-      parseResult.allocatedClasses.forEach((cls) => {
-        const secId = `sec-${cls.year}-${cls.departmentCode.toLowerCase()}-${cls.section.toLowerCase()}`;
-        const existingIdx = sections.findIndex((s) => s.id === secId || (s.year === cls.year && s.departmentCode === cls.departmentCode && s.section === cls.section));
-
-        const sectionItem: SectionItem = {
-          id: secId,
-          departmentId: `dept-${cls.departmentCode.toLowerCase()}`,
-          departmentCode: cls.departmentCode,
-          departmentName: cls.departmentName,
-          name: `Section ${cls.section}`,
-          section: cls.section,
-          year: cls.year,
-          studentCount: cls.studentCount,
-        };
-
-        if (existingIdx >= 0) {
-          sections[existingIdx] = { ...sections[existingIdx], studentCount: cls.studentCount };
-        } else {
-          sections.push(sectionItem);
-        }
-      });
+      // 2. Sections registry directly reflects the classes present in the Google Sheet
+      const sections: SectionItem[] = parseResult.allocatedClasses.map((cls) => ({
+        id: `sec-${cls.year}-${cls.departmentCode.toLowerCase()}-${cls.section.toLowerCase()}`,
+        departmentId: `dept-${cls.departmentCode.toLowerCase()}`,
+        departmentCode: cls.departmentCode,
+        departmentName: cls.departmentName,
+        name: `Section ${cls.section}`,
+        section: cls.section,
+        year: cls.year,
+        studentCount: cls.studentCount,
+      }));
 
       await AsyncStorage.setItem('@erp_sections_v1', JSON.stringify(sections));
 
@@ -615,8 +602,57 @@ class GoogleSheetService {
         allocatedClassesCount: parseResult.allocatedClasses.length,
       });
 
+      // 4. Push real students from sheet to Supabase cloud database if configured
+      if (isSupabaseConfigured() && parseResult.validStudents > 0) {
+        try {
+          const DEPT_UUID_MAP: Record<string, string> = {
+            CSE: 'a0000000-0000-0000-0000-000000000001',
+            IT: 'a0000000-0000-0000-0000-000000000002',
+            ECE: 'a0000000-0000-0000-0000-000000000003',
+            EEE: 'a0000000-0000-0000-0000-000000000004',
+            AIML: 'a0000000-0000-0000-0000-000000000005',
+            AIDS: 'a0000000-0000-0000-0000-000000000006',
+            'E&I': 'a0000000-0000-0000-0000-000000000007',
+            MECH: 'a0000000-0000-0000-0000-000000000008',
+            CIVIL: 'a0000000-0000-0000-0000-000000000009',
+            AERO: 'a0000000-0000-0000-0000-000000000010',
+            AERONAUTICAL: 'a0000000-0000-0000-0000-000000000010',
+          };
+
+          const studentRows: any[] = [];
+          const seenReg = new Set<string>();
+
+          parseResult.allocatedClasses.forEach((cls) => {
+            const deptUuid = DEPT_UUID_MAP[cls.departmentCode] || 'a0000000-0000-0000-0000-000000000001';
+            cls.students.forEach((stu) => {
+              if (!seenReg.has(stu.regNo)) {
+                seenReg.add(stu.regNo);
+                studentRows.push({
+                  reg_no: stu.regNo,
+                  full_name: stu.fullName,
+                  department_id: deptUuid,
+                  year: stu.year,
+                  section: stu.section,
+                  email: stu.email,
+                  phone: stu.phone,
+                  parent_phone: stu.parentPhone,
+                  address: stu.address,
+                  avatar_url: stu.avatarUrl,
+                });
+              }
+            });
+          });
+
+          if (studentRows.length > 0) {
+            await supabase.from('students').upsert(studentRows, { onConflict: 'reg_no' });
+          }
+        } catch (supabaseErr) {
+          console.warn('[GoogleSheetService] Error uploading students to Supabase:', supabaseErr);
+        }
+      }
+
       if (fetchError) {
-        parseResult.message = `Loaded ${parseResult.validStudents} students from sheet cache/sample. (${fetchError})`;
+        parseResult.message = `Loaded ${parseResult.validStudents} students from sheet cache. (${fetchError})`;
       }
 
       this.notify(parseResult);

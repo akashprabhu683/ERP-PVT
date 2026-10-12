@@ -79,13 +79,13 @@ export const HODClassStudentsModal: React.FC<HODClassStudentsModalProps> = ({
 
     // Filter tab
     if (filterTab === 'SHORTAGE') {
-      return s.attendancePercentage < 75;
+      return s.totalSessions > 0 && s.attendancePercentage < 75;
     }
     if (filterTab === 'REGULAR') {
-      return s.attendancePercentage >= 75 && s.attendancePercentage < 90;
+      return s.totalSessions === 0 || (s.attendancePercentage >= 75 && s.attendancePercentage < 90);
     }
     if (filterTab === 'EXEMPLARY') {
-      return s.attendancePercentage >= 90;
+      return s.totalSessions > 0 && s.attendancePercentage >= 90;
     }
 
     return true;
@@ -93,11 +93,12 @@ export const HODClassStudentsModal: React.FC<HODClassStudentsModalProps> = ({
 
   // Calculate Metrics
   const totalCount = students.length;
-  const shortageCount = students.filter((s) => s.attendancePercentage < 75).length;
-  const exemplaryCount = students.filter((s) => s.attendancePercentage >= 90).length;
-  const regularCount = students.filter((s) => s.attendancePercentage >= 75 && s.attendancePercentage < 90).length;
-  const avgAttendance = totalCount > 0
-    ? Math.round(students.reduce((acc, s) => acc + s.attendancePercentage, 0) / totalCount)
+  const shortageCount = students.filter((s) => s.totalSessions > 0 && s.attendancePercentage < 75).length;
+  const exemplaryCount = students.filter((s) => s.totalSessions > 0 && s.attendancePercentage >= 90).length;
+  const regularCount = students.filter((s) => s.totalSessions === 0 || (s.attendancePercentage >= 75 && s.attendancePercentage < 90)).length;
+  const studentsWithSessions = students.filter((s) => s.totalSessions > 0);
+  const avgAttendance = studentsWithSessions.length > 0
+    ? Math.round(studentsWithSessions.reduce((acc, s) => acc + s.attendancePercentage, 0) / studentsWithSessions.length)
     : 0;
   const boysCount = students.filter((s) => s.gender === 'Male').length;
   const girlsCount = students.filter((s) => s.gender === 'Female').length;
@@ -294,16 +295,20 @@ export const HODClassStudentsModal: React.FC<HODClassStudentsModalProps> = ({
               showsVerticalScrollIndicator={true}
               renderItem={({ item, index }) => {
                 const isExpanded = expandedStudentId === item.id;
-                const isShortage = item.attendancePercentage < 75;
-                const isExemplary = item.attendancePercentage >= 90;
+                const isShortage = item.totalSessions > 0 && item.attendancePercentage < 75;
+                const isExemplary = item.totalSessions > 0 && item.attendancePercentage >= 90;
 
-                const statusColor = isShortage
+                const statusColor = item.totalSessions === 0
+                  ? Colors.textMuted
+                  : isShortage
                   ? Colors.absentDark
                   : isExemplary
                   ? Colors.presentDark
                   : Colors.primaryLight;
 
-                const statusBg = isShortage
+                const statusBg = item.totalSessions === 0
+                  ? Colors.surfaceSubtle
+                  : isShortage
                   ? Colors.absentSoft
                   : isExemplary
                   ? Colors.presentSoft
@@ -366,7 +371,7 @@ export const HODClassStudentsModal: React.FC<HODClassStudentsModalProps> = ({
                       <View style={styles.percentageColumn}>
                         <View style={[styles.percentBadge, { backgroundColor: statusBg }]}>
                           <Text style={[styles.percentText, { color: statusColor }]}>
-                            {item.attendancePercentage}%
+                            {item.totalSessions > 0 ? `${item.attendancePercentage}%` : '—'}
                           </Text>
                         </View>
                         <Ionicons
