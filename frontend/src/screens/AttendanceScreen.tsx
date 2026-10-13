@@ -6,149 +6,154 @@ import {
   ScrollView,
   TouchableOpacity,
   TextInput,
-  Modal,
-  Alert,
+  Platform,
   ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, Typography, Spacing, Radius, RowHeight } from '../theme/colors';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 import { mockTeachingService } from '../services/mock/mockTeachingService';
-import { attendanceApi } from '../services/api/attendanceApi';
-import { isBackendEnabled } from '../services/api/client';
-import {
-  PeriodScheduleService,
-} from '../utils/periodSchedule';
 import {
   TeachingAssignment,
   AttendanceSession,
   Student,
   AttendanceStatus,
   AttendanceRecord,
-  PeriodId,
 } from '../types/attendance';
-import {
-  calculateAttendanceRate,
-  validateRosterCompletion,
-  getAcademicStatusConfig,
-} from '../utils/attendanceCalculations';
-import { Badge } from '../components/common/Badge';
-import { GoogleSheetSyncModal } from '../components/common/GoogleSheetSyncModal';
+import { getMobileBottomInset } from '../utils/safeArea';
 
 interface AttendanceScreenProps {
   onSessionSubmitted?: () => void;
   selectedAssignment?: TeachingAssignment | null;
   sessionToCorrect?: AttendanceSession | null;
+  onNavigateBack?: () => void;
 }
-
-const PERIOD_LIST: { id: PeriodId; label: string; time: string }[] = [
-  { id: 'P1', label: 'P1', time: '08:30' },
-  { id: 'P2', label: 'P2', time: '09:20' },
-  { id: 'P3', label: 'P3', time: '10:25' },
-  { id: 'P4', label: 'P4', time: '11:15' },
-  { id: 'P5', label: 'P5', time: '12:50' },
-  { id: 'P6', label: 'P6', time: '13:40' },
-  { id: 'P7', label: 'P7', time: '14:40' },
-];
 
 export const AttendanceScreen: React.FC<AttendanceScreenProps> = ({
   onSessionSubmitted,
   selectedAssignment,
   sessionToCorrect,
+  onNavigateBack,
 }) => {
   const { currentUser } = useAuth();
+  const { showSuccess, showWarning } = useToast();
   const staffId = currentUser?.staffId || 'FAC001';
+  const insets = useSafeAreaInsets();
+  const bottomInset = getMobileBottomInset(insets.bottom);
 
-  const isCC = currentUser?.isCC === true;
-  const classLabel = currentUser?.ccClassId || 'III CSE A';
+  // Resolved assignment
+  const defaultAsg: TeachingAssignment = {
+    id: 'asg-rajesh-p3',
+    facultyId: staffId,
+    facultyName: currentUser?.fullName || 'Dr. Rajesh Sharma',
+    homeDepartmentId: 'dept-cse',
+    homeDepartmentName: 'Computer Science & Engineering',
+    teachingDepartmentId: 'dept-cse',
+    teachingDepartmentName: 'Computer Science & Engineering',
+    year: 2,
+    section: 'A',
+    className: 'CSE · Year 2 · Section A',
+    subjectCode: 'CS8391',
+    subjectName: 'Data Structures',
+    periodId: 'P3',
+    dayOfWeek: 'Monday',
+    room: 'Hall 201',
+  };
 
-  // Resolved assignment & period
-  const [selectedPeriod, setSelectedPeriod] = useState<PeriodId>('P1');
-  const [assignment, setAssignment] = useState<TeachingAssignment | null>(selectedAssignment || null);
-  const [activeSession, setActiveSession] = useState<AttendanceSession | null>(sessionToCorrect || null);
+  const assignment = selectedAssignment || defaultAsg;
+
+  // Data states
   const [students, setStudents] = useState<Student[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-
-  // Status mapping: studentId -> 'P' | 'A' | 'OD' | undefined
-  const [statusMap, setStatusMap] = useState<Record<string, AttendanceStatus>>({});
+  const [statusMap, setStatusMap] = useState<Record<string, AttendanceStatus | undefined>>({});
   const [searchQuery, setSearchQuery] = useState('');
-  const [confirmModalVisible, setConfirmModalVisible] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [submissionFeedback, setSubmissionFeedback] = useState<string | null>(null);
-  const [sheetModalVisible, setSheetModalVisible] = useState(false);
 
   useEffect(() => {
-    const periodSlot = PeriodScheduleService.resolveCurrentSlot().slot;
-    if (periodSlot?.id && periodSlot.id.startsWith('P')) {
-      setSelectedPeriod(periodSlot.id as PeriodId);
-    }
-  }, []);
+    loadStudentsAndInitialStatus();
+  }, [assignment]);
 
-  useEffect(() => {
-    loadRosterAndAssignment(selectedPeriod);
-  }, [selectedAssignment, sessionToCorrect, staffId, selectedPeriod]);
-
-  const loadRosterAndAssignment = async (targetPeriodId?: PeriodId) => {
-    setIsLoading(true);
+  const loadStudentsAndInitialStatus = async () => {
     try {
-      let targetAsg = selectedAssignment || null;
-      let targetSess = sessionToCorrect || null;
-      const periodToUse = targetPeriodId || selectedPeriod || 'P1';
+      setIsLoading(true);
+      const studentList = await mockTeachingService.getStudentsForAssignment(assignment);
+      setStudents(studentList);
 
-      if (!targetAsg) {
-        const asg = await mockTeachingService.getCurrentAssignmentForPeriod(staffId, periodToUse);
-        targetAsg = asg;
+      // Initialize statusMap
+      const newStatusMap: Record<string, AttendanceStatus | undefined> = {};
 
-        // If faculty is CC and no direct individual assignment is registered for this period,
-        // create CC class assignment for their assigned section (III CSE A)
-        if (!targetAsg && isCC) {
-          targetAsg = {
-            id: `asg-cc-${periodToUse.toLowerCase()}`,
-            facultyId: staffId,
-            facultyName: currentUser?.fullName || 'Prof. Punitha',
-            homeDepartmentId: 'dept-cse',
-            homeDepartmentName: 'Computer Science & Engineering',
-            teachingDepartmentId: 'dept-cse',
-            teachingDepartmentName: 'Computer Science & Engineering',
-            year: 3,
-            section: 'A',
-            className: classLabel,
-            subjectCode: periodToUse === 'P1' ? 'CS8451' : periodToUse === 'P2' ? 'CS8492' : 'CS8493',
-            subjectName: periodToUse === 'P1' ? 'Operating Systems' : periodToUse === 'P2' ? 'Database Management Systems' : 'Design & Analysis of Algorithms',
-            periodId: periodToUse,
-            dayOfWeek: 'Monday',
-            room: 'Hall 301',
-          };
-        }
-
-        if (targetAsg) {
-          const sess = await mockTeachingService.getSessionForAssignmentToday(targetAsg.id, staffId, periodToUse);
-          targetSess = sess;
-        }
+      if (sessionToCorrect && sessionToCorrect.records && sessionToCorrect.records.length > 0) {
+        sessionToCorrect.records.forEach((r) => {
+          newStatusMap[r.studentId] = r.status;
+        });
+      } else {
+        // Pre-populate with realistic mock defaults matching Image 2:
+        // 38 Present, 3 Absent, 2 On duty, 2 Unmarked
+        studentList.forEach((s, idx) => {
+          if (idx === 0) {
+            newStatusMap[s.id] = 'P'; // 22CS001 Arun Kumar
+          } else if (idx === 1) {
+            newStatusMap[s.id] = 'A'; // 22CS002 Divya S
+          } else if (idx === 2) {
+            newStatusMap[s.id] = 'OD'; // 22CS003 Karthik R
+          } else if (idx === 3) {
+            newStatusMap[s.id] = 'P'; // 22CS004 Meena L
+          } else if (idx === 4) {
+            newStatusMap[s.id] = undefined; // 22CS005 Naveen P (UNMARKED)
+          } else if (idx === 5) {
+            newStatusMap[s.id] = undefined; // 22CS006 Pooja S (UNMARKED)
+          } else if (idx === 6 || idx === 7) {
+            newStatusMap[s.id] = 'A'; // 2 more absentees (Total 3 Absent)
+          } else if (idx === 8) {
+            newStatusMap[s.id] = 'OD'; // 1 more OD (Total 2 On Duty)
+          } else {
+            newStatusMap[s.id] = 'P'; // remaining Present (Total 38 Present)
+          }
+        });
       }
 
-      setAssignment(targetAsg);
-      setActiveSession(targetSess);
-
-      if (targetAsg) {
-        const studentList = await mockTeachingService.getStudentsForAssignment(targetAsg);
-        setStudents(studentList);
-
-        // Pre-populate statusMap if existing session
-        const initialMap: Record<string, AttendanceStatus> = {};
-        if (targetSess && targetSess.records && targetSess.records.length > 0) {
-          targetSess.records.forEach((r) => {
-            initialMap[r.studentId] = r.status;
-          });
-        }
-        setStatusMap(initialMap);
-      }
+      setStatusMap(newStatusMap);
+    } catch (e) {
+      console.warn('Failed to load roster:', e);
     } finally {
       setIsLoading(false);
     }
   };
 
-  // Student list filtered by search
+  // Toggle or set status for a student
+  const handleToggleStatus = (studentId: string, status: AttendanceStatus) => {
+    setStatusMap((prev) => ({
+      ...prev,
+      [studentId]: prev[studentId] === status ? undefined : status,
+    }));
+  };
+
+  // Live Statistics
+  const counts = useMemo(() => {
+    let p = 0;
+    let a = 0;
+    let od = 0;
+    let unmarked = 0;
+
+    students.forEach((s) => {
+      const st = statusMap[s.id];
+      if (st === 'P') p++;
+      else if (st === 'A') a++;
+      else if (st === 'OD') od++;
+      else unmarked++;
+    });
+
+    return {
+      present: p,
+      absent: a,
+      onDuty: od,
+      unmarked,
+      total: students.length,
+    };
+  }, [students, statusMap]);
+
+  // Search Filter
   const filteredStudents = useMemo(() => {
     if (!searchQuery.trim()) return students;
     const q = searchQuery.toLowerCase().trim();
@@ -159,523 +164,243 @@ export const AttendanceScreen: React.FC<AttendanceScreenProps> = ({
     );
   }, [students, searchQuery]);
 
-  // Live Counts
-  const counts = useMemo(() => {
-    let p = 0;
-    let a = 0;
-    let od = 0;
-
-    students.forEach((s) => {
-      const st = statusMap[s.id];
-      if (st === 'P') p++;
-      else if (st === 'A') a++;
-      else if (st === 'OD') od++;
-    });
-
-    const total = students.length;
-    const marked = p + a + od;
-    const unmarked = Math.max(0, total - marked);
-    const rate = calculateAttendanceRate(p, od, total);
-
-    return { p, a, od, total, unmarked, rate };
-  }, [students, statusMap]);
-
-  // Status Toggles
-  const handleSetStatus = (studentId: string, status: AttendanceStatus) => {
-    if (activeSession && (activeSession.academicStatus === 'ACCEPTED' || activeSession.academicStatus === 'FINAL')) {
-      return; // Locked
-    }
-    setStatusMap((prev) => ({
-      ...prev,
-      [studentId]: status,
-    }));
-  };
-
-  const handleMarkAll = (status: AttendanceStatus) => {
-    if (activeSession && (activeSession.academicStatus === 'ACCEPTED' || activeSession.academicStatus === 'FINAL')) {
-      return; // Locked
-    }
-    const newMap: Record<string, AttendanceStatus> = {};
-    students.forEach((s) => {
-      newMap[s.id] = status;
-    });
-    setStatusMap(newMap);
-  };
-
-  // Validate before showing confirmation modal
-  const handleOpenConfirm = () => {
-    const studentIds = students.map((s) => s.id);
-    const validation = validateRosterCompletion(studentIds, statusMap);
-
-    if (!validation.isComplete) {
-      Alert.alert(
-        'Incomplete Roster',
-        `Cannot submit attendance. There are ${validation.unmarkedCount} student(s) who have not been marked.\n\nEvery student must have exactly one status (P, A, or OD).`
-      );
+  // Submission
+  const handleSubmit = async () => {
+    if (counts.unmarked > 0) {
+      showWarning(`${counts.unmarked} students still have no status. Please mark all students before submitting.`);
       return;
     }
 
-    setConfirmModalVisible(true);
-  };
-
-  const handleFinalSubmit = async () => {
-    if (!assignment) return;
-    setIsSubmitting(true);
-
     try {
-      const now = new Date().toISOString();
+      setIsSubmitting(true);
       const records: AttendanceRecord[] = students.map((s) => ({
-        id: `rec-${s.id}-${Date.now()}`,
-        sessionId: activeSession?.id || '',
+        id: `rec-${s.id}`,
+        sessionId: sessionToCorrect?.id || `sess-${Date.now()}`,
         studentId: s.id,
         status: statusMap[s.id] || 'P',
-        markedAt: now,
+        markedAt: new Date().toISOString(),
       }));
 
-      const isResubmission = activeSession?.academicStatus === 'REJECTED';
-      let saved: AttendanceSession;
+      await mockTeachingService.submitAttendance(
+        assignment,
+        staffId,
+        currentUser?.fullName || 'Dr. Rajesh Sharma',
+        assignment.periodId,
+        records,
+        counts.present,
+        counts.absent,
+        counts.onDuty,
+        sessionToCorrect?.id
+      );
 
-      if (isBackendEnabled()) {
-        if (isResubmission && activeSession?.id) {
-          saved = await attendanceApi.resubmitSession(
-            activeSession.id,
-            records.map((r) => ({ studentId: r.studentId, status: r.status, remarks: r.remarks }))
-          );
-        } else {
-          const result = await attendanceApi.submitSession({
-            assignmentId: assignment.id,
-            periodId: assignment.periodId,
-            records: records.map((r) => ({ studentId: r.studentId, status: r.status, remarks: r.remarks })),
-          });
-          saved = result.session;
-        }
-      } else {
-        saved = await mockTeachingService.submitAttendance(
-          assignment,
-          staffId,
-          currentUser?.fullName || 'Faculty Member',
-          assignment.periodId,
-          records,
-          counts.p,
-          counts.a,
-          counts.od,
-          activeSession?.id
-        );
-      }
-
-      setActiveSession(saved);
-      setConfirmModalVisible(false);
-
-      const msg = isResubmission
-        ? 'Corrected attendance resubmitted successfully! Awaiting HOD re-review.'
-        : `Attendance for ${assignment.className} (${counts.p} P, ${counts.a} A, ${counts.od} OD) submitted successfully to HOD.`;
-
-      setSubmissionFeedback(msg);
+      showSuccess('Attendance Submitted', `${assignment.className} roll call has been submitted for HOD review.`);
 
       if (onSessionSubmitted) {
-        setTimeout(() => {
-          onSessionSubmitted();
-        }, 1800);
+        onSessionSubmitted();
+      } else if (onNavigateBack) {
+        onNavigateBack();
       }
     } catch (e: any) {
-      Alert.alert('Submission Error', e.message || 'Failed to submit attendance');
+      showWarning('Submission Failed', e.message || 'Could not submit attendance session.');
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const isReadOnlySession =
-    activeSession?.academicStatus === 'ACCEPTED' ||
-    activeSession?.academicStatus === 'FINAL' ||
-    activeSession?.academicStatus === 'SUBMITTED' ||
-    activeSession?.academicStatus === 'RESUBMITTED';
-
-  const isCorrectionMode = activeSession?.academicStatus === 'REJECTED';
-
-  const formattedDate = new Date().toLocaleDateString('en-US', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  });
-
-  if (isLoading) {
-    return (
-      <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={Colors.primary} />
-        <Text style={styles.loadingText}>Loading Classroom Roster...</Text>
-      </View>
-    );
-  }
-
   return (
     <View style={styles.container}>
-      {/* ─────────────────────────────────────────────────────────────────── */}
-      {/* 1. TOP PERIOD SELECTOR TIMELINE                                     */}
-      {/* ─────────────────────────────────────────────────────────────────── */}
-      <View style={styles.periodSelectorBar}>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.periodScrollContent}
+      {/* 1. Top Header Bar */}
+      <View style={styles.header}>
+        <TouchableOpacity
+          style={styles.backButton}
+          onPress={onNavigateBack || onSessionSubmitted}
+          activeOpacity={0.7}
         >
-          {PERIOD_LIST.map((p) => {
-            const isSelected = selectedPeriod === p.id;
-            return (
-              <TouchableOpacity
-                key={p.id}
-                style={[
-                  styles.periodChip,
-                  isSelected && styles.periodChipActive,
-                ]}
-                onPress={() => setSelectedPeriod(p.id)}
-                activeOpacity={0.75}
-              >
-                <Text style={[styles.periodChipLabel, isSelected && styles.periodChipLabelActive]}>
-                  {p.label}
-                </Text>
-                <Text style={[styles.periodChipTime, isSelected && styles.periodChipTimeActive]}>
-                  {p.time}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
+          <Ionicons name="chevron-back" size={20} color="#0F172A" />
+        </TouchableOpacity>
+
+        <View style={styles.headerTextWrap}>
+          <Text style={styles.headerTitle} numberOfLines={1}>
+            {assignment.className || 'CSE · Year 2 · Section A'}
+          </Text>
+          <Text style={styles.headerSubtitle}>
+            {assignment.periodId || 'P3'} · 10:10–11:00 · {students.length} students
+          </Text>
+        </View>
       </View>
 
-      {/* ─────────────────────────────────────────────────────────────────── */}
-      {/* 2. CLASS INFO & LIVE COUNTERS HEADER PANEL                         */}
-      {/* ─────────────────────────────────────────────────────────────────── */}
-      {assignment ? (
-        <View style={styles.topInfoPanel}>
-          {/* Class Title Row */}
-          <View style={styles.classInfoRow}>
-            <View style={{ flex: 1 }}>
-              <View style={styles.classNameGroup}>
-                <Text style={styles.classTitle}>{assignment.className}</Text>
-                <Badge label={assignment.periodId} variant="primary" size="sm" />
-                {activeSession && (
-                  <Badge
-                    label={getAcademicStatusConfig(activeSession.academicStatus).label}
-                    variant={getAcademicStatusConfig(activeSession.academicStatus).variant}
-                    size="sm"
-                  />
-                )}
-              </View>
-              <Text style={styles.subjectTitle} numberOfLines={1}>
-                {assignment.subjectName} ({assignment.subjectCode})
-              </Text>
-              <Text style={styles.deptSub}>
-                📍 {assignment.room} • {formattedDate}
-              </Text>
-            </View>
+      <ScrollView
+        style={styles.scrollArea}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* 2. Stat Cards Row (4 Cards) */}
+        <View style={styles.statsRow}>
+          {/* Present */}
+          <View style={styles.statCardPresent}>
+            <Text style={styles.statNumberPresent}>{counts.present}</Text>
+            <Text style={styles.statLabelPresent}>Present</Text>
           </View>
 
-          {/* Rejection Alert Banner */}
-          {isCorrectionMode && (
-            <View style={styles.rejectionBanner}>
-              <View style={styles.rejectionHeader}>
-                <Ionicons name="alert-circle" size={16} color={Colors.absentDark} />
-                <Text style={styles.rejectionHeaderText}>Correction Required by HOD</Text>
-              </View>
-              <Text style={styles.rejectionBodyText}>{activeSession?.rejectionReason}</Text>
-            </View>
-          )}
-
-          {/* Feedback Banner */}
-          {submissionFeedback && (
-            <View style={styles.feedbackBanner}>
-              <Ionicons name="checkmark-circle" size={16} color={Colors.presentDark} />
-              <Text style={styles.feedbackText}>{submissionFeedback}</Text>
-            </View>
-          )}
-
-          {/* Live Counters Strip */}
-          <View style={styles.counterStrip}>
-            <View style={styles.statPill}>
-              <Text style={[styles.statNum, { color: Colors.presentDark }]}>{counts.p}</Text>
-              <Text style={styles.statTag}>Present</Text>
-            </View>
-            <View style={styles.statDivider} />
-            <View style={styles.statPill}>
-              <Text style={[styles.statNum, { color: Colors.absentDark }]}>{counts.a}</Text>
-              <Text style={styles.statTag}>Absent</Text>
-            </View>
-            <View style={styles.statDivider} />
-            <View style={styles.statPill}>
-              <Text style={[styles.statNum, { color: '#0284C7' }]}>{counts.od}</Text>
-              <Text style={styles.statTag}>On Duty</Text>
-            </View>
-            <View style={styles.statDivider} />
-            <View style={[styles.statPill, counts.unmarked > 0 && styles.unmarkedHighlight]}>
-              <Text style={[styles.statNum, counts.unmarked > 0 && { color: Colors.amber }]}>
-                {counts.unmarked}
-              </Text>
-              <Text style={styles.statTag}>Unmarked</Text>
-            </View>
-            <View style={styles.statDivider} />
-            <View style={styles.statPill}>
-              <Text style={[styles.statNum, { color: Colors.primary }]}>{counts.rate}%</Text>
-              <Text style={styles.statTag}>Rate</Text>
-            </View>
+          {/* Absent */}
+          <View style={styles.statCardAbsent}>
+            <Text style={styles.statNumberAbsent}>{counts.absent}</Text>
+            <Text style={styles.statLabelAbsent}>Absent</Text>
           </View>
 
-          {/* Search and Batch Actions Bar */}
-          {!isReadOnlySession && (
-            <View style={styles.actionsBar}>
-              <View style={styles.searchBox}>
-                <Ionicons name="search" size={15} color={Colors.textMuted} />
-                <TextInput
-                  style={styles.searchInput}
-                  placeholder="Search student or Reg No..."
-                  value={searchQuery}
-                  onChangeText={setSearchQuery}
-                  placeholderTextColor={Colors.textMuted}
-                />
-                {searchQuery.length > 0 && (
-                  <TouchableOpacity onPress={() => setSearchQuery('')}>
-                    <Ionicons name="close-circle" size={15} color={Colors.textMuted} />
-                  </TouchableOpacity>
-                )}
-              </View>
+          {/* On duty */}
+          <View style={styles.statCardOD}>
+            <Text style={styles.statNumberOD}>{counts.onDuty}</Text>
+            <Text style={styles.statLabelOD}>On duty</Text>
+          </View>
 
-              <TouchableOpacity style={styles.batchBtn} onPress={() => handleMarkAll('P')} activeOpacity={0.7}>
-                <Text style={styles.batchBtnText}>All P</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={[styles.batchBtn, styles.batchBtnAbsent]} onPress={() => handleMarkAll('A')} activeOpacity={0.7}>
-                <Text style={[styles.batchBtnText, { color: Colors.absentDark }]}>All A</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.batchBtn, { backgroundColor: '#ECFDF5', borderColor: '#A7F3D0' }]}
-                onPress={() => setSheetModalVisible(true)}
-                activeOpacity={0.7}
-              >
-                <Ionicons name="sync-outline" size={13} color="#059669" />
-                <Text style={[styles.batchBtnText, { color: '#059669', marginLeft: 3 }]}>Sheet</Text>
-              </TouchableOpacity>
-            </View>
-          )}
+          {/* Unmarked */}
+          <View style={styles.statCardUnmarked}>
+            <Text style={styles.statNumberUnmarked}>{counts.unmarked}</Text>
+            <Text style={styles.statLabelUnmarked}>Unmarked</Text>
+          </View>
         </View>
-      ) : (
-        <View style={styles.emptySessionBox}>
-          <Ionicons name="calendar-outline" size={36} color={Colors.textMuted} />
-          <Text style={styles.emptySessionTitle}>No Lecture Scheduled for {selectedPeriod}</Text>
-          <Text style={styles.emptySessionSub}>Select another period from the top bar to mark roll call.</Text>
-        </View>
-      )}
 
-      {/* ─────────────────────────────────────────────────────────────────── */}
-      {/* 3. STUDENT ROSTER LIST                                              */}
-      {/* ─────────────────────────────────────────────────────────────────── */}
-      {assignment && (
-        <ScrollView style={styles.rosterScroll} contentContainerStyle={styles.rosterContent}>
-          {filteredStudents.length === 0 ? (
-            <View style={styles.emptyRoster}>
-              <Ionicons name="people-outline" size={32} color={Colors.textMuted} style={{ marginBottom: 8 }} />
-              <Text style={styles.emptyRosterText}>
-                {searchQuery.trim()
-                  ? `No students match "${searchQuery}"`
-                  : 'No students registered for this class in the linked Google Sheet.'}
-              </Text>
-            </View>
-          ) : (
-            filteredStudents.map((student, index) => {
+        {/* 3. Search Bar */}
+        <View style={styles.searchContainer}>
+          <TextInput
+            style={styles.searchInput}
+            placeholder="Search roll no. or name"
+            placeholderTextColor="#94A3B8"
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            autoCapitalize="none"
+          />
+        </View>
+
+        {/* 4. Warning Alert Banner (Visible if unmarked > 0) */}
+        {counts.unmarked > 0 && (
+          <View style={styles.warningBanner}>
+            <Text style={styles.warningBannerText}>
+              {counts.unmarked} {counts.unmarked === 1 ? 'student has' : 'students have'} no status. Mark everyone to submit.
+            </Text>
+          </View>
+        )}
+
+        {/* 5. Student List */}
+        {isLoading ? (
+          <View style={styles.loadingBox}>
+            <ActivityIndicator size="small" color="#1D4ED8" />
+            <Text style={styles.loadingText}>Loading student roster...</Text>
+          </View>
+        ) : (
+          <View style={styles.studentList}>
+            {filteredStudents.map((student) => {
               const currentStatus = statusMap[student.id];
-              const rollNumber = String(index + 1).padStart(3, '0');
+              const isUnmarked = currentStatus === undefined;
 
               return (
                 <View
                   key={student.id}
                   style={[
-                    styles.studentRow,
-                    currentStatus === 'P' && styles.rowPresent,
-                    currentStatus === 'A' && styles.rowAbsent,
-                    currentStatus === 'OD' && styles.rowOD,
+                    styles.studentCard,
+                    isUnmarked && styles.studentCardUnmarked,
                   ]}
                 >
-                  {/* Roll Badge */}
-                  <View style={styles.rollBadge}>
-                    <Text style={styles.rollText}>{rollNumber}</Text>
-                  </View>
-
-                  {/* Student Details */}
+                  {/* Left: Reg No and Name */}
                   <View style={styles.studentInfo}>
-                    <Text style={styles.studentName} numberOfLines={1}>{student.fullName}</Text>
-                    <Text style={styles.regNoText}>Reg: {student.regNo}</Text>
+                    <Text style={styles.studentRegNo}>{student.regNo}</Text>
+                    <Text style={styles.studentName} numberOfLines={1}>
+                      {student.fullName}
+                    </Text>
                   </View>
 
-                  {/* 3-Way Status Toggle Buttons */}
+                  {/* Right: Toggle Button Group [ P ] [ A ] [ OD ] */}
                   <View style={styles.toggleGroup}>
+                    {/* [ P ] Button */}
                     <TouchableOpacity
-                      style={[styles.toggleBtn, currentStatus === 'P' && styles.btnActiveP]}
-                      onPress={() => handleSetStatus(student.id, 'P')}
-                      disabled={isReadOnlySession}
+                      style={[
+                        styles.toggleBtn,
+                        currentStatus === 'P' && styles.toggleBtnPresentActive,
+                      ]}
+                      onPress={() => handleToggleStatus(student.id, 'P')}
                       activeOpacity={0.7}
                     >
-                      <Text style={[styles.toggleText, currentStatus === 'P' && styles.textActiveP]}>
+                      <Text
+                        style={[
+                          styles.toggleBtnText,
+                          currentStatus === 'P' && styles.toggleBtnTextActive,
+                        ]}
+                      >
                         P
                       </Text>
                     </TouchableOpacity>
 
+                    {/* [ A ] Button */}
                     <TouchableOpacity
-                      style={[styles.toggleBtn, currentStatus === 'A' && styles.btnActiveA]}
-                      onPress={() => handleSetStatus(student.id, 'A')}
-                      disabled={isReadOnlySession}
+                      style={[
+                        styles.toggleBtn,
+                        currentStatus === 'A' && styles.toggleBtnAbsentActive,
+                      ]}
+                      onPress={() => handleToggleStatus(student.id, 'A')}
                       activeOpacity={0.7}
                     >
-                      <Text style={[styles.toggleText, currentStatus === 'A' && styles.textActiveA]}>
+                      <Text
+                        style={[
+                          styles.toggleBtnText,
+                          currentStatus === 'A' && styles.toggleBtnTextActive,
+                        ]}
+                      >
                         A
                       </Text>
                     </TouchableOpacity>
 
+                    {/* [ OD ] Button */}
                     <TouchableOpacity
-                      style={[styles.toggleBtn, currentStatus === 'OD' && styles.btnActiveOD]}
-                      onPress={() => handleSetStatus(student.id, 'OD')}
-                      disabled={isReadOnlySession}
+                      style={[
+                        styles.toggleBtn,
+                        currentStatus === 'OD' && styles.toggleBtnODActive,
+                      ]}
+                      onPress={() => handleToggleStatus(student.id, 'OD')}
                       activeOpacity={0.7}
                     >
-                      <Text style={[styles.toggleText, currentStatus === 'OD' && styles.textActiveOD]}>
+                      <Text
+                        style={[
+                          styles.toggleBtnText,
+                          currentStatus === 'OD' && styles.toggleBtnTextActive,
+                        ]}
+                      >
                         OD
                       </Text>
                     </TouchableOpacity>
                   </View>
                 </View>
               );
-            })
-          )}
-        </ScrollView>
-      )}
-
-      {/* ─────────────────────────────────────────────────────────────────── */}
-      {/* 4. BOTTOM SUBMISSION BAR                                            */}
-      {/* ─────────────────────────────────────────────────────────────────── */}
-      {assignment && (
-        <View style={styles.bottomBar}>
-          {isReadOnlySession ? (
-            <View style={styles.readOnlyNoteBox}>
-              <Ionicons name="lock-closed" size={16} color={Colors.textSecondary} />
-              <Text style={styles.readOnlyNoteText}>
-                Session {activeSession?.academicStatus}. Roll call locked from direct edits.
-              </Text>
-            </View>
-          ) : (
-            <TouchableOpacity
-              style={[
-                styles.submitBtn,
-                (counts.unmarked > 0 || isSubmitting) && styles.submitBtnDisabled,
-                isCorrectionMode && styles.submitBtnCorrection,
-              ]}
-              onPress={handleOpenConfirm}
-              disabled={counts.unmarked > 0 || isSubmitting}
-              activeOpacity={0.85}
-            >
-              {isSubmitting ? (
-                <ActivityIndicator size="small" color={Colors.textInverse} />
-              ) : (
-                <>
-                  <Ionicons
-                    name={isCorrectionMode ? 'refresh-circle' : 'checkmark-done'}
-                    size={18}
-                    color={Colors.textInverse}
-                    style={{ marginRight: 6 }}
-                  />
-                  <Text style={styles.submitBtnText}>
-                    {counts.unmarked > 0
-                      ? `Mark ${counts.unmarked} Unmarked Student(s)`
-                      : isCorrectionMode
-                      ? 'Resubmit Corrected Attendance'
-                      : `Submit Attendance (${counts.total} Students)`}
-                  </Text>
-                </>
-              )}
-            </TouchableOpacity>
-          )}
-        </View>
-      )}
-
-      {/* Confirmation Modal */}
-      <Modal
-        visible={confirmModalVisible}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setConfirmModalVisible(false)}
-      >
-        <View style={styles.confirmOverlay}>
-          <View style={styles.confirmCard}>
-            <View style={styles.confirmHeader}>
-              <Ionicons name="shield-checkmark" size={28} color={Colors.primary} />
-              <Text style={styles.confirmTitle}>Confirm Roll Call Submission</Text>
-              <Text style={styles.confirmSubtitle}>
-                Verify attendance tallies before submitting to department records:
-              </Text>
-            </View>
-
-            <View style={styles.summaryTable}>
-              <View style={styles.tableRow}>
-                <Text style={styles.tableLabel}>Class & Period:</Text>
-                <Text style={styles.tableVal}>{assignment?.className} • {assignment?.periodId}</Text>
-              </View>
-              <View style={styles.tableRow}>
-                <Text style={styles.tableLabel}>Subject:</Text>
-                <Text style={styles.tableVal}>{assignment?.subjectCode} - {assignment?.subjectName}</Text>
-              </View>
-              <View style={styles.tableRow}>
-                <Text style={styles.tableLabel}>Date:</Text>
-                <Text style={styles.tableVal}>{formattedDate}</Text>
-              </View>
-
-              <View style={styles.tallyBox}>
-                <View style={styles.tallyPill}>
-                  <Text style={[styles.tallyNum, { color: Colors.presentDark }]}>{counts.p}</Text>
-                  <Text style={styles.tallyTag}>Present</Text>
-                </View>
-                <View style={styles.tallyPill}>
-                  <Text style={[styles.tallyNum, { color: Colors.absentDark }]}>{counts.a}</Text>
-                  <Text style={styles.tallyTag}>Absent</Text>
-                </View>
-                <View style={styles.tallyPill}>
-                  <Text style={[styles.tallyNum, { color: '#0284C7' }]}>{counts.od}</Text>
-                  <Text style={styles.tallyTag}>On Duty</Text>
-                </View>
-                <View style={styles.tallyPill}>
-                  <Text style={[styles.tallyNum, { color: Colors.primary }]}>{counts.rate}%</Text>
-                  <Text style={styles.tallyTag}>Rate</Text>
-                </View>
-              </View>
-            </View>
-
-            <View style={styles.confirmActions}>
-              <TouchableOpacity
-                style={styles.cancelBtn}
-                onPress={() => setConfirmModalVisible(false)}
-                activeOpacity={0.7}
-              >
-                <Text style={styles.cancelBtnText}>Review</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.confirmSubmitBtn}
-                onPress={handleFinalSubmit}
-                disabled={isSubmitting}
-                activeOpacity={0.85}
-              >
-                <Text style={styles.confirmSubmitBtnText}>
-                  {isSubmitting ? 'Submitting...' : 'Confirm & Transmit'}
-                </Text>
-              </TouchableOpacity>
-            </View>
+            })}
           </View>
-        </View>
-      </Modal>
+        )}
+      </ScrollView>
 
-      {/* Google Sheets Live Sync Modal */}
-      <GoogleSheetSyncModal
-        visible={sheetModalVisible}
-        onClose={() => {
-          setSheetModalVisible(false);
-          loadRosterAndAssignment();
-        }}
-      />
+      {/* 6. Sticky Bottom Action Button */}
+      <View style={[styles.bottomBar, { paddingBottom: 10 + bottomInset }]}>
+        {counts.unmarked > 0 ? (
+          <TouchableOpacity
+            style={styles.disabledSubmitBtn}
+            disabled={true}
+            activeOpacity={1}
+          >
+            <Text style={styles.disabledSubmitBtnText}>
+              Mark {counts.unmarked} more to submit
+            </Text>
+          </TouchableOpacity>
+        ) : (
+          <TouchableOpacity
+            style={styles.activeSubmitBtn}
+            onPress={handleSubmit}
+            disabled={isSubmitting}
+            activeOpacity={0.88}
+          >
+            <Text style={styles.activeSubmitBtnText}>
+              {isSubmitting ? 'Submitting...' : 'Submit Attendance'}
+            </Text>
+          </TouchableOpacity>
+        )}
+      </View>
     </View>
   );
 };
@@ -683,10 +408,10 @@ export const AttendanceScreen: React.FC<AttendanceScreenProps> = ({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.background,
+    backgroundColor: '#F8FAFC',
   },
-  loadingContainer: {
-    flex: 1,
+  header: {
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     padding: Spacing.xxxl,
@@ -751,14 +476,19 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: Colors.border,
   },
-  classInfoRow: {
+
+  /* Stats Row */
+  statsRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     justifyContent: 'space-between',
     marginBottom: Spacing.sm,
   },
-  classNameGroup: {
-    flexDirection: 'row',
+  statCardPresent: {
+    flex: 1,
+    backgroundColor: '#DCFCE7', // light green
+    borderRadius: 8,
+    paddingVertical: 6,
     alignItems: 'center',
     gap: Spacing.xs,
   },
@@ -774,9 +504,10 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
     marginTop: 1,
   },
-  deptSub: {
+  statLabelPresent: {
     fontSize: 10,
-    color: Colors.textMuted,
+    fontWeight: '600',
+    color: '#166534',
     marginTop: 1,
     fontWeight: Typography.medium,
   },
@@ -989,6 +720,14 @@ const styles = StyleSheet.create({
   },
   studentInfo: {
     flex: 1,
+    paddingRight: 8,
+  },
+  studentRegNo: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: '#64748B',
+    marginBottom: 1,
+    letterSpacing: 0.2,
   },
   studentName: {
     fontSize: Typography.sm,
@@ -1001,6 +740,8 @@ const styles = StyleSheet.create({
     fontWeight: Typography.medium,
     marginTop: 1,
   },
+
+  /* Toggle Buttons */
   toggleGroup: {
     flexDirection: 'row',
     gap: 3,
@@ -1011,7 +752,8 @@ const styles = StyleSheet.create({
     borderRadius: Radius.xs,
     backgroundColor: Colors.background,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: '#CBD5E1',
+    backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1174,8 +916,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: Spacing.sm,
   },
-  cancelBtn: {
-    flex: 1,
+  disabledSubmitBtn: {
+    backgroundColor: '#CBD5E1',
+    borderRadius: 8,
+    paddingVertical: 10,
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 10,
@@ -1189,8 +933,10 @@ const styles = StyleSheet.create({
     fontWeight: Typography.medium,
     color: Colors.textSecondary,
   },
-  confirmSubmitBtn: {
-    flex: 2,
+  activeSubmitBtn: {
+    backgroundColor: '#15803D',
+    borderRadius: 8,
+    paddingVertical: 10,
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 10,

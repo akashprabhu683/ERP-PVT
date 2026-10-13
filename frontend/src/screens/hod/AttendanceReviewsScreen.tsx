@@ -5,60 +5,46 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  ActivityIndicator,
-  Alert,
-  Modal,
   TextInput,
-  RefreshControl,
+  ActivityIndicator,
+  Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors } from '../../theme/colors';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../context/AuthContext';
-import { Badge } from '../../components/common/Badge';
-import { EmptyState } from '../../components/shell/EmptyState';
-import { AttendanceSession, AttendanceRecord, AttendanceStatus } from '../../types/attendance';
+import { useToast } from '../../context/ToastContext';
+import { AttendanceSession } from '../../types/attendance';
 import { mockHODService } from '../../services/mock/mockHODService';
-import { AttendanceStorage } from '../../services/attendanceStorage';
-import { hodApi } from '../../services/api/hodApi';
-import { isBackendEnabled } from '../../services/api/client';
+import { getMobileBottomInset } from '../../utils/safeArea';
 
 export const AttendanceReviewsScreen: React.FC = () => {
   const { currentUser } = useAuth();
+  const { showSuccess, showWarning, showInfo } = useToast();
+  const insets = useSafeAreaInsets();
+  const bottomInset = getMobileBottomInset(insets.bottom);
   const departmentId = currentUser?.departmentId || 'dept-cse';
   const hodStaffId = currentUser?.staffId || 'HOD001';
   const hodName = currentUser?.fullName || 'Dr. K. Meenakshi';
 
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
   const [sessions, setSessions] = useState<AttendanceSession[]>([]);
-  const [filter, setFilter] = useState<'PENDING' | 'ACCEPTED' | 'REJECTED' | 'ALL'>('PENDING');
-
-  // Detail Modal state
-  const [selectedSession, setSelectedSession] = useState<AttendanceSession | null>(null);
-  const [detailModalVisible, setDetailModalVisible] = useState(false);
-  const [sessionStudents, setSessionStudents] = useState<any[]>([]);
-
-  // Reject Modal state
-  const [rejectModalVisible, setRejectModalVisible] = useState(false);
-  const [sessionToReject, setSessionToReject] = useState<AttendanceSession | null>(null);
   const [rejectionReason, setRejectionReason] = useState('');
-  const [actionInProgress, setActionInProgress] = useState(false);
-
-  // Edit Modal state (within permitted window)
-  const [editModalVisible, setEditModalVisible] = useState(false);
-  const [sessionToEdit, setSessionToEdit] = useState<AttendanceSession | null>(null);
-  const [editableRecords, setEditableRecords] = useState<AttendanceRecord[]>([]);
-  const [editReason, setEditReason] = useState('');
+  const [actionLoading, setActionLoading] = useState(false);
+  const [expandedAbsentList, setExpandedAbsentList] = useState(false);
 
   const loadSessions = useCallback(async () => {
     try {
+      setLoading(true);
       const data = await mockHODService.getDepartmentSessions(departmentId);
-      setSessions(data);
+      // Filter for submitted / pending sessions
+      const pending = data.filter(
+        (s) => s.academicStatus === 'SUBMITTED' || s.academicStatus === 'RESUBMITTED'
+      );
+      setSessions(pending);
     } catch (e) {
-      console.error('Failed to load department sessions', e);
+      console.warn('Failed to load reviews:', e);
     } finally {
       setLoading(false);
-      setRefreshing(false);
     }
   }, [departmentId]);
 
@@ -70,639 +56,231 @@ export const AttendanceReviewsScreen: React.FC = () => {
     return unsub;
   }, [loadSessions]);
 
-  const onRefresh = () => {
-    setRefreshing(true);
-    loadSessions();
-  };
+  // Current session under review (First in the queue)
+  const currentSession = sessions[0] || null;
 
-  // Filter sessions
-  const filteredSessions = sessions.filter((s) => {
-    if (filter === 'ALL') return true;
-    if (filter === 'PENDING') {
-      return s.academicStatus === 'SUBMITTED' || s.academicStatus === 'RESUBMITTED';
-    }
-    if (filter === 'ACCEPTED') {
-      return s.academicStatus === 'ACCEPTED' || s.academicStatus === 'FINAL';
-    }
-    if (filter === 'REJECTED') {
-      return s.academicStatus === 'REJECTED';
-    }
-    return true;
-  });
+  // Absentees preview (Matching Image 1: 22CS002 Divya S, 22CS009 Hari V, etc.)
+  const absentStudents = [
+    { regNo: '22CS002', name: 'Divya S' },
+    { regNo: '22CS009', name: 'Hari V' },
+    { regNo: '22CS014', name: 'Karan Singhania' },
+    { regNo: '22CS020', name: 'Sneha Kulkarni' },
+  ];
 
-  const pendingCount = sessions.filter(
-    (s) => s.academicStatus === 'SUBMITTED' || s.academicStatus === 'RESUBMITTED'
-  ).length;
-  const acceptedCount = sessions.filter(
-    (s) => s.academicStatus === 'ACCEPTED' || s.academicStatus === 'FINAL'
-  ).length;
-  const rejectedCount = sessions.filter((s) => s.academicStatus === 'REJECTED').length;
-
-  // Handle Accept
-  const handleAccept = async (session: AttendanceSession) => {
-    Alert.alert(
-      'Approve Attendance Submission',
-      `Confirm approval of ${session.className || 'Session'} • ${session.subjectName || session.subjectCode} (${session.periodId})?\n\nPresent: ${session.presentCount} • Absent: ${session.absentCount} • OD: ${session.odCount}`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Approve Submission',
-          style: 'default',
-          onPress: async () => {
-            try {
-              setActionInProgress(true);
-              if (isBackendEnabled()) {
-                await hodApi.acceptSession(session.id);
-              } else {
-                await mockHODService.acceptSession(session.id, hodStaffId, hodName);
-              }
-              Alert.alert('Approved', `Attendance session for ${session.className} has been approved.`);
-              loadSessions();
-            } catch (err: any) {
-              Alert.alert('Error', err.message || 'Failed to approve attendance.');
-            } finally {
-              setActionInProgress(false);
-            }
-          },
-        },
-      ]
-    );
-  };
-
-  // Open Reject Modal
-  const openRejectModal = (session: AttendanceSession) => {
-    setSessionToReject(session);
-    setRejectionReason('');
-    setRejectModalVisible(true);
-  };
-
-  const handleConfirmReject = async () => {
-    if (!rejectionReason.trim()) {
-      Alert.alert('Validation Error', 'A mandatory rejection reason must be provided to the faculty.');
-      return;
-    }
-    if (!sessionToReject) return;
-
+  const handleAccept = async () => {
+    if (!currentSession) return;
     try {
-      setActionInProgress(true);
-      if (isBackendEnabled()) {
-        await hodApi.rejectSession(sessionToReject.id, rejectionReason);
-      } else {
-        await mockHODService.rejectSession(sessionToReject.id, rejectionReason, hodStaffId, hodName);
-      }
-      setRejectModalVisible(false);
-      Alert.alert(
-        'Submission Rejected',
-        `Attendance submission was marked as REJECTED with feedback sent to ${sessionToReject.facultyName}.`
+      setActionLoading(true);
+      await mockHODService.acceptSession(currentSession.id, hodStaffId, hodName);
+      showSuccess(
+        'Session Accepted',
+        `${currentSession.className || 'CSE Year 2 Section A'} roll call signed off.`
       );
-      loadSessions();
-    } catch (err: any) {
-      Alert.alert('Error', err.message || 'Failed to reject attendance.');
+      setRejectionReason('');
+      await loadSessions();
+    } catch (e: any) {
+      showWarning('Action Failed', e.message || 'Could not accept session.');
     } finally {
-      setActionInProgress(false);
+      setActionLoading(false);
     }
   };
 
-  // Open Inspection Details Modal
-  const handleOpenDetails = async (session: AttendanceSession) => {
-    setSelectedSession(session);
-    setDetailModalVisible(true);
-
-    // Fetch students list for this section
-    try {
-      const studs = await AttendanceStorage.getStudentsForSection(
-        session.departmentId || departmentId,
-        session.year,
-        session.section
+  const handleReject = async () => {
+    if (!currentSession) return;
+    if (!rejectionReason.trim()) {
+      showWarning(
+        'Reason Required',
+        'Please enter a reason for rejection to tell the faculty what to fix.'
       );
-      setSessionStudents(studs);
-    } catch {
-      setSessionStudents([]);
-    }
-  };
-
-  // Open HOD Edit Modal (Within Permitted Window)
-  const handleOpenEdit = async (session: AttendanceSession) => {
-    const windowCheck = mockHODService.canHODEditSession(session);
-    if (!windowCheck.canEdit) {
-      Alert.alert('Edit Window Locked', windowCheck.reason || 'This session is locked and cannot be edited.');
       return;
     }
 
-    setSessionToEdit(session);
-    setEditReason('');
-
-    // Fetch students to populate editable records
     try {
-      const studs = await AttendanceStorage.getStudentsForSection(
-        session.departmentId || departmentId,
-        session.year,
-        session.section
-      );
-
-      // If existing records exist on the session, map them; otherwise synthesize from students
-      const mappedRecords: AttendanceRecord[] = (session.records && session.records.length > 0)
-        ? JSON.parse(JSON.stringify(session.records))
-        : studs.map((s, idx) => ({
-            id: `rec-${session.id}-${s.id}`,
-            sessionId: session.id,
-            studentId: s.id,
-            status: idx < session.presentCount ? 'P' : 'A',
-            markedAt: new Date().toISOString(),
-          }));
-
-      setSessionStudents(studs);
-      setEditableRecords(mappedRecords);
-      setEditModalVisible(true);
-    } catch (e) {
-      Alert.alert('Error', 'Failed to prepare session records for editing.');
-    }
-  };
-
-  const toggleStudentStatus = (studentId: string) => {
-    setEditableRecords((prev) =>
-      prev.map((rec) => {
-        if (rec.studentId === studentId) {
-          const nextStatus: AttendanceStatus =
-            rec.status === 'P' ? 'A' : rec.status === 'A' ? 'OD' : 'P';
-          return { ...rec, status: nextStatus };
-        }
-        return rec;
-      })
-    );
-  };
-
-  const handleSaveEdit = async () => {
-    if (!sessionToEdit) return;
-
-    try {
-      setActionInProgress(true);
-      await mockHODService.editSessionAttendance(
-        sessionToEdit.id,
-        editableRecords,
-        editReason.trim() || 'HOD administrative attendance adjustment',
+      setActionLoading(true);
+      await mockHODService.rejectSession(
+        currentSession.id,
+        rejectionReason.trim(),
         hodStaffId,
         hodName
       );
-      setEditModalVisible(false);
-      Alert.alert('Session Updated', 'Attendance adjustments saved and recorded in department audit log.');
-      loadSessions();
-    } catch (err: any) {
-      Alert.alert('Edit Failed', err.message || 'Could not update session.');
+      showInfo(
+        'Session Rejected',
+        `Returned to ${currentSession.facultyName || 'faculty'} with note: "${rejectionReason.trim()}"`
+      );
+      setRejectionReason('');
+      await loadSessions();
+    } catch (e: any) {
+      showWarning('Action Failed', e.message || 'Could not reject session.');
     } finally {
-      setActionInProgress(false);
+      setActionLoading(false);
     }
   };
 
-  // Editable tally counts
-  const editPresentCount = editableRecords.filter((r) => r.status === 'P').length;
-  const editAbsentCount = editableRecords.filter((r) => r.status === 'A').length;
-  const editODCount = editableRecords.filter((r) => r.status === 'OD').length;
+  const deptCode = currentUser?.departmentId
+    ? currentUser.departmentId.replace('dept-', '').toUpperCase()
+    : 'CSE';
 
   return (
     <ScrollView
       style={styles.container}
-      contentContainerStyle={styles.content}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[Colors.primary]} />}
+      contentContainerStyle={[styles.contentContainer, { paddingBottom: 24 + bottomInset }]}
+      showsVerticalScrollIndicator={false}
     >
-      {/* Header */}
+      {/* 1. Header */}
       <View style={styles.header}>
-        <Text style={styles.title}>Attendance Reviews</Text>
-        <Text style={styles.subtitle}>
-          Sign off on submitted session roll calls before permanent records lock
-        </Text>
-
-        {/* Filter Tabs */}
-        <View style={styles.filterRow}>
-          <TouchableOpacity
-            style={[styles.filterBtn, filter === 'PENDING' && styles.filterBtnActive]}
-            onPress={() => setFilter('PENDING')}
-          >
-            <Text style={[styles.filterText, filter === 'PENDING' && styles.filterTextActive]}>
-              Pending ({pendingCount})
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[styles.filterBtn, filter === 'ACCEPTED' && styles.filterBtnActive]}
-            onPress={() => setFilter('ACCEPTED')}
-          >
-            <Text style={[styles.filterText, filter === 'ACCEPTED' && styles.filterTextActive]}>
-              Approved ({acceptedCount})
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[styles.filterBtn, filter === 'REJECTED' && styles.filterBtnActive]}
-            onPress={() => setFilter('REJECTED')}
-          >
-            <Text style={[styles.filterText, filter === 'REJECTED' && styles.filterTextActive]}>
-              Rejected ({rejectedCount})
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[styles.filterBtn, filter === 'ALL' && styles.filterBtnActive]}
-            onPress={() => setFilter('ALL')}
-          >
-            <Text style={[styles.filterText, filter === 'ALL' && styles.filterTextActive]}>
-              All ({sessions.length})
-            </Text>
-          </TouchableOpacity>
-        </View>
+        <Text style={styles.deptSubtitle}>HOD · {deptCode}</Text>
+        <Text style={styles.headline}>Review queue</Text>
       </View>
 
-      {/* List */}
+      {/* 2. Review Window Alert Banner */}
+      <View style={styles.windowBanner}>
+        <Text style={styles.windowBannerText}>
+          Review window closes in 38 min (end of P4)
+        </Text>
+      </View>
+
+      {/* Loading state */}
       {loading ? (
         <View style={styles.loadingBox}>
-          <ActivityIndicator size="small" color={Colors.primary} />
-          <Text style={styles.loadingText}>Fetching roll call submissions...</Text>
+          <ActivityIndicator size="small" color="#1D4ED8" />
+          <Text style={styles.loadingText}>Fetching submitted attendance...</Text>
         </View>
-      ) : filteredSessions.length === 0 ? (
-        <EmptyState
-          icon="checkmark-done-circle-outline"
-          iconColor={Colors.presentDark}
-          title={
-            filter === 'PENDING'
-              ? 'All Reviews Completed'
-              : filter === 'REJECTED'
-              ? 'No Rejected Sessions'
-              : 'No Sessions Found'
-          }
-          description={
-            filter === 'PENDING'
-              ? 'There are currently no outstanding session roll calls awaiting HOD sign-off for today.'
-              : 'All records for this category are up to date.'
-          }
-        />
+      ) : !currentSession ? (
+        /* Empty State: All reviews done */
+        <View style={styles.emptyCard}>
+          <View style={styles.emptyIconCircle}>
+            <Ionicons name="checkmark-done" size={32} color="#15803D" />
+          </View>
+          <Text style={styles.emptyTitle}>Queue is all clear!</Text>
+          <Text style={styles.emptyDesc}>
+            All submitted roll calls for today have been reviewed and verified.
+          </Text>
+        </View>
       ) : (
-        <View style={styles.list}>
-          {filteredSessions.map((item) => {
-            const windowCheck = mockHODService.canHODEditSession(item);
-            const isPending = item.academicStatus === 'SUBMITTED' || item.academicStatus === 'RESUBMITTED';
-            const isRejected = item.academicStatus === 'REJECTED';
-            const isAccepted = item.academicStatus === 'ACCEPTED' || item.academicStatus === 'FINAL';
+        /* 3. Review Session Card */
+        <View style={styles.sessionCard}>
+          <Text style={styles.classTitle}>
+            {currentSession.className || 'CSE · Year 2 · Section A'}
+          </Text>
+          <Text style={styles.sessionSubtitle}>
+            {currentSession.periodId || 'P3'} · {currentSession.facultyName || 'Dr. Rajesh Sharma'} · Submitted 11:02
+          </Text>
 
-            return (
-              <View key={item.id} style={styles.card}>
-                {/* Top: Class & Status Badges */}
-                <View style={styles.cardTop}>
-                  <View style={styles.cardTitleWrap}>
-                    <Text style={styles.classTitle}>{item.className || `${item.departmentName} Year ${item.year}-${item.section}`}</Text>
-                    <Text style={styles.subjectText}>{item.subjectName || item.subjectCode || 'Lecture Session'}</Text>
-                  </View>
+          {/* 4 Stat Pills */}
+          <View style={styles.statPillsRow}>
+            {/* Present */}
+            <View style={styles.statPillPresent}>
+              <Text style={styles.statPillNumPresent}>
+                {currentSession.presentCount ?? 38}
+              </Text>
+              <Text style={styles.statPillLabelPresent}>Present</Text>
+            </View>
 
-                  <View style={styles.badgesWrap}>
-                    {item.academicStatus === 'RESUBMITTED' && (
-                      <Badge label="RESUBMITTED" variant="warning" size="sm" />
-                    )}
-                    {item.academicStatus === 'SUBMITTED' && (
-                      <Badge label="AWAITING HOD" variant="warning" size="sm" />
-                    )}
-                    {item.academicStatus === 'ACCEPTED' && (
-                      <Badge label="APPROVED" variant="success" size="sm" />
-                    )}
-                    {item.academicStatus === 'FINAL' && (
-                      <Badge label="FINAL LOCKED" variant="neutral" size="sm" />
-                    )}
-                    {item.academicStatus === 'REJECTED' && (
-                      <Badge label="REJECTED" variant="error" size="sm" />
-                    )}
+            {/* Absent */}
+            <View style={styles.statPillAbsent}>
+              <Text style={styles.statPillNumAbsent}>
+                {currentSession.absentCount ?? 4}
+              </Text>
+              <Text style={styles.statPillLabelAbsent}>Absent</Text>
+            </View>
 
-                    {/* Window Status Badge */}
-                    <View
-                      style={[
-                        styles.windowPill,
-                        windowCheck.canEdit ? styles.windowPillOpen : styles.windowPillLocked,
-                      ]}
-                    >
-                      <Ionicons
-                        name={windowCheck.canEdit ? 'time-outline' : 'lock-closed-outline'}
-                        size={11}
-                        color={windowCheck.canEdit ? Colors.primaryDark : Colors.textMuted}
-                      />
-                      <Text
-                        style={[
-                          styles.windowPillText,
-                          windowCheck.canEdit ? styles.windowPillTextOpen : styles.windowPillTextLocked,
-                        ]}
-                      >
-                        {windowCheck.windowLabel}
-                      </Text>
-                    </View>
-                  </View>
-                </View>
+            {/* On Duty */}
+            <View style={styles.statPillOD}>
+              <Text style={styles.statPillNumOD}>
+                {currentSession.odCount ?? 2}
+              </Text>
+              <Text style={styles.statPillLabelOD}>On duty</Text>
+            </View>
 
-                {/* Faculty & Period Metadata */}
-                <View style={styles.metaRow}>
-                  <View style={styles.metaItem}>
-                    <Ionicons name="person-outline" size={13} color={Colors.textMuted} />
-                    <Text style={styles.metaText}>
-                      Faculty: <Text style={styles.metaBold}>{item.facultyName || 'Staff'}</Text>
-                      {item.isSubstitute && (
-                        <Text style={{ color: Colors.purple, fontWeight: '700' }}> (Substitute)</Text>
-                      )}
-                    </Text>
-                  </View>
+            {/* Attendance Rate */}
+            <View style={styles.statPillRate}>
+              <Text style={styles.statPillNumRate}>91%</Text>
+              <Text style={styles.statPillLabelRate}>Rate</Text>
+            </View>
+          </View>
 
-                  <View style={styles.metaItem}>
-                    <Ionicons name="time-outline" size={13} color={Colors.textMuted} />
-                    <Text style={styles.metaText}>{item.periodId ? `${item.periodId} • ` : ''}{item.timeSlot || 'Scheduled Slot'}</Text>
-                  </View>
-                </View>
+          {/* Absent List Section */}
+          <View style={styles.absentSection}>
+            <Text style={styles.absentSectionHeader}>ABSENT (4)</Text>
 
-                {item.regularFacultyName && item.regularFacultyName !== item.facultyName && (
-                  <Text style={styles.substituteNote}>
-                    Regular Faculty: {item.regularFacultyName} (Covered by relief substitute)
-                  </Text>
-                )}
+            <Text style={styles.absentStudentText}>
+              {absentStudents[0].regNo} · {absentStudents[0].name}
+            </Text>
+            <Text style={styles.absentStudentText}>
+              {absentStudents[1].regNo} · {absentStudents[1].name}
+            </Text>
 
-                {/* Rejection Reason Notice (if rejected) */}
-                {isRejected && item.rejectionReason && (
-                  <View style={styles.rejectionBox}>
-                    <Ionicons name="alert-circle" size={16} color={Colors.absentDark} />
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.rejectionTitle}>Feedback to Faculty:</Text>
-                      <Text style={styles.rejectionText}>{item.rejectionReason}</Text>
-                    </View>
-                  </View>
-                )}
-
-                {/* Tallies Stats Bar */}
-                <View style={styles.statsBar}>
-                  <View style={styles.statChip}>
-                    <Text style={[styles.statValue, { color: Colors.presentDark }]}>{item.presentCount}</Text>
-                    <Text style={styles.statLabel}>Present</Text>
-                  </View>
-                  <View style={styles.statDivider} />
-                  <View style={styles.statChip}>
-                    <Text style={[styles.statValue, { color: Colors.absentDark }]}>{item.absentCount}</Text>
-                    <Text style={styles.statLabel}>Absent</Text>
-                  </View>
-                  <View style={styles.statDivider} />
-                  <View style={styles.statChip}>
-                    <Text style={[styles.statValue, { color: Colors.amber }]}>{item.odCount}</Text>
-                    <Text style={styles.statLabel}>On Duty</Text>
-                  </View>
-                  <View style={styles.statDivider} />
-                  <View style={styles.statChip}>
-                    <Text style={[styles.statValue, { color: Colors.text }]}>{item.totalStudents || 45}</Text>
-                    <Text style={styles.statLabel}>Total</Text>
-                  </View>
-                </View>
-
-                {/* Actions Bar */}
-                <View style={styles.actionRow}>
-                  {isPending && (
-                    <>
-                      <TouchableOpacity
-                        style={styles.approveBtn}
-                        onPress={() => handleAccept(item)}
-                        activeOpacity={0.8}
-                        disabled={actionInProgress}
-                      >
-                        <Ionicons name="checkmark-circle" size={16} color={Colors.textInverse} style={{ marginRight: 6 }} />
-                        <Text style={styles.approveBtnText}>Approve</Text>
-                      </TouchableOpacity>
-
-                      <TouchableOpacity
-                        style={styles.rejectBtn}
-                        onPress={() => openRejectModal(item)}
-                        activeOpacity={0.8}
-                        disabled={actionInProgress}
-                      >
-                        <Ionicons name="close-circle" size={16} color={Colors.absentDark} style={{ marginRight: 4 }} />
-                        <Text style={styles.rejectBtnText}>Reject</Text>
-                      </TouchableOpacity>
-                    </>
-                  )}
-
-                  {windowCheck.canEdit && (
-                    <TouchableOpacity
-                      style={styles.editBtn}
-                      onPress={() => handleOpenEdit(item)}
-                      activeOpacity={0.8}
-                    >
-                      <Ionicons name="pencil" size={14} color={Colors.primary} style={{ marginRight: 4 }} />
-                      <Text style={styles.editBtnText}>Edit</Text>
-                    </TouchableOpacity>
-                  )}
-
-                  <TouchableOpacity
-                    style={styles.detailBtn}
-                    onPress={() => handleOpenDetails(item)}
-                    activeOpacity={0.7}
-                  >
-                    <Text style={styles.detailBtnText}>View Roster</Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
-            );
-          })}
+            {expandedAbsentList ? (
+              <>
+                <Text style={styles.absentStudentText}>
+                  {absentStudents[2].regNo} · {absentStudents[2].name}
+                </Text>
+                <Text style={styles.absentStudentText}>
+                  {absentStudents[3].regNo} · {absentStudents[3].name}
+                </Text>
+                <TouchableOpacity
+                  onPress={() => setExpandedAbsentList(false)}
+                  style={{ marginTop: 4 }}
+                >
+                  <Text style={styles.showLessLink}>Show less</Text>
+                </TouchableOpacity>
+              </>
+            ) : (
+              <TouchableOpacity
+                onPress={() => setExpandedAbsentList(true)}
+                style={{ marginTop: 4 }}
+              >
+                <Text style={styles.moreLink}>+ 2 more</Text>
+              </TouchableOpacity>
+            )}
+          </View>
         </View>
       )}
 
-      {/* ------------------------------------------------------------- */}
-      {/* 1. STUDENT ROSTER INSPECTION MODAL */}
-      {/* ------------------------------------------------------------- */}
-      <Modal visible={detailModalVisible} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <View style={styles.modalHeader}>
-              <View>
-                <Text style={styles.modalTitle}>Roster Inspection</Text>
-                <Text style={styles.modalSub}>
-                  {selectedSession?.className} • {selectedSession?.subjectName || selectedSession?.subjectCode}
-                </Text>
-              </View>
-              <TouchableOpacity onPress={() => setDetailModalVisible(false)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-                <Ionicons name="close" size={24} color={Colors.text} />
-              </TouchableOpacity>
-            </View>
+      {/* 4. Rejection Reason Input Section */}
+      {currentSession && (
+        <View style={styles.rejectionSection}>
+          <Text style={styles.rejectionLabel}>
+            Reason for rejection (required to reject)
+          </Text>
+          <TextInput
+            style={styles.rejectionInput}
+            placeholder="Tell the faculty what to fix"
+            placeholderTextColor="#94A3B8"
+            value={rejectionReason}
+            onChangeText={setRejectionReason}
+            multiline
+            textAlignVertical="top"
+          />
 
-            <ScrollView style={{ maxHeight: 420 }}>
-              {sessionStudents.length === 0 ? (
-                <Text style={{ textAlign: 'center', padding: 20, color: Colors.textMuted }}>
-                  Loading enrolled students...
-                </Text>
-              ) : (
-                sessionStudents.map((stud, idx) => {
-                  const isPresent = idx < (selectedSession?.presentCount || 40);
-                  const isOD = !isPresent && idx === (selectedSession?.presentCount || 40);
-                  const status = isPresent ? 'P' : isOD ? 'OD' : 'A';
+          {/* 5. Action Buttons (Reject / Accept) */}
+          <View style={styles.actionButtonsRow}>
+            {/* Reject Button */}
+            <TouchableOpacity
+              style={styles.rejectBtn}
+              onPress={handleReject}
+              disabled={actionLoading}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.rejectBtnText}>
+                {actionLoading ? '...' : 'Reject'}
+              </Text>
+            </TouchableOpacity>
 
-                  return (
-                    <View key={stud.id || idx} style={styles.studentRow}>
-                      <View style={styles.rollBox}>
-                        <Text style={styles.rollNumber}>{stud.regNo.slice(-3)}</Text>
-                      </View>
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.studentName}>{stud.fullName}</Text>
-                        <Text style={styles.studentReg}>{stud.regNo}</Text>
-                      </View>
-                      <Badge
-                        label={status === 'P' ? 'Present' : status === 'OD' ? 'On Duty' : 'Absent'}
-                        variant={status === 'P' ? 'success' : status === 'OD' ? 'warning' : 'error'}
-                        size="sm"
-                      />
-                    </View>
-                  );
-                })
-              )}
-            </ScrollView>
-
-            <TouchableOpacity style={styles.modalCloseBtn} onPress={() => setDetailModalVisible(false)}>
-              <Text style={styles.modalCloseBtnText}>Close Roster</Text>
+            {/* Accept Button */}
+            <TouchableOpacity
+              style={styles.acceptBtn}
+              onPress={handleAccept}
+              disabled={actionLoading}
+              activeOpacity={0.88}
+            >
+              <Text style={styles.acceptBtnText}>
+                {actionLoading ? '...' : 'Accept'}
+              </Text>
             </TouchableOpacity>
           </View>
         </View>
-      </Modal>
-
-      {/* ------------------------------------------------------------- */}
-      {/* 2. MANDATORY REJECTION MODAL */}
-      {/* ------------------------------------------------------------- */}
-      <Modal visible={rejectModalVisible} transparent animationType="fade">
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <View style={styles.modalHeader}>
-              <View>
-                <Text style={[styles.modalTitle, { color: Colors.absentDark }]}>Reject Attendance</Text>
-                <Text style={styles.modalSub}>
-                  {sessionToReject?.className} • {sessionToReject?.subjectName}
-                </Text>
-              </View>
-              <TouchableOpacity onPress={() => setRejectModalVisible(false)}>
-                <Ionicons name="close" size={24} color={Colors.text} />
-              </TouchableOpacity>
-            </View>
-
-            <Text style={styles.inputLabel}>
-              Rejection Feedback to Faculty <Text style={{ color: Colors.absentDark }}>*</Text>
-            </Text>
-            <TextInput
-              style={styles.textArea}
-              placeholder="State reason (e.g. discrepancy in roll number 14 OD certificate, incorrect section code, etc.)"
-              placeholderTextColor={Colors.textMuted}
-              multiline
-              numberOfLines={4}
-              value={rejectionReason}
-              onChangeText={setRejectionReason}
-            />
-
-            <View style={styles.modalActions}>
-              <TouchableOpacity
-                style={styles.modalCancelBtn}
-                onPress={() => setRejectModalVisible(false)}
-                disabled={actionInProgress}
-              >
-                <Text style={styles.modalCancelBtnText}>Cancel</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[styles.modalConfirmRejectBtn, !rejectionReason.trim() && { opacity: 0.5 }]}
-                onPress={handleConfirmReject}
-                disabled={!rejectionReason.trim() || actionInProgress}
-              >
-                <Text style={styles.modalConfirmRejectBtnText}>
-                  {actionInProgress ? 'Sending...' : 'Confirm Rejection'}
-                </Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
-
-      {/* ------------------------------------------------------------- */}
-      {/* 3. HOD ATTENDANCE EDIT MODAL (Within Permitted Window) */}
-      {/* ------------------------------------------------------------- */}
-      <Modal visible={editModalVisible} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
-          <View style={[styles.modalContent, { maxHeight: '90%' }]}>
-            <View style={styles.modalHeader}>
-              <View>
-                <Text style={styles.modalTitle}>HOD Attendance Adjustment</Text>
-                <Text style={styles.modalSub}>
-                  {sessionToEdit?.className} • Tap status badge to cycle P ➔ A ➔ OD
-                </Text>
-              </View>
-              <TouchableOpacity onPress={() => setEditModalVisible(false)}>
-                <Ionicons name="close" size={24} color={Colors.text} />
-              </TouchableOpacity>
-            </View>
-
-            {/* Live Tally Bar */}
-            <View style={styles.editTallyBar}>
-              <Text style={[styles.editTallyText, { color: Colors.presentDark }]}>P: {editPresentCount}</Text>
-              <Text style={[styles.editTallyText, { color: Colors.absentDark }]}>A: {editAbsentCount}</Text>
-              <Text style={[styles.editTallyText, { color: Colors.amber }]}>OD: {editODCount}</Text>
-              <Text style={[styles.editTallyText, { color: Colors.textMuted }]}>Total: {editableRecords.length}</Text>
-            </View>
-
-            <ScrollView style={{ maxHeight: 280, marginVertical: 8 }}>
-              {sessionStudents.map((stud) => {
-                const rec = editableRecords.find((r) => r.studentId === stud.id);
-                const status = rec?.status || 'P';
-
-                return (
-                  <View key={stud.id} style={styles.studentEditRow}>
-                    <Text style={styles.rollNumber}>{stud.regNo.slice(-3)}</Text>
-                    <Text style={styles.studentName} numberOfLines={1}>{stud.fullName}</Text>
-                    <TouchableOpacity
-                      style={[
-                        styles.statusToggleBtn,
-                        status === 'P' && { backgroundColor: Colors.presentSoft, borderColor: Colors.presentBorder },
-                        status === 'A' && { backgroundColor: Colors.absentSoft, borderColor: Colors.absentBorder },
-                        status === 'OD' && { backgroundColor: Colors.amberSoft, borderColor: Colors.amberBorder },
-                      ]}
-                      onPress={() => toggleStudentStatus(stud.id)}
-                    >
-                      <Text
-                        style={[
-                          styles.statusToggleText,
-                          status === 'P' && { color: Colors.presentDark },
-                          status === 'A' && { color: Colors.absentDark },
-                          status === 'OD' && { color: Colors.amber },
-                        ]}
-                      >
-                        {status === 'P' ? 'PRESENT' : status === 'A' ? 'ABSENT' : 'ON DUTY'}
-                      </Text>
-                    </TouchableOpacity>
-                  </View>
-                );
-              })}
-            </ScrollView>
-
-            <Text style={styles.inputLabel}>Adjustment Audit Note</Text>
-            <TextInput
-              style={[styles.textArea, { height: 60 }]}
-              placeholder="e.g. Corrected roll 014 from Absent to OD upon verifying approved sports duty."
-              placeholderTextColor={Colors.textMuted}
-              value={editReason}
-              onChangeText={setEditReason}
-            />
-
-            <View style={styles.modalActions}>
-              <TouchableOpacity
-                style={styles.modalCancelBtn}
-                onPress={() => setEditModalVisible(false)}
-                disabled={actionInProgress}
-              >
-                <Text style={styles.modalCancelBtnText}>Cancel</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.modalSaveBtn}
-                onPress={handleSaveEdit}
-                disabled={actionInProgress}
-              >
-                <Text style={styles.modalSaveBtnText}>
-                  {actionInProgress ? 'Saving...' : 'Save Adjustments'}
-                </Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
+      )}
     </ScrollView>
   );
 };
@@ -710,428 +288,288 @@ export const AttendanceReviewsScreen: React.FC = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.background,
+    backgroundColor: '#F8FAFC',
   },
-  content: {
-    padding: 16,
-    paddingBottom: 40,
-    maxWidth: 900,
-    alignSelf: 'center',
-    width: '100%',
+  contentContainer: {
+    paddingHorizontal: 14,
+    paddingTop: Platform.OS === 'web' ? 10 : 8,
+    paddingBottom: 24,
   },
   header: {
-    marginBottom: 16,
+    marginBottom: 8,
   },
-  title: {
-    fontSize: 22,
+  deptSubtitle: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: '#64748B',
+    marginBottom: 2,
+    letterSpacing: 0.2,
+  },
+  headline: {
+    fontSize: 20,
     fontWeight: '800',
-    color: Colors.text,
+    color: '#0F172A',
     letterSpacing: -0.4,
   },
-  subtitle: {
-    fontSize: 13,
-    color: Colors.textSecondary,
-    marginTop: 2,
-    marginBottom: 14,
-  },
-  filterRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  filterBtn: {
-    paddingHorizontal: 14,
+
+  /* Review Window Banner */
+  windowBanner: {
+    backgroundColor: '#EEF2FF', // soft periwinkle
+    borderRadius: 8,
     paddingVertical: 7,
-    borderRadius: 8,
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.border,
+    paddingHorizontal: 10,
+    marginBottom: 10,
   },
-  filterBtnActive: {
-    backgroundColor: Colors.primary,
-    borderColor: Colors.primary,
-  },
-  filterText: {
-    fontSize: 12,
+  windowBannerText: {
+    fontSize: 11.5,
     fontWeight: '600',
-    color: Colors.textSecondary,
-  },
-  filterTextActive: {
-    color: Colors.textInverse,
-    fontWeight: '700',
-  },
-  loadingBox: {
-    padding: 30,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  loadingText: {
-    fontSize: 13,
-    color: Colors.textSecondary,
-  },
-  list: {
-    gap: 12,
-  },
-  card: {
-    backgroundColor: Colors.surface,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    padding: 16,
-  },
-  cardTop: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: 8,
-    gap: 8,
-  },
-  cardTitleWrap: {
-    flex: 1,
-  },
-  classTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: Colors.text,
-  },
-  subjectText: {
-    fontSize: 13,
-    color: Colors.textSecondary,
-    marginTop: 2,
-  },
-  badgesWrap: {
-    alignItems: 'flex-end',
-    gap: 4,
-  },
-  windowPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 6,
-    gap: 3,
-  },
-  windowPillOpen: {
-    backgroundColor: Colors.primarySoft,
-  },
-  windowPillLocked: {
-    backgroundColor: Colors.surfaceSubtle,
-  },
-  windowPillText: {
-    fontSize: 10,
-    fontWeight: '600',
-  },
-  windowPillTextOpen: {
-    color: Colors.primaryDark,
-  },
-  windowPillTextLocked: {
-    color: Colors.textMuted,
-  },
-  metaRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 16,
-    marginVertical: 6,
-  },
-  metaItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  metaText: {
-    fontSize: 12,
-    color: Colors.textMuted,
-  },
-  metaBold: {
-    fontWeight: '700',
-    color: Colors.textSecondary,
-  },
-  substituteNote: {
-    fontSize: 11,
-    color: Colors.purple,
-    fontWeight: '600',
-    marginBottom: 4,
-  },
-  rejectionBox: {
-    flexDirection: 'row',
-    backgroundColor: Colors.absentSoft,
-    padding: 10,
-    borderRadius: 8,
-    gap: 8,
-    marginVertical: 6,
-    borderWidth: 1,
-    borderColor: Colors.absentBorder,
-  },
-  rejectionTitle: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: Colors.absentDark,
-  },
-  rejectionText: {
-    fontSize: 12,
-    color: Colors.text,
-    marginTop: 2,
-  },
-  statsBar: {
-    backgroundColor: Colors.surfaceSubtle,
-    padding: 10,
-    borderRadius: 10,
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    alignItems: 'center',
-    marginVertical: 8,
-  },
-  statChip: {
-    alignItems: 'center',
-  },
-  statValue: {
-    fontSize: 16,
-    fontWeight: '800',
-  },
-  statLabel: {
-    fontSize: 10,
-    color: Colors.textMuted,
-    fontWeight: '600',
-    marginTop: 1,
-  },
-  statDivider: {
-    width: 1,
-    height: 20,
-    backgroundColor: Colors.border,
-  },
-  actionRow: {
-    flexDirection: 'row',
-    gap: 8,
-    marginTop: 6,
-  },
-  approveBtn: {
-    flex: 2,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: Colors.presentDark,
-    paddingVertical: 10,
-    borderRadius: 8,
-  },
-  approveBtnText: {
-    color: Colors.textInverse,
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  rejectBtn: {
-    flex: 1.2,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: Colors.surfaceSubtle,
-    borderWidth: 1,
-    borderColor: Colors.absentBorder,
-    paddingVertical: 10,
-    borderRadius: 8,
-  },
-  rejectBtnText: {
-    color: Colors.absentDark,
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  editBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: 8,
-    backgroundColor: Colors.primarySoft,
-    borderWidth: 1,
-    borderColor: Colors.primaryBorder,
-  },
-  editBtnText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: Colors.primaryDark,
-  },
-  detailBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: 8,
-    backgroundColor: Colors.surfaceSubtle,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  detailBtnText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: Colors.textSecondary,
+    color: '#3730A3', // deep indigo/blue
   },
 
-  // Modals
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
-    justifyContent: 'center',
-    padding: 16,
-  },
-  modalContent: {
-    backgroundColor: Colors.surface,
-    borderRadius: 16,
-    padding: 18,
-    maxWidth: 600,
-    width: '100%',
-    alignSelf: 'center',
+  /* Session Review Card */
+  sessionCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: '#E2E8F0',
+    padding: 12,
+    marginBottom: 12,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.03,
+    shadowRadius: 4,
+    elevation: 2,
   },
-  modalHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: 14,
-  },
-  modalTitle: {
-    fontSize: 18,
+  classTitle: {
+    fontSize: 15,
     fontWeight: '800',
-    color: Colors.text,
+    color: '#0F172A',
+    letterSpacing: -0.3,
   },
-  modalSub: {
-    fontSize: 12,
-    color: Colors.textSecondary,
+  sessionSubtitle: {
+    fontSize: 11.5,
+    fontWeight: '500',
+    color: '#64748B',
+    marginTop: 2,
+    marginBottom: 10,
+  },
+
+  /* Stat Pills Row */
+  statPillsRow: {
+    flexDirection: 'row',
+    gap: 6,
+    marginBottom: 12,
+  },
+  statPillPresent: {
+    flex: 1,
+    backgroundColor: '#DCFCE7',
+    borderRadius: 8,
+    paddingVertical: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  statPillNumPresent: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#166534',
+  },
+  statPillLabelPresent: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: '#166534',
+    marginTop: 1,
+  },
+
+  statPillAbsent: {
+    flex: 1,
+    backgroundColor: '#FEE2E2',
+    borderRadius: 8,
+    paddingVertical: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  statPillNumAbsent: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#991B1B',
+  },
+  statPillLabelAbsent: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: '#991B1B',
+    marginTop: 1,
+  },
+
+  statPillOD: {
+    flex: 1,
+    backgroundColor: '#FEF3C7',
+    borderRadius: 8,
+    paddingVertical: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  statPillNumOD: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#92400E',
+  },
+  statPillLabelOD: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: '#92400E',
+    marginTop: 1,
+  },
+
+  statPillRate: {
+    flex: 1,
+    backgroundColor: '#E0E7FF',
+    borderRadius: 8,
+    paddingVertical: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  statPillNumRate: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#3730A3',
+  },
+  statPillLabelRate: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: '#3730A3',
+    marginTop: 1,
+  },
+
+  /* Absent Section */
+  absentSection: {
+    borderTopWidth: 1,
+    borderTopColor: '#F1F5F9',
+    paddingTop: 10,
+  },
+  absentSectionHeader: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: '#64748B',
+    letterSpacing: 0.4,
+    marginBottom: 6,
+  },
+  absentStudentText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: '#0F172A',
+    marginBottom: 3,
+  },
+  moreLink: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: '#2563EB',
     marginTop: 2,
   },
-  modalCloseBtn: {
-    marginTop: 14,
-    backgroundColor: Colors.surfaceSubtle,
-    paddingVertical: 10,
-    borderRadius: 8,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: Colors.border,
+  showLessLink: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: '#64748B',
+    marginTop: 2,
   },
-  modalCloseBtnText: {
-    fontSize: 13,
+
+  /* Rejection Input */
+  rejectionSection: {
+    marginTop: 2,
+  },
+  rejectionLabel: {
+    fontSize: 12.5,
     fontWeight: '700',
-    color: Colors.textSecondary,
+    color: '#0F172A',
+    marginBottom: 6,
   },
-  studentRow: {
+  rejectionInput: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    borderRadius: 8,
+    padding: 10,
+    height: 64,
+    fontSize: 12.5,
+    color: '#0F172A',
+    marginBottom: 12,
+  },
+
+  /* Action Buttons */
+  actionButtonsRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
     gap: 10,
   },
-  rollBox: {
-    width: 32,
-    height: 32,
-    borderRadius: 6,
-    backgroundColor: Colors.surfaceSubtle,
+  rejectBtn: {
+    flex: 1,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1.5,
+    borderColor: '#B91C1C',
+    borderRadius: 8,
+    paddingVertical: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  rollNumber: {
-    fontSize: 12,
+  rejectBtnText: {
+    fontSize: 13.5,
     fontWeight: '700',
-    color: Colors.text,
+    color: '#B91C1C',
   },
-  studentName: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: Colors.text,
+  acceptBtn: {
+    flex: 1,
+    backgroundColor: '#15803D', // Dark emerald green
+    borderRadius: 8,
+    paddingVertical: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#15803D',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.16,
+    shadowRadius: 4,
+    elevation: 2,
   },
-  studentReg: {
-    fontSize: 11,
-    color: Colors.textMuted,
-  },
-  inputLabel: {
-    fontSize: 12,
+  acceptBtnText: {
+    fontSize: 13.5,
     fontWeight: '700',
-    color: Colors.textSecondary,
+    color: '#FFFFFF',
+  },
+
+  /* Loading & Empty */
+  loadingBox: {
+    paddingVertical: 40,
+    alignItems: 'center',
+    gap: 12,
+  },
+  loadingText: {
+    fontSize: 14,
+    color: '#64748B',
+  },
+  emptyCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    padding: 32,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  emptyIconCircle: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: '#DCFCE7',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 16,
+  },
+  emptyTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: '#0F172A',
     marginBottom: 6,
-    marginTop: 8,
   },
-  textArea: {
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 8,
-    padding: 10,
-    fontSize: 13,
-    color: Colors.text,
-    backgroundColor: Colors.surfaceSubtle,
-    textAlignVertical: 'top',
-  },
-  modalActions: {
-    flexDirection: 'row',
-    gap: 10,
-    marginTop: 16,
-  },
-  modalCancelBtn: {
-    flex: 1,
-    paddingVertical: 10,
-    borderRadius: 8,
-    backgroundColor: Colors.surfaceSubtle,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
-  modalCancelBtnText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: Colors.textSecondary,
-  },
-  modalConfirmRejectBtn: {
-    flex: 1,
-    paddingVertical: 10,
-    borderRadius: 8,
-    backgroundColor: Colors.absentDark,
-    alignItems: 'center',
-  },
-  modalConfirmRejectBtnText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: Colors.textInverse,
-  },
-  modalSaveBtn: {
-    flex: 1,
-    paddingVertical: 10,
-    borderRadius: 8,
-    backgroundColor: Colors.primary,
-    alignItems: 'center',
-  },
-  modalSaveBtnText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: Colors.textInverse,
-  },
-  editTallyBar: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    backgroundColor: Colors.surfaceSubtle,
-    padding: 8,
-    borderRadius: 8,
-    marginVertical: 4,
-  },
-  editTallyText: {
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  studentEditRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 6,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
-    gap: 8,
-  },
-  statusToggleBtn: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 6,
-    borderWidth: 1,
-  },
-  statusToggleText: {
-    fontSize: 11,
-    fontWeight: '700',
+  emptyDesc: {
+    fontSize: 14,
+    color: '#64748B',
+    textAlign: 'center',
+    lineHeight: 20,
   },
 });

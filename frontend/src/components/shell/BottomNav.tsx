@@ -6,11 +6,13 @@ import {
   TouchableOpacity,
   Modal,
   ScrollView,
+  Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, Typography, Spacing, Radius, RowHeight } from '../../theme/colors';
 import { NavItemConfig, ScreenId } from '../../utils/permissions';
 import { NotificationBadge } from './NotificationBadge';
+import { getMobileBottomInset } from '../../utils/safeArea';
 
 interface BottomNavProps {
   navItems: NavItemConfig[];
@@ -26,6 +28,8 @@ export const BottomNav: React.FC<BottomNavProps> = ({
   onOpenProfileMenu,
 }) => {
   const [moreModalVisible, setMoreModalVisible] = useState(false);
+  const insets = useSafeAreaInsets();
+  const bottomInset = getMobileBottomInset(insets.bottom);
 
   // If items > 5 (like HOD with 8 items), split into primary (first 4) + 'More'
   const hasMore = navItems.length > 5;
@@ -36,14 +40,44 @@ export const BottomNav: React.FC<BottomNavProps> = ({
 
   return (
     <>
-      <View style={styles.bar}>
-        {primaryItems.map((item) => {
-          const isActive = activeScreen === item.id;
-          const icon = isActive ? item.activeIconName : item.iconName;
+      <View style={[styles.bar, { paddingBottom: bottomInset, height: 48 + bottomInset }]}>
+        <View style={styles.tabsRow}>
+          {primaryItems.map((item) => {
+            const isActive = activeScreen === item.id;
+            const icon = isActive ? item.activeIconName : item.iconName;
 
-          return (
+            return (
+              <TouchableOpacity
+                key={item.id}
+                style={styles.tab}
+                onPress={() => onSelectScreen(item.id)}
+                activeOpacity={0.7}
+              >
+                <View style={styles.iconContainer}>
+                  <Ionicons
+                    name={icon as any}
+                    size={20}
+                    color={isActive ? Colors.primary : Colors.textMuted}
+                  />
+                  {item.badgeCount && item.badgeCount > 0 ? (
+                    <View style={styles.badgeWrapper}>
+                      <NotificationBadge count={item.badgeCount} size="sm" />
+                    </View>
+                  ) : null}
+                </View>
+                <Text
+                  style={[styles.label, isActive && styles.labelActive]}
+                  numberOfLines={1}
+                >
+                  {item.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+
+          {/* 'More' tab for roles with > 5 destinations (e.g. HOD) */}
+          {hasMore && (
             <TouchableOpacity
-              key={item.id}
               style={styles.tab}
               onPress={() => onSelectScreen(item.id)}
               activeOpacity={0.75}
@@ -56,17 +90,17 @@ export const BottomNav: React.FC<BottomNavProps> = ({
                   size={21}
                   color={isActive ? Colors.primary : Colors.textMuted}
                 />
-                {item.badgeCount && item.badgeCount > 0 ? (
+                {overflowItems.some((i) => (i.badgeCount || 0) > 0) && (
                   <View style={styles.badgeWrapper}>
-                    <NotificationBadge count={item.badgeCount} size="sm" />
+                    <NotificationBadge dotOnly size="sm" />
                   </View>
-                ) : null}
+                )}
               </View>
               <Text
-                style={[styles.label, isActive && styles.labelActive]}
+                style={[styles.label, isOverflowActive && styles.labelActive]}
                 numberOfLines={1}
               >
-                {item.label}
+                More
               </Text>
             </TouchableOpacity>
           );
@@ -210,14 +244,15 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 6,
+    paddingTop: 3,
+    paddingBottom: 2,
     position: 'relative',
   },
   iconContainer: {
     position: 'relative',
     alignItems: 'center',
     justifyContent: 'center',
-    height: 26,
+    height: 22,
   },
   activeDot: {
     position: 'absolute',
