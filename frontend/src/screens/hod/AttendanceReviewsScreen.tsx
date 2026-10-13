@@ -10,14 +10,18 @@ import {
   Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { AttendanceSession } from '../../types/attendance';
 import { mockHODService } from '../../services/mock/mockHODService';
+import { getMobileBottomInset } from '../../utils/safeArea';
 
 export const AttendanceReviewsScreen: React.FC = () => {
   const { currentUser } = useAuth();
   const { showSuccess, showWarning, showInfo } = useToast();
+  const insets = useSafeAreaInsets();
+  const bottomInset = getMobileBottomInset(insets.bottom);
   const departmentId = currentUser?.departmentId || 'dept-cse';
   const hodStaffId = currentUser?.staffId || 'HOD001';
   const hodName = currentUser?.fullName || 'Dr. K. Meenakshi';

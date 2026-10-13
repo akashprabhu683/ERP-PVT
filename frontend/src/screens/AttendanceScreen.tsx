@@ -21,6 +21,7 @@ import {
   AttendanceStatus,
   AttendanceRecord,
 } from '../types/attendance';
+import { getMobileBottomInset } from '../utils/safeArea';
 
 interface AttendanceScreenProps {
   onSessionSubmitted?: () => void;
@@ -39,7 +40,7 @@ export const AttendanceScreen: React.FC<AttendanceScreenProps> = ({
   const { showSuccess, showWarning } = useToast();
   const staffId = currentUser?.staffId || 'FAC001';
   const insets = useSafeAreaInsets();
-  const bottomInset = Math.max(insets.bottom, Platform.OS === 'android' ? 8 : 4);
+  const bottomInset = getMobileBottomInset(insets.bottom);
 
   // Resolved assignment
   const defaultAsg: TeachingAssignment = {
@@ -412,21 +413,21 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingTop: Platform.OS === 'web' ? 14 : 10,
-    paddingBottom: 10,
+    paddingHorizontal: 14,
+    paddingTop: Platform.OS === 'web' ? 10 : 8,
+    paddingBottom: 8,
     backgroundColor: '#F8FAFC',
   },
   backButton: {
-    width: 38,
-    height: 38,
-    borderRadius: 10,
+    width: 34,
+    height: 34,
+    borderRadius: 8,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#E2E8F0',
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 12,
+    marginRight: 10,
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.04,
@@ -437,13 +438,13 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   headerTitle: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '800',
     color: '#0F172A',
     letterSpacing: -0.3,
   },
   headerSubtitle: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '500',
     color: '#64748B',
     marginTop: 1,
@@ -453,32 +454,32 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    paddingHorizontal: 16,
-    paddingBottom: 20,
+    paddingHorizontal: 14,
+    paddingBottom: 16,
   },
 
   /* Stats Row */
   statsRow: {
     flexDirection: 'row',
     gap: 6,
-    marginBottom: 10,
+    marginBottom: 8,
     marginTop: 2,
   },
   statCardPresent: {
     flex: 1,
     backgroundColor: '#DCFCE7', // light green
-    borderRadius: 10,
-    paddingVertical: 8,
+    borderRadius: 8,
+    paddingVertical: 6,
     alignItems: 'center',
     justifyContent: 'center',
   },
   statNumberPresent: {
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: '800',
     color: '#166534',
   },
   statLabelPresent: {
-    fontSize: 10.5,
+    fontSize: 10,
     fontWeight: '600',
     color: '#166534',
     marginTop: 1,
@@ -487,18 +488,18 @@ const styles = StyleSheet.create({
   statCardAbsent: {
     flex: 1,
     backgroundColor: '#FEE2E2', // light red
-    borderRadius: 10,
-    paddingVertical: 8,
+    borderRadius: 8,
+    paddingVertical: 6,
     alignItems: 'center',
     justifyContent: 'center',
   },
   statNumberAbsent: {
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: '800',
     color: '#991B1B',
   },
   statLabelAbsent: {
-    fontSize: 10.5,
+    fontSize: 10,
     fontWeight: '600',
     color: '#991B1B',
     marginTop: 1,
@@ -507,18 +508,18 @@ const styles = StyleSheet.create({
   statCardOD: {
     flex: 1,
     backgroundColor: '#FEF3C7', // light amber
-    borderRadius: 10,
-    paddingVertical: 8,
+    borderRadius: 8,
+    paddingVertical: 6,
     alignItems: 'center',
     justifyContent: 'center',
   },
   statNumberOD: {
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: '800',
     color: '#92400E',
   },
   statLabelOD: {
-    fontSize: 10.5,
+    fontSize: 10,
     fontWeight: '600',
     color: '#92400E',
     marginTop: 1,
@@ -527,18 +528,18 @@ const styles = StyleSheet.create({
   statCardUnmarked: {
     flex: 1,
     backgroundColor: '#E2E8F0', // light slate/blue
-    borderRadius: 10,
-    paddingVertical: 8,
+    borderRadius: 8,
+    paddingVertical: 6,
     alignItems: 'center',
     justifyContent: 'center',
   },
   statNumberUnmarked: {
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: '800',
     color: '#334155',
   },
   statLabelUnmarked: {
-    fontSize: 10.5,
+    fontSize: 10,
     fontWeight: '600',
     color: '#334155',
     marginTop: 1,
@@ -546,48 +547,48 @@ const styles = StyleSheet.create({
 
   /* Search Bar */
   searchContainer: {
-    marginBottom: 10,
+    marginBottom: 8,
   },
   searchInput: {
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    borderRadius: 10,
-    paddingVertical: 8,
-    paddingHorizontal: 14,
-    fontSize: 13,
+    borderRadius: 8,
+    paddingVertical: 6.5,
+    paddingHorizontal: 12,
+    fontSize: 12.5,
     color: '#0F172A',
   },
 
   /* Warning Banner */
   warningBanner: {
     backgroundColor: '#FEF3C7',
-    borderRadius: 10,
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    marginBottom: 10,
+    borderRadius: 8,
+    paddingVertical: 7,
+    paddingHorizontal: 10,
+    marginBottom: 8,
   },
   warningBannerText: {
-    fontSize: 12,
+    fontSize: 11.5,
     fontWeight: '600',
     color: '#92400E',
-    lineHeight: 16,
+    lineHeight: 15,
   },
 
   /* Student List */
   studentList: {
-    gap: 6,
+    gap: 5,
   },
   studentCard: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     backgroundColor: '#FFFFFF',
-    borderRadius: 12,
+    borderRadius: 10,
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    paddingVertical: 8,
-    paddingHorizontal: 12,
+    paddingVertical: 6.5,
+    paddingHorizontal: 10,
     shadowColor: '#0F172A',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.02,
@@ -603,14 +604,14 @@ const styles = StyleSheet.create({
     paddingRight: 8,
   },
   studentRegNo: {
-    fontSize: 10.5,
+    fontSize: 10,
     fontWeight: '600',
     color: '#64748B',
     marginBottom: 1,
     letterSpacing: 0.2,
   },
   studentName: {
-    fontSize: 13.5,
+    fontSize: 13,
     fontWeight: '700',
     color: '#0F172A',
   },
@@ -621,8 +622,8 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   toggleBtn: {
-    width: 38,
-    height: 32,
+    width: 36,
+    height: 29,
     borderRadius: 6,
     borderWidth: 1,
     borderColor: '#CBD5E1',
@@ -631,7 +632,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   toggleBtnText: {
-    fontSize: 12,
+    fontSize: 11.5,
     fontWeight: '700',
     color: '#475569',
   },
@@ -656,19 +657,19 @@ const styles = StyleSheet.create({
 
   /* Loading */
   loadingBox: {
-    paddingVertical: 30,
+    paddingVertical: 24,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 10,
+    gap: 8,
   },
   loadingText: {
-    fontSize: 13,
+    fontSize: 12.5,
     color: '#64748B',
   },
 
   /* Bottom Fixed Bar */
   bottomBar: {
-    paddingHorizontal: 16,
+    paddingHorizontal: 14,
     paddingTop: 8,
     backgroundColor: '#FFFFFF',
     borderTopWidth: 1,
@@ -676,30 +677,30 @@ const styles = StyleSheet.create({
   },
   disabledSubmitBtn: {
     backgroundColor: '#CBD5E1',
-    borderRadius: 10,
-    paddingVertical: 12,
+    borderRadius: 8,
+    paddingVertical: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },
   disabledSubmitBtnText: {
-    fontSize: 14,
+    fontSize: 13.5,
     fontWeight: '700',
     color: '#475569',
   },
   activeSubmitBtn: {
     backgroundColor: '#15803D',
-    borderRadius: 10,
-    paddingVertical: 12,
+    borderRadius: 8,
+    paddingVertical: 10,
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: '#15803D',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.18,
-    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.16,
+    shadowRadius: 4,
     elevation: 2,
   },
   activeSubmitBtnText: {
-    fontSize: 14,
+    fontSize: 13.5,
     fontWeight: '700',
     color: '#FFFFFF',
     letterSpacing: -0.2,
