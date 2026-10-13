@@ -312,9 +312,11 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'column',
     overflow: 'hidden',
+    minHeight: 0,
   },
   screenWrapper: {
     flex: 1,
     backgroundColor: Colors.background,
+    minHeight: 0,
   },
 });
