@@ -20,76 +20,74 @@ const STORAGE_KEYS = {
 // Initial Realistic Teaching Assignments
 // Note: Includes cross-department teaching (e.g. CSE faculty teaching in ECE department)
 export const INITIAL_TEACHING_ASSIGNMENTS: TeachingAssignment[] = [
-  // Prof. S. Arun Kumar (FAC001) - CSE Faculty
+  // Dr. Rajesh Sharma (FAC001) - CSE Faculty
   {
-    id: 'asg-arun-p1',
+    id: 'asg-rajesh-p1',
     facultyId: 'FAC001',
-    facultyName: 'Prof. S. Arun Kumar',
+    facultyName: 'Dr. Rajesh Sharma',
     homeDepartmentId: 'dept-cse',
     homeDepartmentName: 'Computer Science & Engineering',
     teachingDepartmentId: 'dept-cse',
     teachingDepartmentName: 'Computer Science & Engineering',
     year: 3,
-    section: 'A',
-    className: 'CSE III-A',
+    section: 'B',
+    className: 'CSE · Year 3 · B',
     subjectCode: 'CS8492',
     subjectName: 'Database Management Systems',
     periodId: 'P1',
     dayOfWeek: 'Monday',
-    room: 'Hall 301',
+    room: 'Hall 302',
   },
   {
-    id: 'asg-arun-p2',
+    id: 'asg-rajesh-p2',
     facultyId: 'FAC001',
-    facultyName: 'Prof. S. Arun Kumar',
+    facultyName: 'Dr. Rajesh Sharma',
     homeDepartmentId: 'dept-cse',
     homeDepartmentName: 'Computer Science & Engineering',
-    // CROSS-DEPARTMENT TEACHING: CSE faculty teaching in ECE!
-    teachingDepartmentId: 'dept-ece',
-    teachingDepartmentName: 'Electronics & Communication Engineering',
-    year: 2,
+    teachingDepartmentId: 'dept-cse',
+    teachingDepartmentName: 'Computer Science & Engineering',
+    year: 1,
     section: 'A',
-    className: 'ECE II-A',
-    subjectCode: 'EC8393',
-    subjectName: 'Computer Architecture & Networks',
+    className: 'CSE · Year 1 · A',
+    subjectCode: 'GE8151',
+    subjectName: 'Problem Solving and Python Programming',
     periodId: 'P2',
     dayOfWeek: 'Monday',
-    room: 'ECE Seminar Hall 2',
+    room: 'Hall 101',
   },
   {
-    id: 'asg-arun-p4',
+    id: 'asg-rajesh-p3',
     facultyId: 'FAC001',
-    facultyName: 'Prof. S. Arun Kumar',
+    facultyName: 'Dr. Rajesh Sharma',
+    homeDepartmentId: 'dept-cse',
+    homeDepartmentName: 'Computer Science & Engineering',
+    teachingDepartmentId: 'dept-cse',
+    teachingDepartmentName: 'Computer Science & Engineering',
+    year: 2,
+    section: 'A',
+    className: 'CSE · Year 2 · Section A',
+    subjectCode: 'CS8391',
+    subjectName: 'Data Structures',
+    periodId: 'P3',
+    dayOfWeek: 'Monday',
+    room: 'Hall 201',
+  },
+  {
+    id: 'asg-rajesh-p4',
+    facultyId: 'FAC001',
+    facultyName: 'Dr. Rajesh Sharma',
     homeDepartmentId: 'dept-cse',
     homeDepartmentName: 'Computer Science & Engineering',
     teachingDepartmentId: 'dept-cse',
     teachingDepartmentName: 'Computer Science & Engineering',
     year: 4,
     section: 'A',
-    className: 'CSE IV-A',
+    className: 'CSE · Year 4 · A',
     subjectCode: 'CS8791',
     subjectName: 'Cloud Architecture & DevOps',
     periodId: 'P4',
     dayOfWeek: 'Monday',
     room: 'Hall 401',
-  },
-  {
-    id: 'asg-arun-p6',
-    facultyId: 'FAC001',
-    facultyName: 'Prof. S. Arun Kumar',
-    homeDepartmentId: 'dept-cse',
-    homeDepartmentName: 'Computer Science & Engineering',
-    // CROSS-DEPARTMENT TEACHING: CSE faculty teaching in ECE!
-    teachingDepartmentId: 'dept-ece',
-    teachingDepartmentName: 'Electronics & Communication Engineering',
-    year: 3,
-    section: 'B',
-    className: 'ECE III-B',
-    subjectCode: 'EC8551',
-    subjectName: 'Embedded IoT Systems',
-    periodId: 'P6',
-    dayOfWeek: 'Monday',
-    room: 'Lab ECE-2',
   },
 
   // Prof. Punitha (CC001) - Class Coordinator for CSE III-A
@@ -269,21 +267,21 @@ export const INITIAL_TEACHING_ASSIGNMENTS: TeachingAssignment[] = [
 const todayDateStr = new Date().toISOString().split('T')[0];
 
 export const INITIAL_FACULTY_SESSIONS: AttendanceSession[] = [
-  // Today's Accepted Session
+  // Today's Accepted Session - P1 (CSE Year 3 B)
   {
-    id: 'sess-today-p1-arun',
+    id: 'sess-today-p1-rajesh',
     facultyId: 'FAC001',
-    facultyName: 'Prof. S. Arun Kumar',
+    facultyName: 'Dr. Rajesh Sharma',
     departmentId: 'dept-cse',
     departmentName: 'Computer Science & Engineering',
     year: 3,
-    section: 'A',
-    className: 'CSE III-A',
+    section: 'B',
+    className: 'CSE · Year 3 · B',
     subjectCode: 'CS8492',
     subjectName: 'Database Management Systems',
     periodId: 'P1',
     sessionDate: todayDateStr,
-    timeSlot: '08:30 - 09:20',
+    timeSlot: '08:30–09:20',
     academicStatus: 'ACCEPTED',
     syncStatus: 'SYNCED',
     totalStudents: 45,
@@ -294,24 +292,24 @@ export const INITIAL_FACULTY_SESSIONS: AttendanceSession[] = [
     updatedAt: `${todayDateStr}T09:25:00Z`,
     records: [],
   },
-  // Today's REJECTED Session (For testing the correction workflow!)
+  // Today's REJECTED Session - P2 (CSE Year 1 A - Reason: roll mismatch)
   {
     id: 'sess-today-p2-rejected',
     facultyId: 'FAC001',
-    facultyName: 'Prof. S. Arun Kumar',
-    departmentId: 'dept-ece',
-    departmentName: 'Electronics & Communication Engineering',
-    year: 2,
+    facultyName: 'Dr. Rajesh Sharma',
+    departmentId: 'dept-cse',
+    departmentName: 'Computer Science & Engineering',
+    year: 1,
     section: 'A',
-    className: 'ECE II-A',
-    subjectCode: 'EC8393',
-    subjectName: 'Computer Architecture & Networks',
+    className: 'CSE · Year 1 · A',
+    subjectCode: 'GE8151',
+    subjectName: 'Problem Solving and Python Programming',
     periodId: 'P2',
     sessionDate: todayDateStr,
-    timeSlot: '09:20 - 10:10',
+    timeSlot: '09:20–10:10',
     academicStatus: 'REJECTED',
     syncStatus: 'SYNCED',
-    rejectionReason: 'Discrepancy in Roll 014 (Kavitha S): On Duty sports certificate missing in portal. Please mark as Absent or upload OD document and resubmit.',
+    rejectionReason: 'roll mismatch',
     hodReviewedAt: `${todayDateStr}T10:15:00Z`,
     hodReviewedBy: 'Dr. K. Meenakshi (HOD)',
     totalStudents: 45,
@@ -321,6 +319,36 @@ export const INITIAL_FACULTY_SESSIONS: AttendanceSession[] = [
     createdAt: `${todayDateStr}T10:05:00Z`,
     updatedAt: `${todayDateStr}T10:15:00Z`,
     records: [],
+  },
+  // Today's Submitted Session in HOD Review Queue - P3 (CSE Year 2 Section A)
+  {
+    id: 'sess-today-p3-review-queue',
+    facultyId: 'FAC001',
+    facultyName: 'Dr. Rajesh Sharma',
+    departmentId: 'dept-cse',
+    departmentName: 'Computer Science & Engineering',
+    year: 2,
+    section: 'A',
+    className: 'CSE · Year 2 · Section A',
+    subjectCode: 'CS8391',
+    subjectName: 'Data Structures',
+    periodId: 'P3',
+    sessionDate: todayDateStr,
+    timeSlot: '10:10–11:00',
+    academicStatus: 'SUBMITTED',
+    syncStatus: 'SYNCED',
+    totalStudents: 44,
+    presentCount: 38,
+    absentCount: 4,
+    odCount: 2,
+    createdAt: `${todayDateStr}T11:02:00Z`,
+    updatedAt: `${todayDateStr}T11:02:00Z`,
+    records: [
+      { id: 'rec-1', sessionId: 'sess-today-p3-review-queue', studentId: 'stu-divya', status: 'A', markedAt: `${todayDateStr}T11:02:00Z` },
+      { id: 'rec-2', sessionId: 'sess-today-p3-review-queue', studentId: 'stu-hari', status: 'A', markedAt: `${todayDateStr}T11:02:00Z` },
+      { id: 'rec-3', sessionId: 'sess-today-p3-review-queue', studentId: 'stu-karan', status: 'A', markedAt: `${todayDateStr}T11:02:00Z` },
+      { id: 'rec-4', sessionId: 'sess-today-p3-review-queue', studentId: 'stu-sneha', status: 'A', markedAt: `${todayDateStr}T11:02:00Z` },
+    ],
   },
   // Yesterday's FINAL locked Session
   {
@@ -637,11 +665,43 @@ class MockTeachingService {
   }
 
   async getStudentsForAssignment(assignment: TeachingAssignment): Promise<Student[]> {
-    return AttendanceStorage.getStudentsForSection(
+    const fromStorage = await AttendanceStorage.getStudentsForSection(
       assignment.teachingDepartmentId,
       assignment.year,
       assignment.section
     );
+    if (fromStorage && fromStorage.length > 0) return fromStorage;
+
+    const NAMES = [
+      'Arun Kumar', 'Divya S', 'Karthik R', 'Meena L', 'Naveen P',
+      'Pooja S', 'Rahul M', 'Sneha V', 'Hari V', 'Karan Singhania',
+      'Ananya Patel', 'Rohan Verma', 'Isha Deshmukh', 'Aditya Nair', 'Vikram Malhotra',
+      'Kabir Sengupta', 'Deepak S', 'Arjun Reddy', 'Kavya Pillai', 'Siddharth Roy',
+      'Tanvi Mehta', 'Varun Rao', 'Meera Bhatt', 'Rishi Kapoor', 'Avani Gupta',
+      'Nisha Aggarwal', 'Devendra Chouhan', 'Rhea Bansal', 'Harsh Vardhan', 'Shreya Saxena',
+      'Yashvardhan Jain', 'Anika Nambiar', 'Gaurav Tiwari', 'Simran Kaur', 'Manish Pandey',
+      'Priyanka Das', 'Karthick J', 'Rupal Mishra', 'Aman Tripathi', 'Sakshi Goel',
+      'Tarun Mittal', 'Neha Soni', 'Prateek Shukla', 'Zoya Khan', 'Sameer Quadri'
+    ];
+
+    const prefix = assignment.year === 2 ? '22CS' : assignment.year === 1 ? '23CS' : assignment.year === 3 ? '21CS' : '20CS';
+
+    return NAMES.map((name, idx) => {
+      const numStr = (idx + 1).toString().padStart(3, '0');
+      return {
+        id: `stu-${assignment.year}-${assignment.section}-${idx + 1}`,
+        regNo: `${prefix}${numStr}`,
+        fullName: name,
+        departmentId: assignment.teachingDepartmentId,
+        departmentName: assignment.teachingDepartmentName,
+        year: assignment.year,
+        section: assignment.section,
+        email: `${name.toLowerCase().replace(/\s+/g, '.')}@college.edu`,
+        phone: `+91 98${(10000000 + idx).toString().slice(0, 8)}`,
+        parentPhone: `+91 94${(20000000 + idx).toString().slice(0, 8)}`,
+        avatarUrl: `https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=400`,
+      };
+    });
   }
 
   /**

@@ -137,19 +137,24 @@ export const AppShell: React.FC = () => {
             onNavigateToNotifications={() => setActiveScreen('Notifications')}
           />
         );
-      case 'Attendance':
-        return (
-          <AttendanceScreen
-            selectedAssignment={pendingCorrectionAssignment ?? null}
-            sessionToCorrect={pendingCorrectionSession ?? null}
-            onSessionSubmitted={() => {
-              // Clear correction state and return home
-              setPendingCorrectionAssignment(undefined);
-              setPendingCorrectionSession(undefined);
-              setActiveScreen(currentUser?.isCC ? 'CCHome' : 'FacultyHome');
-            }}
-          />
-        );
+        case 'Attendance':
+          return (
+            <AttendanceScreen
+              selectedAssignment={pendingCorrectionAssignment ?? null}
+              sessionToCorrect={pendingCorrectionSession ?? null}
+              onSessionSubmitted={() => {
+                // Clear correction state and return home
+                setPendingCorrectionAssignment(undefined);
+                setPendingCorrectionSession(undefined);
+                setActiveScreen(currentUser?.isCC ? 'CCHome' : 'FacultyHome');
+              }}
+              onNavigateBack={() => {
+                setPendingCorrectionAssignment(undefined);
+                setPendingCorrectionSession(undefined);
+                setActiveScreen(currentUser?.isCC ? 'CCHome' : 'FacultyHome');
+              }}
+            />
+          );
       case 'History':
         return (
           <HistoryScreen
@@ -252,13 +257,15 @@ export const AppShell: React.FC = () => {
 
         {/* Main Content Area */}
         <View style={styles.contentArea}>
-          <AppHeader
-            title={title}
-            subtitle={subtitle}
-            onOpenProfileMenu={() => setProfileMenuVisible(true)}
-            onOpenNotifications={() => setActiveScreen('Notifications')}
-            unreadNotificationsCount={notificationBadgeCount}
-          />
+          {(isDesktop || (activeScreen !== 'FacultyHome' && activeScreen !== 'Attendance' && activeScreen !== 'AttendanceReviews')) && (
+            <AppHeader
+              title={title}
+              subtitle={subtitle}
+              onOpenProfileMenu={() => setProfileMenuVisible(true)}
+              onOpenNotifications={() => setActiveScreen('Notifications')}
+              unreadNotificationsCount={notificationBadgeCount}
+            />
+          )}
 
           <View style={styles.screenWrapper}>
             <RouteGuard

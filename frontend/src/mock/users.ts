@@ -67,7 +67,7 @@ export const INITIAL_MOCK_USERS: User[] = [
     id: 'user-faculty-01',
     staffId: 'FAC001',
     password: 'Faculty@123',
-    fullName: 'Prof. S. Arun Kumar',
+    fullName: 'Dr. Rajesh Sharma',
     email: 'arun.cse@college.edu',
     phone: '+91 98403 45678',
     role: 'FACULTY',

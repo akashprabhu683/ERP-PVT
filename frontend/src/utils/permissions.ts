@@ -117,21 +117,14 @@ export const FACULTY_NAV_ITEMS: NavItemConfig[] = [
   {
     id: 'Attendance',
     label: 'Attendance',
-    iconName: 'checkbox-outline',
-    activeIconName: 'checkbox',
+    iconName: 'reader-outline',
+    activeIconName: 'reader',
   },
   {
     id: 'History',
     label: 'History',
     iconName: 'time-outline',
     activeIconName: 'time',
-  },
-  {
-    id: 'Notifications',
-    label: 'Notifications',
-    iconName: 'notifications-outline',
-    activeIconName: 'notifications',
-    badgeCount: 2,
   },
   {
     id: 'Profile',
@@ -154,8 +147,8 @@ export const CC_NAV_ITEMS: NavItemConfig[] = [
   {
     id: 'Attendance',
     label: 'Attendance',
-    iconName: 'checkbox-outline',
-    activeIconName: 'checkbox',
+    iconName: 'reader-outline',
+    activeIconName: 'reader',
   },
   {
     id: 'CCSchedule',
@@ -189,64 +182,26 @@ export const CC_EXTRA_NAV_ITEMS: NavItemConfig[] = [
 ];
 
 /**
- * Navigation items permitted for HOD.
+ * Navigation items permitted for HOD - Matching 4-tab Mobile Queue Design (Image 1)
  */
 export const HOD_NAV_ITEMS: NavItemConfig[] = [
   {
-    id: 'HODHome',
-    label: 'Home',
+    id: 'AttendanceReviews',
+    label: 'Queue',
     iconName: 'home-outline',
     activeIconName: 'home',
   },
   {
-    id: 'AttendanceReviews',
-    label: 'Reviews',
-    iconName: 'checkmark-circle-outline',
-    activeIconName: 'checkmark-circle',
-    badgeCount: 3,
-  },
-  {
-    id: 'MembershipApproval',
-    label: 'Approvals',
-    iconName: 'person-add-outline',
-    activeIconName: 'person-add',
-  },
-  {
-    id: 'HODStaff',
-    label: 'Staff',
-    iconName: 'people-outline',
-    activeIconName: 'people',
-  },
-  {
     id: 'Classes',
-    label: 'Classes',
-    iconName: 'school-outline',
-    activeIconName: 'school',
-  },
-  {
-    id: 'Timetable',
-    label: 'Timetable',
-    iconName: 'calendar-outline',
-    activeIconName: 'calendar',
-  },
-  {
-    id: 'Substitution',
-    label: 'Substitution',
-    iconName: 'swap-horizontal-outline',
-    activeIconName: 'swap-horizontal',
+    label: 'Department',
+    iconName: 'reader-outline',
+    activeIconName: 'reader',
   },
   {
     id: 'HODReports',
-    label: 'Reports',
-    iconName: 'bar-chart-outline',
-    activeIconName: 'bar-chart',
-  },
-  {
-    id: 'Notifications',
-    label: 'Alerts',
-    iconName: 'notifications-outline',
-    activeIconName: 'notifications',
-    badgeCount: 4,
+    label: 'History',
+    iconName: 'time-outline',
+    activeIconName: 'time',
   },
   {
     id: 'Profile',
@@ -339,7 +294,7 @@ export const getDefaultScreenForUser = (user: User | null): ScreenId => {
     case 'PRINCIPAL':
       return 'PrincipalHome';
     case 'HOD':
-      return 'HODHome';
+      return 'AttendanceReviews';
     case 'FACULTY':
     default:
       if (user.isCC && user.ccClassId) {
