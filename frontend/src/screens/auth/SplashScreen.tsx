@@ -141,9 +141,11 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
 
           {/* Classroom Chalkboard Showcase */}
           <View style={[styles.chalkboardWrapper, !isDesktop && styles.chalkboardWrapperMobile]}>
-            <View style={styles.chalkboardFrame}>
-              <View style={styles.chalkboardSurface}>
-                <Text style={styles.boardTitle}>Today in the staff room</Text>
+            <View style={[styles.chalkboardFrame, !isDesktop && styles.chalkboardFrameMobile]}>
+              <View style={[styles.chalkboardSurface, !isDesktop && styles.chalkboardSurfaceMobile]}>
+                <Text style={[styles.boardTitle, !isDesktop && styles.boardTitleMobile]}>
+                  Today in the staff room
+                </Text>
 
                 {/* Yellow Chalk Squiggle */}
                 {Platform.OS === 'web' ? (
@@ -173,8 +175,10 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
                     <Ionicons name="checkmark-done" size={13} color="#FCE794" />
                   </View>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.boardItemTitle}>10-Second Attendance</Text>
-                    <Text style={styles.boardItemDesc}>
+                    <Text style={[styles.boardItemTitle, !isDesktop && styles.boardItemTitleMobile]}>
+                      10-Second Attendance
+                    </Text>
+                    <Text style={[styles.boardItemDesc, !isDesktop && styles.boardItemDescMobile]}>
                       Segmented [P] [A] [OD] marking with instant roll discrepancy checks.
                     </Text>
                   </View>
@@ -185,8 +189,10 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
                     <Ionicons name="flash-outline" size={13} color="#FCE794" />
                   </View>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.boardItemTitle}>Offline-First Engine</Text>
-                    <Text style={styles.boardItemDesc}>
+                    <Text style={[styles.boardItemTitle, !isDesktop && styles.boardItemTitleMobile]}>
+                      Offline-First Engine
+                    </Text>
+                    <Text style={[styles.boardItemDesc, !isDesktop && styles.boardItemDescMobile]}>
                       Never stalled by patchy campus Wi-Fi. Records cache & sync immediately.
                     </Text>
                   </View>
@@ -197,14 +203,16 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
                     <Ionicons name="time-outline" size={13} color="#FCE794" />
                   </View>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.boardItemTitle}>HOD Review Queue</Text>
-                    <Text style={styles.boardItemDesc}>
+                    <Text style={[styles.boardItemTitle, !isDesktop && styles.boardItemTitleMobile]}>
+                      HOD Review Queue
+                    </Text>
+                    <Text style={[styles.boardItemDesc, !isDesktop && styles.boardItemDescMobile]}>
                       Transparent 45-minute countdown auto-approvals and roll mismatch fixes.
                     </Text>
                   </View>
                 </View>
 
-                <Text style={styles.boardFootnote}>
+                <Text style={[styles.boardFootnote, !isDesktop && styles.boardFootnoteMobile]}>
                   Everything you need to run your department seamlessly.
                 </Text>
               </View>
@@ -573,6 +581,11 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: '#734622',
   },
+  chalkboardFrameMobile: {
+    padding: 6,
+    borderRadius: 10,
+    marginBottom: 16,
+  },
   chalkboardSurface: {
     backgroundColor: '#1E3A2F', // Deep chalkboard forest green
     borderRadius: 8,
@@ -582,12 +595,20 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#172E25',
   },
+  chalkboardSurfaceMobile: {
+    paddingHorizontal: 14,
+    paddingTop: 16,
+    paddingBottom: 16,
+  },
   boardTitle: {
     fontSize: 25,
     fontWeight: '700',
     color: '#FCE794', // Warm chalk yellow
     fontFamily: Platform.select({ web: "'Caveat', 'Patrick Hand', cursive", default: 'cursive' }),
     letterSpacing: 0.4,
+  },
+  boardTitleMobile: {
+    fontSize: 20,
   },
   nativeSquiggle: {
     width: 140,
@@ -619,6 +640,9 @@ const styles = StyleSheet.create({
     color: '#FCE794',
     fontFamily: Platform.select({ web: "'Caveat', 'Patrick Hand', cursive", default: 'cursive' }),
   },
+  boardItemTitleMobile: {
+    fontSize: 14.5,
+  },
   boardItemDesc: {
     fontSize: 14,
     fontWeight: '500',
@@ -626,6 +650,10 @@ const styles = StyleSheet.create({
     fontFamily: Platform.select({ web: "'Caveat', 'Patrick Hand', cursive", default: 'cursive' }),
     lineHeight: 18,
     marginTop: 1,
+  },
+  boardItemDescMobile: {
+    fontSize: 12.5,
+    lineHeight: 16,
   },
   boardFootnote: {
     fontSize: 14.5,
@@ -636,6 +664,11 @@ const styles = StyleSheet.create({
     paddingTop: 10,
     borderTopWidth: 1,
     borderTopColor: 'rgba(255, 255, 255, 0.1)',
+  },
+  boardFootnoteMobile: {
+    fontSize: 12.5,
+    marginTop: 8,
+    paddingTop: 8,
   },
 
   /* Wooden Chalk Ledge */
