@@ -6,8 +6,10 @@ import {
   TouchableOpacity,
   Modal,
   ScrollView,
+  Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Colors } from '../../theme/colors';
 import { NavItemConfig, ScreenId } from '../../utils/permissions';
 import { NotificationBadge } from './NotificationBadge';
@@ -26,6 +28,8 @@ export const BottomNav: React.FC<BottomNavProps> = ({
   onOpenProfileMenu,
 }) => {
   const [moreModalVisible, setMoreModalVisible] = useState(false);
+  const insets = useSafeAreaInsets();
+  const bottomInset = Math.max(insets.bottom, Platform.OS === 'android' ? 8 : 4);
 
   // If items > 5 (like HOD with 8 items), split into primary (first 4) + 'More'
   const hasMore = navItems.length > 5;
@@ -36,7 +40,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
 
   return (
     <>
-      <View style={styles.bar}>
+      <View style={[styles.bar, { paddingBottom: bottomInset, height: 54 + bottomInset }]}>
         {primaryItems.map((item) => {
           const isActive = activeScreen === item.id;
           const icon = isActive ? item.activeIconName : item.iconName;
@@ -193,32 +197,30 @@ export const BottomNav: React.FC<BottomNavProps> = ({
 
 const styles = StyleSheet.create({
   bar: {
-    height: 62,
-    backgroundColor: Colors.surface,
+    backgroundColor: '#FFFFFF',
     borderTopWidth: 1,
-    borderTopColor: Colors.border,
+    borderTopColor: '#E2E8F0',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-around',
-    paddingBottom: 4,
     shadowColor: Colors.shadowColor,
-    shadowOffset: { width: 0, height: -3 },
+    shadowOffset: { width: 0, height: -2 },
     shadowOpacity: 0.05,
-    shadowRadius: 6,
+    shadowRadius: 5,
     elevation: 8,
   },
   tab: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 6,
+    paddingVertical: 4,
     position: 'relative',
   },
   iconContainer: {
     position: 'relative',
     alignItems: 'center',
     justifyContent: 'center',
-    height: 26,
+    height: 24,
   },
   badgeWrapper: {
     position: 'absolute',
@@ -226,14 +228,14 @@ const styles = StyleSheet.create({
     right: -10,
   },
   label: {
-    fontSize: 10,
+    fontSize: 10.5,
     fontWeight: '600',
-    color: Colors.textMuted,
+    color: '#64748B',
     marginTop: 2,
-    letterSpacing: 0.2,
+    letterSpacing: 0.1,
   },
   labelActive: {
-    color: Colors.primary,
+    color: '#1D4ED8',
     fontWeight: '800',
   },
   modalOverlay: {

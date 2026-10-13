@@ -63,7 +63,7 @@ export default function App() {
       <ToastProvider>
         <AuthProvider>
           <AttendanceProvider>
-            <SafeAreaView style={styles.safeArea} edges={['top']}>
+            <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
               <StatusBar barStyle="dark-content" backgroundColor={Colors.surface} />
               <UpdateBanner />
               <MainAppContent />
