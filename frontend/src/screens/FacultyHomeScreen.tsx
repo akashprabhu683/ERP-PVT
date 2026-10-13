@@ -7,6 +7,7 @@ import {
   TouchableOpacity,
   Platform,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Colors } from '../theme/colors';
 import { useAuth } from '../context/AuthContext';
 import { mockTeachingService } from '../services/mock/mockTeachingService';
@@ -14,6 +15,7 @@ import {
   TeachingAssignment,
   AttendanceSession,
 } from '../types/attendance';
+import { getMobileBottomInset } from '../utils/safeArea';
 
 interface FacultyHomeScreenProps {
   onNavigateToAttendance: (assignment?: TeachingAssignment, sessionToCorrect?: AttendanceSession) => void;
@@ -28,6 +30,8 @@ export const FacultyHomeScreen: React.FC<FacultyHomeScreenProps> = ({
 }) => {
   const { currentUser } = useAuth();
   const staffId = currentUser?.staffId || 'FAC001';
+  const insets = useSafeAreaInsets();
+  const bottomInset = getMobileBottomInset(insets.bottom);
 
   // State
   const [assignments, setAssignments] = useState<TeachingAssignment[]>([]);
@@ -85,7 +89,7 @@ export const FacultyHomeScreen: React.FC<FacultyHomeScreenProps> = ({
   return (
     <ScrollView
       style={styles.container}
-      contentContainerStyle={styles.contentContainer}
+      contentContainerStyle={[styles.contentContainer, { paddingBottom: 20 + bottomInset }]}
       showsVerticalScrollIndicator={false}
     >
       {/* 1. Header with Date and Greeting */}
