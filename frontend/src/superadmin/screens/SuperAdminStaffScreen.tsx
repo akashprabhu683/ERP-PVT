@@ -230,12 +230,12 @@ export const SuperAdminStaffScreen: React.FC = () => {
           </Card>
         ) : (
           <View style={styles.staffGrid}>
-            {staffList.map((user) => {
+            {staffList.map((user, idx) => {
               const badgeVariant = getRoleBadgeVariant(user);
               const roleLabel = getRoleLabel(user);
 
               return (
-                <Card key={user.id} style={styles.staffCard}>
+                <Card key={`${user.id || user.staffId || 'staff'}-${idx}`} style={styles.staffCard}>
                   <View style={styles.staffCardHeader}>
                     <View style={styles.staffAvatar}>
                       <Text style={styles.staffInitials}>

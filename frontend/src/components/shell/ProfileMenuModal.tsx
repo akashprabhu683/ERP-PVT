@@ -146,11 +146,11 @@ export const ProfileMenuModal: React.FC<ProfileMenuModalProps> = ({
                 </TouchableOpacity>
               </View>
               <ScrollView style={styles.switcherList} nestedScrollEnabled>
-                {INITIAL_MOCK_USERS.filter((u) => u.membershipStatus === 'APPROVED').map((u) => {
+                {INITIAL_MOCK_USERS.filter((u) => u.membershipStatus === 'APPROVED').map((u, idx) => {
                   const isActive = u.staffId === currentUser.staffId;
                   return (
                     <TouchableOpacity
-                      key={u.staffId}
+                      key={`${u.staffId || u.id}-${idx}`}
                       style={[styles.switchItem, isActive && styles.switchItemActive]}
                       onPress={() => handleSelectUser(u.staffId)}
                     >

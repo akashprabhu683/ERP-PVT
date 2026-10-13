@@ -316,12 +316,12 @@ export const SubstitutionScreen: React.FC = () => {
             <ScrollView style={{ maxHeight: 260, marginVertical: 6 }}>
               {eligibleFaculty
                 .filter((f) => f.staffId !== selectedSubItem?.regularFacultyId)
-                .map((f) => {
+                .map((f, idx) => {
                   const isSelected = selectedSubstituteId === f.staffId;
 
                   return (
                     <TouchableOpacity
-                      key={f.id}
+                      key={`${f.id || f.staffId || 'faculty'}-${idx}`}
                       style={[styles.facultySelectTile, isSelected && styles.facultySelectTileActive]}
                       onPress={() => handleSelectFaculty(f)}
                     >
