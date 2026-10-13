@@ -44,6 +44,7 @@ export const AuthNavigator: React.FC<AuthNavigatorProps> = ({
             }
           }}
           onGoToLogin={() => setCurrentScreen('login')}
+          onGoToRegister={() => setCurrentScreen('register')}
         />
       );
 
