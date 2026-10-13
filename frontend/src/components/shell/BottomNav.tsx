@@ -13,6 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Colors } from '../../theme/colors';
 import { NavItemConfig, ScreenId } from '../../utils/permissions';
 import { NotificationBadge } from './NotificationBadge';
+import { getMobileBottomInset } from '../../utils/safeArea';
 
 interface BottomNavProps {
   navItems: NavItemConfig[];
@@ -29,7 +30,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
 }) => {
   const [moreModalVisible, setMoreModalVisible] = useState(false);
   const insets = useSafeAreaInsets();
-  const bottomInset = Math.max(insets.bottom, Platform.OS === 'android' ? 8 : 4);
+  const bottomInset = getMobileBottomInset(insets.bottom);
 
   // If items > 5 (like HOD with 8 items), split into primary (first 4) + 'More'
   const hasMore = navItems.length > 5;
@@ -40,67 +41,69 @@ export const BottomNav: React.FC<BottomNavProps> = ({
 
   return (
     <>
-      <View style={[styles.bar, { paddingBottom: bottomInset, height: 54 + bottomInset }]}>
-        {primaryItems.map((item) => {
-          const isActive = activeScreen === item.id;
-          const icon = isActive ? item.activeIconName : item.iconName;
+      <View style={[styles.bar, { paddingBottom: bottomInset, height: 48 + bottomInset }]}>
+        <View style={styles.tabsRow}>
+          {primaryItems.map((item) => {
+            const isActive = activeScreen === item.id;
+            const icon = isActive ? item.activeIconName : item.iconName;
 
-          return (
+            return (
+              <TouchableOpacity
+                key={item.id}
+                style={styles.tab}
+                onPress={() => onSelectScreen(item.id)}
+                activeOpacity={0.7}
+              >
+                <View style={styles.iconContainer}>
+                  <Ionicons
+                    name={icon as any}
+                    size={20}
+                    color={isActive ? Colors.primary : Colors.textMuted}
+                  />
+                  {item.badgeCount && item.badgeCount > 0 ? (
+                    <View style={styles.badgeWrapper}>
+                      <NotificationBadge count={item.badgeCount} size="sm" />
+                    </View>
+                  ) : null}
+                </View>
+                <Text
+                  style={[styles.label, isActive && styles.labelActive]}
+                  numberOfLines={1}
+                >
+                  {item.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+
+          {/* 'More' tab for roles with > 5 destinations (e.g. HOD) */}
+          {hasMore && (
             <TouchableOpacity
-              key={item.id}
               style={styles.tab}
-              onPress={() => onSelectScreen(item.id)}
+              onPress={() => setMoreModalVisible(true)}
               activeOpacity={0.7}
             >
               <View style={styles.iconContainer}>
                 <Ionicons
-                  name={icon as any}
-                  size={22}
-                  color={isActive ? Colors.primary : Colors.textMuted}
+                  name={isOverflowActive ? 'grid' : 'grid-outline'}
+                  size={20}
+                  color={isOverflowActive ? Colors.primary : Colors.textMuted}
                 />
-                {item.badgeCount && item.badgeCount > 0 ? (
+                {overflowItems.some((i) => (i.badgeCount || 0) > 0) && (
                   <View style={styles.badgeWrapper}>
-                    <NotificationBadge count={item.badgeCount} size="sm" />
+                    <NotificationBadge dotOnly size="sm" />
                   </View>
-                ) : null}
+                )}
               </View>
               <Text
-                style={[styles.label, isActive && styles.labelActive]}
+                style={[styles.label, isOverflowActive && styles.labelActive]}
                 numberOfLines={1}
               >
-                {item.label}
+                More
               </Text>
             </TouchableOpacity>
-          );
-        })}
-
-        {/* 'More' tab for roles with > 5 destinations (e.g. HOD) */}
-        {hasMore && (
-          <TouchableOpacity
-            style={styles.tab}
-            onPress={() => setMoreModalVisible(true)}
-            activeOpacity={0.7}
-          >
-            <View style={styles.iconContainer}>
-              <Ionicons
-                name={isOverflowActive ? 'grid' : 'grid-outline'}
-                size={22}
-                color={isOverflowActive ? Colors.primary : Colors.textMuted}
-              />
-              {overflowItems.some((i) => (i.badgeCount || 0) > 0) && (
-                <View style={styles.badgeWrapper}>
-                  <NotificationBadge dotOnly size="sm" />
-                </View>
-              )}
-            </View>
-            <Text
-              style={[styles.label, isOverflowActive && styles.labelActive]}
-              numberOfLines={1}
-            >
-              More
-            </Text>
-          </TouchableOpacity>
-        )}
+          )}
+        </View>
       </View>
 
       {/* Overflow Bottom Sheet Modal for Mobile */}

@@ -10,6 +10,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { mockTeachingService } from '../services/mock/mockTeachingService';
@@ -37,6 +38,8 @@ export const AttendanceScreen: React.FC<AttendanceScreenProps> = ({
   const { currentUser } = useAuth();
   const { showSuccess, showWarning } = useToast();
   const staffId = currentUser?.staffId || 'FAC001';
+  const insets = useSafeAreaInsets();
+  const bottomInset = Math.max(insets.bottom, Platform.OS === 'android' ? 8 : 4);
 
   // Resolved assignment
   const defaultAsg: TeachingAssignment = {
@@ -373,7 +376,7 @@ export const AttendanceScreen: React.FC<AttendanceScreenProps> = ({
       </ScrollView>
 
       {/* 6. Sticky Bottom Action Button */}
-      <View style={styles.bottomBar}>
+      <View style={[styles.bottomBar, { paddingBottom: 10 + bottomInset }]}>
         {counts.unmarked > 0 ? (
           <TouchableOpacity
             style={styles.disabledSubmitBtn}
@@ -409,21 +412,21 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingTop: Platform.OS === 'web' ? 20 : 14,
-    paddingBottom: 14,
+    paddingHorizontal: 16,
+    paddingTop: Platform.OS === 'web' ? 14 : 10,
+    paddingBottom: 10,
     backgroundColor: '#F8FAFC',
   },
   backButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
+    width: 38,
+    height: 38,
+    borderRadius: 10,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#E2E8F0',
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 14,
+    marginRight: 12,
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.04,
@@ -434,161 +437,161 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   headerTitle: {
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: '800',
     color: '#0F172A',
     letterSpacing: -0.3,
   },
   headerSubtitle: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '500',
     color: '#64748B',
-    marginTop: 2,
+    marginTop: 1,
   },
 
   scrollArea: {
     flex: 1,
   },
   scrollContent: {
-    paddingHorizontal: 20,
-    paddingBottom: 24,
+    paddingHorizontal: 16,
+    paddingBottom: 20,
   },
 
   /* Stats Row */
   statsRow: {
     flexDirection: 'row',
-    gap: 10,
-    marginBottom: 16,
-    marginTop: 4,
+    gap: 6,
+    marginBottom: 10,
+    marginTop: 2,
   },
   statCardPresent: {
     flex: 1,
     backgroundColor: '#DCFCE7', // light green
-    borderRadius: 14,
-    paddingVertical: 12,
+    borderRadius: 10,
+    paddingVertical: 8,
     alignItems: 'center',
     justifyContent: 'center',
   },
   statNumberPresent: {
-    fontSize: 22,
+    fontSize: 18,
     fontWeight: '800',
     color: '#166534',
   },
   statLabelPresent: {
-    fontSize: 12,
+    fontSize: 10.5,
     fontWeight: '600',
     color: '#166534',
-    marginTop: 2,
+    marginTop: 1,
   },
 
   statCardAbsent: {
     flex: 1,
     backgroundColor: '#FEE2E2', // light red
-    borderRadius: 14,
-    paddingVertical: 12,
+    borderRadius: 10,
+    paddingVertical: 8,
     alignItems: 'center',
     justifyContent: 'center',
   },
   statNumberAbsent: {
-    fontSize: 22,
+    fontSize: 18,
     fontWeight: '800',
     color: '#991B1B',
   },
   statLabelAbsent: {
-    fontSize: 12,
+    fontSize: 10.5,
     fontWeight: '600',
     color: '#991B1B',
-    marginTop: 2,
+    marginTop: 1,
   },
 
   statCardOD: {
     flex: 1,
     backgroundColor: '#FEF3C7', // light amber
-    borderRadius: 14,
-    paddingVertical: 12,
+    borderRadius: 10,
+    paddingVertical: 8,
     alignItems: 'center',
     justifyContent: 'center',
   },
   statNumberOD: {
-    fontSize: 22,
+    fontSize: 18,
     fontWeight: '800',
     color: '#92400E',
   },
   statLabelOD: {
-    fontSize: 12,
+    fontSize: 10.5,
     fontWeight: '600',
     color: '#92400E',
-    marginTop: 2,
+    marginTop: 1,
   },
 
   statCardUnmarked: {
     flex: 1,
     backgroundColor: '#E2E8F0', // light slate/blue
-    borderRadius: 14,
-    paddingVertical: 12,
+    borderRadius: 10,
+    paddingVertical: 8,
     alignItems: 'center',
     justifyContent: 'center',
   },
   statNumberUnmarked: {
-    fontSize: 22,
+    fontSize: 18,
     fontWeight: '800',
     color: '#334155',
   },
   statLabelUnmarked: {
-    fontSize: 12,
+    fontSize: 10.5,
     fontWeight: '600',
     color: '#334155',
-    marginTop: 2,
+    marginTop: 1,
   },
 
   /* Search Bar */
   searchContainer: {
-    marginBottom: 14,
+    marginBottom: 10,
   },
   searchInput: {
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    borderRadius: 12,
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    fontSize: 14,
+    borderRadius: 10,
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    fontSize: 13,
     color: '#0F172A',
   },
 
   /* Warning Banner */
   warningBanner: {
     backgroundColor: '#FEF3C7',
-    borderRadius: 12,
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    marginBottom: 16,
+    borderRadius: 10,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    marginBottom: 10,
   },
   warningBannerText: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '600',
     color: '#92400E',
-    lineHeight: 18,
+    lineHeight: 16,
   },
 
   /* Student List */
   studentList: {
-    gap: 10,
+    gap: 6,
   },
   studentCard: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     backgroundColor: '#FFFFFF',
-    borderRadius: 14,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    paddingVertical: 12,
-    paddingHorizontal: 16,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
     shadowColor: '#0F172A',
     shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.03,
-    shadowRadius: 3,
+    shadowOpacity: 0.02,
+    shadowRadius: 2,
     elevation: 1,
   },
   studentCardUnmarked: {
@@ -597,17 +600,17 @@ const styles = StyleSheet.create({
   },
   studentInfo: {
     flex: 1,
-    paddingRight: 10,
+    paddingRight: 8,
   },
   studentRegNo: {
-    fontSize: 11,
+    fontSize: 10.5,
     fontWeight: '600',
     color: '#64748B',
-    marginBottom: 2,
+    marginBottom: 1,
     letterSpacing: 0.2,
   },
   studentName: {
-    fontSize: 15,
+    fontSize: 13.5,
     fontWeight: '700',
     color: '#0F172A',
   },
@@ -615,12 +618,12 @@ const styles = StyleSheet.create({
   /* Toggle Buttons */
   toggleGroup: {
     flexDirection: 'row',
-    gap: 6,
+    gap: 4,
   },
   toggleBtn: {
-    width: 44,
-    height: 40,
-    borderRadius: 8,
+    width: 38,
+    height: 32,
+    borderRadius: 6,
     borderWidth: 1,
     borderColor: '#CBD5E1',
     backgroundColor: '#FFFFFF',
@@ -628,7 +631,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   toggleBtnText: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '700',
     color: '#475569',
   },
@@ -653,51 +656,50 @@ const styles = StyleSheet.create({
 
   /* Loading */
   loadingBox: {
-    paddingVertical: 40,
+    paddingVertical: 30,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 12,
+    gap: 10,
   },
   loadingText: {
-    fontSize: 14,
+    fontSize: 13,
     color: '#64748B',
   },
 
   /* Bottom Fixed Bar */
   bottomBar: {
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: Platform.OS === 'web' ? 20 : 16,
+    paddingHorizontal: 16,
+    paddingTop: 8,
     backgroundColor: '#FFFFFF',
     borderTopWidth: 1,
     borderTopColor: '#E2E8F0',
   },
   disabledSubmitBtn: {
     backgroundColor: '#CBD5E1',
-    borderRadius: 12,
-    paddingVertical: 15,
+    borderRadius: 10,
+    paddingVertical: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },
   disabledSubmitBtnText: {
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: '700',
     color: '#475569',
   },
   activeSubmitBtn: {
     backgroundColor: '#15803D',
-    borderRadius: 12,
-    paddingVertical: 15,
+    borderRadius: 10,
+    paddingVertical: 12,
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: '#15803D',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 8,
-    elevation: 3,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.18,
+    shadowRadius: 6,
+    elevation: 2,
   },
   activeSubmitBtnText: {
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: '700',
     color: '#FFFFFF',
     letterSpacing: -0.2,
