@@ -9,8 +9,7 @@ import {
   Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Colors } from '../../theme/colors';
+import { Colors, Typography, Spacing, Radius, RowHeight } from '../../theme/colors';
 import { NavItemConfig, ScreenId } from '../../utils/permissions';
 import { NotificationBadge } from './NotificationBadge';
 import { getMobileBottomInset } from '../../utils/safeArea';
@@ -80,14 +79,16 @@ export const BottomNav: React.FC<BottomNavProps> = ({
           {hasMore && (
             <TouchableOpacity
               style={styles.tab}
-              onPress={() => setMoreModalVisible(true)}
-              activeOpacity={0.7}
+              onPress={() => onSelectScreen(item.id)}
+              activeOpacity={0.75}
             >
+              {/* Active indicator dot above icon */}
               <View style={styles.iconContainer}>
+                {isActive && <View style={styles.activeDot} />}
                 <Ionicons
-                  name={isOverflowActive ? 'grid' : 'grid-outline'}
-                  size={20}
-                  color={isOverflowActive ? Colors.primary : Colors.textMuted}
+                  name={icon as any}
+                  size={21}
+                  color={isActive ? Colors.primary : Colors.textMuted}
                 />
                 {overflowItems.some((i) => (i.badgeCount || 0) > 0) && (
                   <View style={styles.badgeWrapper}>
@@ -102,8 +103,37 @@ export const BottomNav: React.FC<BottomNavProps> = ({
                 More
               </Text>
             </TouchableOpacity>
-          )}
-        </View>
+          );
+        })}
+
+        {/* 'More' tab for roles with > 5 destinations (e.g. HOD) */}
+        {hasMore && (
+          <TouchableOpacity
+            style={styles.tab}
+            onPress={() => setMoreModalVisible(true)}
+            activeOpacity={0.75}
+          >
+            <View style={styles.iconContainer}>
+              {isOverflowActive && <View style={styles.activeDot} />}
+              <Ionicons
+                name={isOverflowActive ? 'grid' : 'grid-outline'}
+                size={21}
+                color={isOverflowActive ? Colors.primary : Colors.textMuted}
+              />
+              {overflowItems.some((i) => (i.badgeCount || 0) > 0) && (
+                <View style={styles.badgeWrapper}>
+                  <NotificationBadge dotOnly size="sm" />
+                </View>
+              )}
+            </View>
+            <Text
+              style={[styles.label, isOverflowActive && styles.labelActive]}
+              numberOfLines={1}
+            >
+              More
+            </Text>
+          </TouchableOpacity>
+        )}
       </View>
 
       {/* Overflow Bottom Sheet Modal for Mobile */}
@@ -127,7 +157,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
                   onPress={() => setMoreModalVisible(false)}
                   style={styles.sheetCloseBtn}
                 >
-                  <Ionicons name="close" size={20} color={Colors.textSecondary} />
+                  <Ionicons name="close" size={18} color={Colors.textMuted} />
                 </TouchableOpacity>
               </View>
 
@@ -144,19 +174,19 @@ export const BottomNav: React.FC<BottomNavProps> = ({
                         onSelectScreen(item.id);
                         setMoreModalVisible(false);
                       }}
-                      activeOpacity={0.7}
+                      activeOpacity={0.75}
                     >
                       <View style={styles.sheetItemLeft}>
                         <View
                           style={[
                             styles.sheetIconBox,
-                            isActive && { backgroundColor: Colors.primarySoft },
+                            isActive && { backgroundColor: Colors.primarySoft, borderColor: Colors.primaryBorder },
                           ]}
                         >
                           <Ionicons
                             name={icon as any}
-                            size={20}
-                            color={isActive ? Colors.primary : Colors.textSecondary}
+                            size={18}
+                            color={isActive ? Colors.primary : Colors.textMuted}
                           />
                         </View>
                         <Text
@@ -172,7 +202,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
                       {item.badgeCount && item.badgeCount > 0 ? (
                         <NotificationBadge count={item.badgeCount} size="sm" />
                       ) : (
-                        <Ionicons name="chevron-forward" size={16} color={Colors.textMuted} />
+                        <Ionicons name="chevron-forward" size={14} color={Colors.textMuted} />
                       )}
                     </TouchableOpacity>
                   );
@@ -184,9 +214,9 @@ export const BottomNav: React.FC<BottomNavProps> = ({
                     setMoreModalVisible(false);
                     onOpenProfileMenu();
                   }}
-                  activeOpacity={0.7}
+                  activeOpacity={0.75}
                 >
-                  <Ionicons name="swap-horizontal" size={18} color={Colors.primary} />
+                  <Ionicons name="swap-horizontal" size={16} color={Colors.primary} />
                   <Text style={styles.accountActionText}>Switch Role or Log Out</Text>
                 </TouchableOpacity>
               </ScrollView>
@@ -200,22 +230,15 @@ export const BottomNav: React.FC<BottomNavProps> = ({
 
 const styles = StyleSheet.create({
   bar: {
-    backgroundColor: '#FFFFFF',
+    height: RowHeight.bottomNav,
+    backgroundColor: Colors.surface,
     borderTopWidth: 1,
-    borderTopColor: '#E2E8F0',
-    shadowColor: Colors.shadowColor,
-    shadowOffset: { width: 0, height: -2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 5,
-    elevation: 8,
-    justifyContent: 'flex-start',
-  },
-  tabsRow: {
+    borderTopColor: Colors.border,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-around',
-    height: 48,
-    width: '100%',
+    paddingBottom: 4,
+    // No shadow — hairline only
   },
   tab: {
     flex: 1,
@@ -231,6 +254,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     height: 22,
   },
+  activeDot: {
+    position: 'absolute',
+    top: -6,
+    width: 4,
+    height: 4,
+    borderRadius: Radius.full,
+    backgroundColor: Colors.primary,
+  },
   badgeWrapper: {
     position: 'absolute',
     top: -4,
@@ -238,55 +269,62 @@ const styles = StyleSheet.create({
   },
   label: {
     fontSize: 10,
-    fontWeight: '600',
-    color: '#64748B',
-    marginTop: 1.5,
+    fontWeight: Typography.medium,
+    color: Colors.textMuted,
+    marginTop: 3,
     letterSpacing: 0.1,
   },
   labelActive: {
-    color: '#1D4ED8',
-    fontWeight: '800',
+    color: Colors.primary,
+    fontWeight: Typography.semibold,
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.5)',
+    backgroundColor: 'rgba(18, 20, 23, 0.45)',
     justifyContent: 'flex-end',
   },
   sheet: {
     backgroundColor: Colors.surface,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    paddingHorizontal: 20,
-    paddingTop: 12,
+    borderTopLeftRadius: Radius.xl,
+    borderTopRightRadius: Radius.xl,
+    paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.md,
     paddingBottom: 32,
     maxHeight: '60%',
+    borderTopWidth: 1,
+    borderLeftWidth: 1,
+    borderRightWidth: 1,
+    borderColor: Colors.border,
   },
   sheetHandle: {
-    width: 40,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: Colors.borderDark,
+    width: 36,
+    height: 3,
+    borderRadius: Radius.full,
+    backgroundColor: Colors.border,
     alignSelf: 'center',
-    marginBottom: 12,
+    marginBottom: Spacing.md,
   },
   sheetHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 16,
-    paddingBottom: 10,
+    marginBottom: Spacing.md,
+    paddingBottom: Spacing.sm,
     borderBottomWidth: 1,
     borderBottomColor: Colors.border,
   },
   sheetTitle: {
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: Typography.md,
+    fontWeight: Typography.semibold,
     color: Colors.text,
+    letterSpacing: -0.2,
   },
   sheetCloseBtn: {
     padding: 6,
-    borderRadius: 16,
-    backgroundColor: Colors.surfaceSubtle,
+    borderRadius: Radius.full,
+    backgroundColor: Colors.background,
+    borderWidth: 1,
+    borderColor: Colors.border,
   },
   sheetList: {
     flexGrow: 0,
@@ -295,52 +333,58 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 12,
-    paddingHorizontal: 10,
-    borderRadius: 12,
-    marginBottom: 6,
-    backgroundColor: Colors.surfaceSubtle,
+    paddingVertical: 11,
+    paddingHorizontal: Spacing.sm,
+    borderRadius: Radius.md,
+    marginBottom: 4,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.border,
   },
   sheetItemActive: {
     backgroundColor: Colors.primarySoft,
+    borderColor: Colors.primaryBorder,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderBottomWidth: 1,
   },
   sheetItemLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: Spacing.sm,
   },
   sheetIconBox: {
-    width: 34,
-    height: 34,
-    borderRadius: 8,
-    backgroundColor: Colors.surface,
+    width: 32,
+    height: 32,
+    borderRadius: Radius.sm,
+    backgroundColor: Colors.background,
+    borderWidth: 1,
+    borderColor: Colors.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
   sheetItemLabel: {
-    fontSize: 14,
-    fontWeight: '600',
+    fontSize: Typography.base,
+    fontWeight: Typography.medium,
     color: Colors.text,
   },
   sheetItemLabelActive: {
     color: Colors.primary,
-    fontWeight: '700',
+    fontWeight: Typography.semibold,
   },
   accountAction: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 12,
-    marginTop: 8,
-    borderRadius: 10,
-    backgroundColor: Colors.surfaceSubtle,
-    gap: 8,
+    paddingVertical: 11,
+    marginTop: Spacing.sm,
+    borderRadius: Radius.sm,
+    borderWidth: 1,
+    borderColor: Colors.primaryBorder,
+    backgroundColor: Colors.primarySoft,
+    gap: Spacing.sm,
   },
   accountActionText: {
-    fontSize: 13,
-    fontWeight: '700',
+    fontSize: Typography.sm,
+    fontWeight: Typography.semibold,
     color: Colors.primary,
   },
 });

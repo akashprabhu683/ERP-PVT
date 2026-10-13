@@ -8,6 +8,7 @@
 import { FastifyRequest, FastifyReply } from 'fastify';
 import jwt from 'jsonwebtoken';
 import { env } from '../config/env';
+import { repository } from '../storage/dbRepository';
 import { findStaffById } from '../storage/staffRepository'; // Phase 1: Prisma-backed
 
 export interface AuthContext {

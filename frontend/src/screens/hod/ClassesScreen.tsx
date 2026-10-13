@@ -478,14 +478,14 @@ export const ClassesScreen: React.FC = () => {
                   No verified faculty members available.
                 </Text>
               ) : (
-                eligibleFaculty.map((f) => {
+                eligibleFaculty.map((f, idx) => {
                   const isSelected = selectedFacultyId === f.staffId || selectedFacultyId === f.id;
                   const alreadyCCForOther =
                     f.isCC && f.ccClassId && f.ccClassId !== classToAssign?.label;
 
                   return (
                     <TouchableOpacity
-                      key={f.id}
+                      key={`${f.id || f.staffId || 'faculty'}-${idx}`}
                       style={[
                         styles.facultySelectTile,
                         isSelected && styles.facultySelectTileActive,

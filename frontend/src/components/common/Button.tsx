@@ -9,7 +9,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors } from '../../theme/colors';
+import { Colors, Typography, Spacing, Radius } from '../../theme/colors';
 
 type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'danger' | 'success' | 'ghost';
 type ButtonSize = 'sm' | 'md' | 'lg';
@@ -53,14 +53,19 @@ export const Button: React.FC<ButtonProps> = ({
         base = { ...base, backgroundColor: Colors.primary };
         break;
       case 'secondary':
-        base = { ...base, backgroundColor: Colors.primarySoft };
+        base = {
+          ...base,
+          backgroundColor: Colors.primarySoft,
+          borderWidth: 1,
+          borderColor: Colors.primaryBorder,
+        };
         break;
       case 'outline':
         base = {
           ...base,
           backgroundColor: 'transparent',
-          borderWidth: 1.5,
-          borderColor: Colors.borderDark,
+          borderWidth: 1,
+          borderColor: Colors.border,
         };
         break;
       case 'danger':
@@ -75,7 +80,7 @@ export const Button: React.FC<ButtonProps> = ({
     }
 
     if (disabled || loading) {
-      base = { ...base, opacity: 0.6 };
+      base = { ...base, opacity: 0.5 };
     }
 
     return base;
@@ -108,7 +113,7 @@ export const Button: React.FC<ButtonProps> = ({
       ? Colors.surface
       : Colors.primary;
 
-  const iconSize = size === 'sm' ? 14 : size === 'lg' ? 20 : 16;
+  const iconSize = size === 'sm' ? 14 : size === 'lg' ? 18 : 16;
 
   return (
     <TouchableOpacity
@@ -136,7 +141,7 @@ export const Button: React.FC<ButtonProps> = ({
 
 const styles = StyleSheet.create({
   button: {
-    borderRadius: 10,
+    borderRadius: Radius.md,
     alignItems: 'center',
     justifyContent: 'center',
     flexDirection: 'row',
@@ -145,16 +150,16 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   size_sm: {
-    paddingVertical: 8,
-    paddingHorizontal: 12,
+    paddingVertical: 7,
+    paddingHorizontal: Spacing.md,
   },
   size_md: {
-    paddingVertical: 12,
-    paddingHorizontal: 16,
+    paddingVertical: 11,
+    paddingHorizontal: Spacing.lg,
   },
   size_lg: {
-    paddingVertical: 14,
-    paddingHorizontal: 20,
+    paddingVertical: 13,
+    paddingHorizontal: Spacing.xl,
   },
   contentRow: {
     flexDirection: 'row',
@@ -162,22 +167,23 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   text: {
-    fontWeight: '700',
+    fontWeight: Typography.semibold,
     textAlign: 'center',
+    letterSpacing: 0.1,
   },
   textSize_sm: {
-    fontSize: 13,
+    fontSize: Typography.sm,
   },
   textSize_md: {
-    fontSize: 15,
+    fontSize: Typography.base,
   },
   textSize_lg: {
-    fontSize: 16,
+    fontSize: Typography.md,
   },
   iconLeft: {
-    marginRight: 8,
+    marginRight: Spacing.sm - 2,
   },
   iconRight: {
-    marginLeft: 8,
+    marginLeft: Spacing.sm - 2,
   },
 });

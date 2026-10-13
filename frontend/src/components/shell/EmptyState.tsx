@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors } from '../../theme/colors';
+import { Colors, Typography, Spacing, Radius } from '../../theme/colors';
 
 interface EmptyStateProps {
   icon?: string;
@@ -16,7 +16,7 @@ interface EmptyStateProps {
 
 export const EmptyState: React.FC<EmptyStateProps> = ({
   icon = 'file-tray-outline',
-  iconColor = Colors.primary,
+  iconColor = Colors.textMuted,
   title,
   description,
   actionLabel,
@@ -26,8 +26,9 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
 }) => {
   return (
     <View style={styles.container}>
-      <View style={[styles.iconWrapper, { backgroundColor: Colors.primarySoft }]}>
-        <Ionicons name={icon as any} size={42} color={iconColor} />
+      {/* Understated icon — no coloured circle */}
+      <View style={styles.iconWrapper}>
+        <Ionicons name={icon as any} size={36} color={iconColor} />
       </View>
 
       {badgeLabel ? (
@@ -41,7 +42,12 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
 
       {isReadOnly && (
         <View style={styles.readOnlyNote}>
-          <Ionicons name="lock-closed-outline" size={14} color={Colors.textSecondary} style={{ marginRight: 6 }} />
+          <Ionicons
+            name="lock-closed-outline"
+            size={12}
+            color={Colors.textMuted}
+            style={{ marginRight: 5 }}
+          />
           <Text style={styles.readOnlyText}>Institutional Oversight Mode • Read-Only</Text>
         </View>
       )}
@@ -57,79 +63,84 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
 
 const styles = StyleSheet.create({
   container: {
-    padding: 32,
+    padding: Spacing.xxxl,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: Colors.surface,
-    borderRadius: 16,
+    borderRadius: Radius.lg,
     borderWidth: 1,
     borderColor: Colors.border,
-    marginVertical: 12,
+    marginVertical: Spacing.md,
   },
   iconWrapper: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
+    width: 64,
+    height: 64,
+    borderRadius: Radius.full,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 16,
+    backgroundColor: Colors.background,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    marginBottom: Spacing.lg,
   },
   badge: {
     backgroundColor: Colors.surfaceSubtle,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 8,
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: 3,
+    borderRadius: Radius.xs,
     borderWidth: 1,
     borderColor: Colors.border,
-    marginBottom: 8,
+    marginBottom: Spacing.sm,
   },
   badgeText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: Colors.textSecondary,
+    fontSize: Typography.xs - 1,
+    fontWeight: Typography.semibold,
+    color: Colors.textMuted,
     textTransform: 'uppercase',
-    letterSpacing: 0.5,
+    letterSpacing: 0.8,
   },
   title: {
-    fontSize: 18,
-    fontWeight: '700',
+    fontSize: Typography.lg,
+    fontWeight: Typography.semibold,
     color: Colors.text,
     textAlign: 'center',
-    marginBottom: 8,
+    marginBottom: Spacing.xs,
     letterSpacing: -0.3,
   },
   description: {
-    fontSize: 13,
-    color: Colors.textSecondary,
+    fontSize: Typography.sm,
+    color: Colors.textMuted,
     textAlign: 'center',
     lineHeight: 20,
-    maxWidth: 380,
-    marginBottom: 16,
+    maxWidth: 320,
+    marginBottom: Spacing.lg,
   },
   readOnlyNote: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Colors.surfaceSubtle,
-    paddingHorizontal: 12,
+    backgroundColor: Colors.background,
+    paddingHorizontal: Spacing.md,
     paddingVertical: 6,
-    borderRadius: 8,
+    borderRadius: Radius.sm,
+    borderWidth: 1,
+    borderColor: Colors.border,
     marginTop: 4,
   },
   readOnlyText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: Colors.textSecondary,
+    fontSize: Typography.xs,
+    fontWeight: Typography.medium,
+    color: Colors.textMuted,
   },
   actionBtn: {
-    marginTop: 12,
+    marginTop: Spacing.md,
     backgroundColor: Colors.primary,
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-    borderRadius: 10,
+    paddingHorizontal: Spacing.xl,
+    paddingVertical: 9,
+    borderRadius: Radius.md,
   },
   actionBtnText: {
     color: Colors.textInverse,
-    fontSize: 13,
-    fontWeight: '700',
+    fontSize: Typography.sm,
+    fontWeight: Typography.semibold,
   },
 });

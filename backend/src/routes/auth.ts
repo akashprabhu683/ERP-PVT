@@ -9,6 +9,8 @@
 import { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import bcrypt from 'bcryptjs';
+import jwt from 'jsonwebtoken';
+import { env } from '../config/env';
 import { repository } from '../storage/dbRepository'; // Prisma-backed: audit events now persisted to PostgreSQL
 import * as staffRepo from '../storage/staffRepository'; // CC-aware staff lookup/creation
 import { authenticateToken, signAccessToken, signRefreshToken } from '../middleware/auth';
@@ -21,6 +23,7 @@ import {
   loginRateLimiter,
   registrationRateLimiter,
   recoveryRateLimiter,
+  GENERIC_AUTH_ERROR,
 } from '../domain/security';
 
 const loginSchema = z.object({
@@ -75,6 +78,19 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
     }
 
     const { staffId, password } = parseRes.data;
+    const rateLimitKey = `${clientIp}:${staffId.toLowerCase()}`;
+    const rateCheck = loginRateLimiter.checkLimit(rateLimitKey);
+
+    if (!rateCheck.allowed) {
+      return reply.status(429).send({
+        success: false,
+        error: {
+          code: 'RATE_LIMIT_EXCEEDED',
+          message: 'Too many failed login attempts. Please wait 15 minutes before trying again.',
+        },
+      });
+    }
+
     // ── PHASE 1: Read from PostgreSQL ──────────────────────────────────────
     const staff = await staffRepo.findStaffByStaffId(staffId);
 
@@ -263,7 +279,7 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
 
     try {
       const payload = jwt.verify(refreshToken, env.REFRESH_TOKEN_SECRET) as any;
-      const staff = await repository.findStaffById(payload.sub);
+      const staff = await staffRepo.findStaffById(payload.sub);
 
       if (!staff) {
         return reply.status(401).send({

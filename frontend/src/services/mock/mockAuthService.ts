@@ -7,6 +7,32 @@ import { validateEmail, validatePassword } from '../../utils/security';
 const USERS_STORAGE_KEY = '@campus_erp_mock_users_v1';
 const CURRENT_USER_KEY = '@campus_erp_current_user_v1';
 
+function deduplicateUsers(list: User[]): User[] {
+  const seenIds = new Set<string>();
+  const seenStaffIds = new Set<string>();
+  const seenEmails = new Set<string>();
+  const result: User[] = [];
+
+  for (const u of list) {
+    if (!u) continue;
+    const cleanId = (u.id || '').trim();
+    const cleanStaffId = (u.staffId || '').trim().toUpperCase();
+    const cleanEmail = (u.email || '').trim().toLowerCase();
+
+    if (cleanId && seenIds.has(cleanId)) continue;
+    if (cleanStaffId && seenStaffIds.has(cleanStaffId)) continue;
+    if (cleanEmail && seenEmails.has(cleanEmail)) continue;
+
+    if (cleanId) seenIds.add(cleanId);
+    if (cleanStaffId) seenStaffIds.add(cleanStaffId);
+    if (cleanEmail) seenEmails.add(cleanEmail);
+
+    result.push(u);
+  }
+
+  return result;
+}
+
 class MockAuthService {
   private users: User[] = [];
   private initialized: boolean = false;
@@ -17,8 +43,11 @@ class MockAuthService {
     try {
       const stored = await AsyncStorage.getItem(USERS_STORAGE_KEY);
       if (stored) {
-        const parsed: User[] = JSON.parse(stored);
-        // Ensure initial mock users have latest passwords and metadata updated
+        const rawParsed: User[] = JSON.parse(stored);
+        // Step 1: Immediately deduplicate stored data to purge any past duplicates
+        const parsed = deduplicateUsers(Array.isArray(rawParsed) ? rawParsed : []);
+
+        // Step 2: Ensure initial mock users have latest passwords and metadata updated
         const updated = parsed.map((u) => {
           const initUser = INITIAL_MOCK_USERS.find(
             (init) => init.staffId.toUpperCase() === u.staffId.toUpperCase() || init.id === u.id
@@ -36,7 +65,7 @@ class MockAuthService {
           return u;
         });
 
-        // Seamlessly merge any new users in INITIAL_MOCK_USERS (such as SUPER001) that aren't in stored cache yet
+        // Step 3: Seamlessly merge any new users in INITIAL_MOCK_USERS (such as SUPER001) that aren't in stored cache yet
         INITIAL_MOCK_USERS.forEach((initUser) => {
           const exists = updated.some(
             (u) =>
@@ -49,20 +78,22 @@ class MockAuthService {
           }
         });
 
-        this.users = updated;
+        // Step 4: Strict final deduplication before memory assignment & persistence
+        this.users = deduplicateUsers(updated);
         await AsyncStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(this.users));
       } else {
-        this.users = [...INITIAL_MOCK_USERS];
+        this.users = deduplicateUsers([...INITIAL_MOCK_USERS]);
         await AsyncStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(this.users));
       }
     } catch {
-      this.users = [...INITIAL_MOCK_USERS];
+      this.users = deduplicateUsers([...INITIAL_MOCK_USERS]);
     }
     this.initialized = true;
   }
 
   private async persist() {
     try {
+      this.users = deduplicateUsers(this.users);
       await AsyncStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(this.users));
     } catch (e) {
       console.warn('Failed to persist users to AsyncStorage', e);
@@ -366,7 +397,21 @@ class MockAuthService {
 
   async getAllUsers(): Promise<User[]> {
     await this.initialize();
-    return [...this.users];
+    return deduplicateUsers([...this.users]);
+  }
+
+  async switchUser(staffIdOrId: string): Promise<User> {
+    await this.initialize();
+    const clean = staffIdOrId.trim().toUpperCase();
+    const user = this.users.find(
+      (u) => u.staffId.toUpperCase() === clean || u.id.toUpperCase() === clean
+    );
+    if (!user) {
+      throw new Error(`User "${staffIdOrId}" not found for role switch.`);
+    }
+    await AsyncStorage.setItem(CURRENT_USER_KEY, JSON.stringify(user));
+    this.notify();
+    return user;
   }
 
   /**

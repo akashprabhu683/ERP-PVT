@@ -1,6 +1,6 @@
 import React, { ReactNode } from 'react';
 import { View, StyleSheet, ViewStyle, StyleProp } from 'react-native';
-import { Colors } from '../../theme/colors';
+import { Colors, Radius } from '../../theme/colors';
 
 interface CardProps {
   children: ReactNode;
@@ -33,26 +33,18 @@ export const Card: React.FC<CardProps> = ({
 const styles = StyleSheet.create({
   card: {
     backgroundColor: Colors.surface,
-    borderRadius: 14,
+    borderRadius: Radius.lg,
     borderWidth: 1,
     borderColor: Colors.border,
-    shadowColor: Colors.shadowColor,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 6,
-    elevation: 2,
+    // No shadow — Quiet Ledger uses hairlines, not elevation
   },
   outlined: {
-    borderWidth: 1.5,
+    borderWidth: 1,
     borderColor: Colors.borderDark,
-    elevation: 0,
-    shadowOpacity: 0,
   },
   subtle: {
     backgroundColor: Colors.surfaceSubtle,
     borderWidth: 1,
     borderColor: Colors.border,
-    elevation: 0,
-    shadowOpacity: 0,
   },
 });

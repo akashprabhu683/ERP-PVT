@@ -283,8 +283,8 @@ export const HODStaffScreen: React.FC = () => {
         />
       ) : (
         <View style={styles.list}>
-          {filtered.map((member) => (
-            <View key={member.id} style={styles.card}>
+          {filtered.map((member, idx) => (
+            <View key={`${member.id || member.staffId || 'member'}-${idx}`} style={styles.card}>
               {/* Avatar / Initials */}
               <View style={[styles.avatarBox, member.role === 'HOD' && styles.avatarBoxHOD]}>
                 <Text style={[styles.avatarText, member.role === 'HOD' && styles.avatarTextHOD]}>
@@ -763,10 +763,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#EFF6FF',
-    borderRadius: 14,
+    backgroundColor: Colors.primarySoft,
+    borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#BFDBFE',
+    borderColor: Colors.primaryBorder,
     padding: 14,
     marginBottom: 14,
     flexWrap: 'wrap',
@@ -779,7 +779,7 @@ const styles = StyleSheet.create({
   permissionPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#DBEAFE',
+    backgroundColor: Colors.primaryBorder,
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 6,
@@ -804,14 +804,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderRadius: 10,
-    shadowColor: Colors.primary,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
-    shadowRadius: 4,
-    elevation: 2,
   },
   registerActionBtnText: {
-    color: '#fff',
+    color: Colors.textInverse,
     fontSize: 13,
     fontWeight: '700',
   },

@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
-import { Colors } from '../../theme/colors';
+import { Colors, Typography, Spacing, Radius } from '../../theme/colors';
 
 interface LoadingStateProps {
   message?: string;
@@ -9,12 +9,12 @@ interface LoadingStateProps {
 
 export const LoadingState: React.FC<LoadingStateProps> = ({
   message = 'Loading workspace...',
-  subtext = 'Synchronizing campus data',
+  subtext = 'Synchronising campus data',
 }) => {
   return (
     <View style={styles.container}>
       <View style={styles.spinnerBox}>
-        <ActivityIndicator size="large" color={Colors.primary} />
+        <ActivityIndicator size="small" color={Colors.primary} />
       </View>
       <Text style={styles.message}>{message}</Text>
       {subtext ? <Text style={styles.subtext}>{subtext}</Text> : null}
@@ -24,30 +24,32 @@ export const LoadingState: React.FC<LoadingStateProps> = ({
 
 const styles = StyleSheet.create({
   container: {
-    padding: 48,
+    padding: Spacing.section,
     alignItems: 'center',
     justifyContent: 'center',
     flex: 1,
-    minHeight: 280,
+    minHeight: 240,
   },
   spinnerBox: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: Colors.primarySoft,
+    width: 40,
+    height: 40,
+    borderRadius: Radius.full,
+    backgroundColor: Colors.background,
+    borderWidth: 1,
+    borderColor: Colors.border,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 16,
+    marginBottom: Spacing.lg,
   },
   message: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: Colors.text,
+    fontSize: Typography.base,
+    fontWeight: Typography.medium,
+    color: Colors.textSecondary,
     textAlign: 'center',
-    marginBottom: 6,
+    marginBottom: Spacing.xs,
   },
   subtext: {
-    fontSize: 13,
+    fontSize: Typography.xs,
     color: Colors.textMuted,
     textAlign: 'center',
   },
