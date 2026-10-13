@@ -648,7 +648,7 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
   },
   ccCard: {
-    backgroundColor: '#F0FDF4',
+    backgroundColor: Colors.presentSoft,
     borderRadius: 12,
     borderWidth: 1,
     borderColor: Colors.presentBorder,
@@ -937,9 +937,9 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   unavailableHeroCard: {
-    backgroundColor: '#FEF2F2',
-    borderRadius: 16,
-    borderWidth: 1.5,
+    backgroundColor: Colors.absentSoft,
+    borderRadius: 14,
+    borderWidth: 1,
     borderColor: Colors.absentBorder,
     padding: 20,
     alignItems: 'center',

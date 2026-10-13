@@ -9,7 +9,7 @@ import {
   KeyboardTypeOptions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors } from '../../theme/colors';
+import { Colors, Typography, Spacing, Radius } from '../../theme/colors';
 
 interface InputProps {
   label?: string;
@@ -50,7 +50,7 @@ export const Input: React.FC<InputProps> = ({
       {label && (
         <View style={styles.labelRow}>
           <Text style={styles.label}>{label}</Text>
-          {required && <Text style={styles.requiredAsterisk}>*</Text>}
+          {required && <Text style={styles.requiredAsterisk}> *</Text>}
         </View>
       )}
 
@@ -65,7 +65,7 @@ export const Input: React.FC<InputProps> = ({
         {icon && (
           <Ionicons
             name={icon}
-            size={18}
+            size={16}
             color={error ? Colors.absent : isFocused ? Colors.primary : Colors.textMuted}
             style={styles.icon}
           />
@@ -74,7 +74,7 @@ export const Input: React.FC<InputProps> = ({
         <TextInput
           style={[styles.input, !editable ? styles.inputTextDisabled : null]}
           placeholder={placeholder}
-          placeholderTextColor={Colors.textMuted}
+          placeholderTextColor={Colors.textDisabled}
           value={value}
           onChangeText={onChangeText}
           secureTextEntry={secureTextEntry ? hidePassword : false}
@@ -94,7 +94,7 @@ export const Input: React.FC<InputProps> = ({
           >
             <Ionicons
               name={hidePassword ? 'eye-off-outline' : 'eye-outline'}
-              size={20}
+              size={18}
               color={hidePassword ? Colors.textMuted : Colors.primary}
             />
           </TouchableOpacity>
@@ -112,37 +112,38 @@ export const Input: React.FC<InputProps> = ({
 
 const styles = StyleSheet.create({
   container: {
-    marginBottom: 16,
+    marginBottom: Spacing.lg,
     width: '100%',
   },
   labelRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 6,
+    marginBottom: 5,
   },
   label: {
-    fontSize: 13,
-    fontWeight: '700',
+    fontSize: Typography.sm,
+    fontWeight: Typography.semibold,
     color: Colors.text,
+    letterSpacing: 0.1,
   },
   requiredAsterisk: {
     color: Colors.absent,
-    marginLeft: 3,
-    fontSize: 14,
-    fontWeight: '800',
+    fontSize: Typography.sm,
+    fontWeight: Typography.bold,
   },
   inputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: Colors.surface,
-    borderWidth: 1.5,
+    borderWidth: 1,
     borderColor: Colors.border,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    minHeight: 46,
+    borderRadius: Radius.md,
+    paddingHorizontal: Spacing.md,
+    minHeight: 44,
   },
   inputFocused: {
     borderColor: Colors.primary,
+    borderWidth: 1.5,
     backgroundColor: Colors.surface,
   },
   inputError: {
@@ -153,29 +154,30 @@ const styles = StyleSheet.create({
     borderColor: Colors.border,
   },
   icon: {
-    marginRight: 10,
+    marginRight: Spacing.sm,
   },
   input: {
     flex: 1,
-    fontSize: 14,
+    fontSize: Typography.base,
     color: Colors.text,
     paddingVertical: 10,
+    fontWeight: Typography.regular,
   },
   inputTextDisabled: {
     color: Colors.textMuted,
   },
   eyeBtn: {
-    padding: 6,
+    padding: 5,
     marginLeft: 4,
   },
   errorText: {
-    fontSize: 12,
+    fontSize: Typography.xs,
     color: Colors.absent,
     marginTop: 4,
-    fontWeight: '600',
+    fontWeight: Typography.medium,
   },
   helperText: {
-    fontSize: 12,
+    fontSize: Typography.xs,
     color: Colors.textMuted,
     marginTop: 4,
   },

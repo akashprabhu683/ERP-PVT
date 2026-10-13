@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors } from '../../theme/colors';
+import { Colors, Typography, Spacing, Radius } from '../../theme/colors';
 
 interface ErrorStateProps {
   title?: string;
@@ -22,12 +22,17 @@ export const ErrorState: React.FC<ErrorStateProps> = ({
 }) => {
   const displayTitle = title || (isAccessDenied ? 'Access Restricted' : 'Unable to Load View');
   const icon = isAccessDenied ? 'shield-outline' : 'alert-circle-outline';
-  const iconColor = isAccessDenied ? Colors.amber : Colors.absent;
+  const iconColor = isAccessDenied ? Colors.pending : Colors.absent;
 
   return (
     <View style={styles.container}>
-      <View style={[styles.iconBox, { backgroundColor: isAccessDenied ? Colors.amberSoft : Colors.absentSoft }]}>
-        <Ionicons name={icon} size={40} color={iconColor} />
+      <View
+        style={[
+          styles.iconBox,
+          { borderColor: isAccessDenied ? Colors.pendingBorder : Colors.absentBorder },
+        ]}
+      >
+        <Ionicons name={icon} size={32} color={iconColor} />
       </View>
       <Text style={styles.title}>{displayTitle}</Text>
       <Text style={styles.message}>{message}</Text>
@@ -44,56 +49,59 @@ export const ErrorState: React.FC<ErrorStateProps> = ({
 
 const styles = StyleSheet.create({
   container: {
-    padding: 32,
+    padding: Spacing.xxxl,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: Colors.surface,
-    borderRadius: 16,
+    borderRadius: Radius.lg,
     borderWidth: 1,
     borderColor: Colors.border,
-    marginVertical: 16,
+    marginVertical: Spacing.lg,
   },
   iconBox: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
+    width: 60,
+    height: 60,
+    borderRadius: Radius.full,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 16,
+    backgroundColor: Colors.background,
+    borderWidth: 1,
+    marginBottom: Spacing.lg,
   },
   title: {
-    fontSize: 18,
-    fontWeight: '700',
+    fontSize: Typography.lg,
+    fontWeight: Typography.semibold,
     color: Colors.text,
     textAlign: 'center',
-    marginBottom: 8,
+    marginBottom: Spacing.xs,
+    letterSpacing: -0.2,
   },
   message: {
-    fontSize: 14,
-    color: Colors.textSecondary,
-    textAlign: 'center',
-    lineHeight: 20,
-    maxWidth: 360,
-    marginBottom: 8,
-  },
-  detail: {
-    fontSize: 12,
+    fontSize: Typography.sm,
     color: Colors.textMuted,
     textAlign: 'center',
-    maxWidth: 340,
-    marginBottom: 16,
+    lineHeight: 20,
+    maxWidth: 320,
+    marginBottom: Spacing.xs,
+  },
+  detail: {
+    fontSize: Typography.xs,
+    color: Colors.textMuted,
+    textAlign: 'center',
+    maxWidth: 300,
+    marginBottom: Spacing.lg,
     fontStyle: 'italic',
   },
   btn: {
     backgroundColor: Colors.primary,
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-    borderRadius: 10,
-    marginTop: 8,
+    paddingHorizontal: Spacing.xl,
+    paddingVertical: 9,
+    borderRadius: Radius.md,
+    marginTop: Spacing.sm,
   },
   btnText: {
     color: Colors.textInverse,
-    fontSize: 13,
-    fontWeight: '700',
+    fontSize: Typography.sm,
+    fontWeight: Typography.semibold,
   },
 });

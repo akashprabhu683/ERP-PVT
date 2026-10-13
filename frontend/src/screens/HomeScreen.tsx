@@ -89,14 +89,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigateToAttendance }
 
       {/* Hero Action Card */}
       <View style={styles.heroCard}>
-        <View style={styles.heroGlow} />
         <View style={styles.heroContent}>
           <View style={styles.heroIconBox}>
-            <Ionicons name="flash" size={28} color={Colors.surface} />
+            <Ionicons name="checkbox-outline" size={26} color={Colors.surface} />
           </View>
           <Text style={styles.heroTitle}>Ready for Roll Call?</Text>
           <Text style={styles.heroSubtitle}>
-            Select any year and class to start quick Tinder-style swipe attendance.
+            Select any year and class to begin recording attendance for the current period.
           </Text>
 
           <TouchableOpacity
@@ -104,7 +103,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigateToAttendance }
             onPress={onNavigateToAttendance}
             activeOpacity={0.85}
           >
-            <Ionicons name="rocket-outline" size={18} color={Colors.primaryDark} style={{ marginRight: 8 }} />
+            <Ionicons name="arrow-forward" size={16} color={Colors.primaryDark} style={{ marginRight: 8 }} />
             <Text style={styles.heroBtnText}>Take Attendance Now</Text>
           </TouchableOpacity>
         </View>
@@ -235,29 +234,12 @@ const styles = StyleSheet.create({
   },
   heroCard: {
     backgroundColor: Colors.primaryDark,
-    borderRadius: 22,
-    padding: 22,
-    marginBottom: 28,
-    overflow: 'hidden',
-    position: 'relative',
-    shadowColor: Colors.primaryDark,
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.25,
-    shadowRadius: 14,
-    elevation: 6,
-  },
-  heroGlow: {
-    position: 'absolute',
-    top: -40,
-    right: -40,
-    width: 140,
-    height: 140,
-    borderRadius: 70,
-    backgroundColor: 'rgba(59, 130, 246, 0.25)',
+    borderRadius: 16,
+    padding: 20,
+    marginBottom: 24,
   },
   heroContent: {
     position: 'relative',
-    zIndex: 1,
   },
   heroIconBox: {
     width: 48,
@@ -428,9 +410,9 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   ccDutyCard: {
-    backgroundColor: '#F0FDF4',
-    borderRadius: 16,
-    borderWidth: 1.5,
+    backgroundColor: Colors.presentSoft,
+    borderRadius: 14,
+    borderWidth: 1,
     borderColor: Colors.presentBorder,
     padding: 16,
     marginBottom: 16,

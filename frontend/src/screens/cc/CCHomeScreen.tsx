@@ -228,7 +228,7 @@ export const CCHomeScreen: React.FC<CCHomeScreenProps> = ({
         <View style={styles.headerTopRow}>
           <View style={styles.headerLeft}>
             <View style={styles.headerIconCircle}>
-              <Ionicons name="school" size={22} color={Colors.surface} />
+              <Ionicons name="school" size={22} color={Colors.primary} />
             </View>
             <View style={{ flex: 1 }}>
               <View style={styles.headerTitleRow}>
@@ -302,7 +302,7 @@ export const CCHomeScreen: React.FC<CCHomeScreenProps> = ({
             </View>
             <View style={styles.heroStatDivider} />
             <View style={styles.heroStatItem}>
-              <Text style={[styles.heroStatNum, { color: '#0284C7' }]}>
+              <Text style={[styles.heroStatNum, { color: Colors.od }]}>
                 {attendanceStats.od}
               </Text>
               <Text style={styles.heroStatLabel}>On Duty</Text>
@@ -453,7 +453,7 @@ export const CCHomeScreen: React.FC<CCHomeScreenProps> = ({
         <Text style={styles.shortcutsTitle}>Class Operations</Text>
         <View style={styles.shortcutsGrid}>
           <TouchableOpacity style={styles.shortcutCard} onPress={onNavigateToAttendance} activeOpacity={0.75}>
-            <View style={[styles.shortcutIconBox, { backgroundColor: '#EFF6FF' }]}>
+            <View style={[styles.shortcutIconBox, { backgroundColor: Colors.primarySoft }]}>
               <Ionicons name="checkbox-outline" size={20} color={Colors.primary} />
             </View>
             <Text style={styles.shortcutName}>Mark Roll Call</Text>
@@ -461,24 +461,24 @@ export const CCHomeScreen: React.FC<CCHomeScreenProps> = ({
           </TouchableOpacity>
 
           <TouchableOpacity style={styles.shortcutCard} onPress={onNavigateToSchedule} activeOpacity={0.75}>
-            <View style={[styles.shortcutIconBox, { backgroundColor: '#F0FDF4' }]}>
-              <Ionicons name="calendar-outline" size={20} color="#16A34A" />
+            <View style={[styles.shortcutIconBox, { backgroundColor: Colors.presentSoft }]}>
+              <Ionicons name="calendar-outline" size={20} color={Colors.presentDark} />
             </View>
             <Text style={styles.shortcutName}>Timetable</Text>
             <Text style={styles.shortcutDesc}>Class master schedule</Text>
           </TouchableOpacity>
 
           <TouchableOpacity style={styles.shortcutCard} onPress={onNavigateToOversight} activeOpacity={0.75}>
-            <View style={[styles.shortcutIconBox, { backgroundColor: '#FFFBEB' }]}>
-              <Ionicons name="shield-checkmark-outline" size={20} color="#D97706" />
+            <View style={[styles.shortcutIconBox, { backgroundColor: Colors.pendingSoft }]}>
+              <Ionicons name="shield-checkmark-outline" size={20} color={Colors.pending} />
             </View>
             <Text style={styles.shortcutName}>Day Detail</Text>
             <Text style={styles.shortcutDesc}>Approve & send to HOD</Text>
           </TouchableOpacity>
 
           <TouchableOpacity style={styles.shortcutCard} onPress={onNavigateToProfile} activeOpacity={0.75}>
-            <View style={[styles.shortcutIconBox, { backgroundColor: '#FAF5FF' }]}>
-              <Ionicons name="person-outline" size={20} color="#9333EA" />
+            <View style={[styles.shortcutIconBox, { backgroundColor: Colors.purpleSoft }]}>
+              <Ionicons name="person-outline" size={20} color={Colors.purple} />
             </View>
             <Text style={styles.shortcutName}>CC Profile</Text>
             <Text style={styles.shortcutDesc}>Class coordinator authority</Text>
@@ -669,7 +669,9 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: Colors.primary,
+    backgroundColor: Colors.primarySoft,
+    borderWidth: 1,
+    borderColor: Colors.primaryBorder,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -747,22 +749,24 @@ const styles = StyleSheet.create({
   liveTag: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#DCFCE7',
+    backgroundColor: Colors.presentSoft,
+    borderWidth: 1,
+    borderColor: Colors.presentBorder,
     paddingHorizontal: 8,
     paddingVertical: 3,
-    borderRadius: 12,
+    borderRadius: 8,
     gap: 5,
   },
   livePulse: {
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: '#16A34A',
+    backgroundColor: Colors.presentDark,
   },
   liveTagText: {
     fontSize: 10,
-    fontWeight: '900',
-    color: '#15803D',
+    fontWeight: '700',
+    color: Colors.presentDark,
   },
   heroMetricRow: {
     flexDirection: 'row',

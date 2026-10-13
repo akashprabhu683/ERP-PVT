@@ -493,7 +493,7 @@ const styles = StyleSheet.create({
   },
   cardRejected: {
     borderColor: Colors.absentBorder,
-    backgroundColor: '#FFFDFD',
+    backgroundColor: Colors.absentSoft,
   },
   cardHeader: {
     flexDirection: 'row',
@@ -542,7 +542,7 @@ const styles = StyleSheet.create({
   cardRejectionCallout: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FEF2F2',
+    backgroundColor: Colors.absentSoft,
     padding: 8,
     borderRadius: 8,
     marginBottom: 8,
@@ -647,7 +647,7 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
   },
   modalRejectionBox: {
-    backgroundColor: '#FEF2F2',
+    backgroundColor: Colors.absentSoft,
     borderWidth: 1,
     borderColor: Colors.absentBorder,
     borderRadius: 8,

@@ -7,7 +7,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors } from '../../theme/colors';
+import { Colors, Spacing, RowHeight, Radius, Typography } from '../../theme/colors';
 import { useAuth } from '../../context/AuthContext';
 import { Badge } from '../common/Badge';
 import { NotificationBadge } from './NotificationBadge';
@@ -49,9 +49,18 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
     return <Badge label="FACULTY" variant="info" size="sm" />;
   };
 
+  // Initials helper — unchanged logic
+  const initials = currentUser?.fullName
+    ? currentUser.fullName
+        .replace('Dr. ', '')
+        .replace('Prof. ', '')
+        .slice(0, 2)
+        .toUpperCase()
+    : 'U';
+
   return (
     <View style={styles.header}>
-      {/* Left: Screen Title & Badge */}
+      {/* Left: Screen Title & Role Badge */}
       <View style={styles.left}>
         <View style={styles.titleWrapper}>
           <View style={styles.titleRow}>
@@ -68,15 +77,18 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
         </View>
       </View>
 
-      {/* Right: Notifications Bell, Profile Avatar */}
+      {/* Right: Bell + Avatar */}
       <View style={styles.right}>
-        {/* Notifications Bell */}
         <TouchableOpacity
           style={styles.iconBtn}
           onPress={onOpenNotifications}
-          activeOpacity={0.7}
+          activeOpacity={0.75}
         >
-          <Ionicons name="notifications-outline" size={20} color={Colors.text} />
+          <Ionicons
+            name="notifications-outline"
+            size={18}
+            color={Colors.textSecondary}
+          />
           {unreadNotificationsCount > 0 && (
             <View style={styles.badgeWrapper}>
               <NotificationBadge count={unreadNotificationsCount} size="sm" />
@@ -84,25 +96,21 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
           )}
         </TouchableOpacity>
 
-        {/* Profile Avatar Trigger */}
         <TouchableOpacity
           style={styles.profileTrigger}
           onPress={onOpenProfileMenu}
-          activeOpacity={0.7}
+          activeOpacity={0.75}
         >
           <View style={styles.avatarMini}>
-            <Text style={styles.avatarInitials}>
-              {currentUser?.fullName
-                ? currentUser.fullName
-                    .replace('Dr. ', '')
-                    .replace('Prof. ', '')
-                    .slice(0, 2)
-                    .toUpperCase()
-                : 'U'}
-            </Text>
+            <Text style={styles.avatarInitials}>{initials}</Text>
           </View>
           {isDesktop && (
-            <Ionicons name="chevron-down" size={14} color={Colors.textSecondary} style={{ marginLeft: 2 }} />
+            <Ionicons
+              name="chevron-down"
+              size={13}
+              color={Colors.textMuted}
+              style={{ marginLeft: 3 }}
+            />
           )}
         </TouchableOpacity>
       </View>
@@ -112,21 +120,21 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
 
 const styles = StyleSheet.create({
   header: {
-    height: 60,
+    height: RowHeight.header,
     backgroundColor: Colors.surface,
     borderBottomWidth: 1,
     borderBottomColor: Colors.border,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
+    paddingHorizontal: Spacing.lg,
     zIndex: 10,
   },
   left: {
     flexDirection: 'row',
     alignItems: 'center',
     flex: 1,
-    marginRight: 12,
+    marginRight: Spacing.md,
   },
   titleWrapper: {
     flex: 1,
@@ -134,30 +142,34 @@ const styles = StyleSheet.create({
   titleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: Spacing.sm,
   },
   title: {
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: Typography.md,
+    fontWeight: Typography.bold,
     color: Colors.text,
     letterSpacing: -0.3,
     flexShrink: 1,
   },
   subtitle: {
-    fontSize: 11,
+    fontSize: Typography.xs,
     color: Colors.textMuted,
     marginTop: 1,
+    fontWeight: Typography.medium,
+    letterSpacing: 0.1,
   },
   right: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: Spacing.sm,
   },
   iconBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: Colors.surfaceSubtle,
+    width: 34,
+    height: 34,
+    borderRadius: Radius.full,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    backgroundColor: Colors.background,
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
@@ -171,21 +183,22 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     padding: 2,
-    borderRadius: 20,
+    borderRadius: Radius.full,
   },
   avatarMini: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: 32,
+    height: 32,
+    borderRadius: Radius.full,
     backgroundColor: Colors.primarySoft,
-    borderWidth: 1.5,
-    borderColor: Colors.border,
+    borderWidth: 1,
+    borderColor: Colors.primaryBorder,
     alignItems: 'center',
     justifyContent: 'center',
   },
   avatarInitials: {
-    fontSize: 12,
-    fontWeight: '700',
+    fontSize: Typography.xs,
+    fontWeight: Typography.bold,
     color: Colors.primary,
+    letterSpacing: 0.5,
   },
 });

@@ -4,7 +4,7 @@ import {
   StyleSheet,
   useWindowDimensions,
 } from 'react-native';
-import { Colors } from '../../theme/colors';
+import { Colors, Spacing } from '../../theme/colors';
 import { useAuth } from '../../context/AuthContext';
 import {
   ScreenId,
@@ -311,3 +311,4 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.background,
   },
 });
+

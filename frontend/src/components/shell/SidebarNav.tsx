@@ -7,7 +7,7 @@ import {
   ScrollView,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors } from '../../theme/colors';
+import { Colors, Typography, Spacing, Radius, RowHeight } from '../../theme/colors';
 import { useAuth } from '../../context/AuthContext';
 import { NavItemConfig, ScreenId, isActiveClassCoordinator } from '../../utils/permissions';
 import { NotificationBadge } from './NotificationBadge';
@@ -38,12 +38,20 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
     return 'Faculty Member';
   };
 
+  const initials = currentUser?.fullName
+    ? currentUser.fullName
+        .replace('Dr. ', '')
+        .replace('Prof. ', '')
+        .slice(0, 2)
+        .toUpperCase()
+    : 'U';
+
   return (
     <View style={styles.sidebar}>
       {/* Brand Header */}
       <View style={styles.brand}>
         <View style={styles.logoBox}>
-          <Ionicons name="school" size={22} color={Colors.surface} />
+          <Ionicons name="school" size={18} color={Colors.primary} />
         </View>
         <View>
           <Text style={styles.brandTitle}>CAMPUS ERP</Text>
@@ -51,22 +59,14 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
         </View>
       </View>
 
-      {/* User Context Card */}
+      {/* User Identity Card */}
       <TouchableOpacity
         style={styles.userCard}
         onPress={onOpenProfileMenu}
         activeOpacity={0.8}
       >
         <View style={styles.userAvatar}>
-          <Text style={styles.userInitials}>
-            {currentUser?.fullName
-              ? currentUser.fullName
-                  .replace('Dr. ', '')
-                  .replace('Prof. ', '')
-                  .slice(0, 2)
-                  .toUpperCase()
-              : 'U'}
-          </Text>
+          <Text style={styles.userInitials}>{initials}</Text>
         </View>
         <View style={styles.userInfo}>
           <Text style={styles.userName} numberOfLines={1}>
@@ -76,30 +76,30 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
             {getRoleLabel()}
           </Text>
         </View>
-        <Ionicons name="ellipsis-vertical" size={16} color={Colors.textMuted} />
+        <Ionicons name="ellipsis-vertical" size={14} color={Colors.textMuted} />
       </TouchableOpacity>
 
-      {/* CC Active Assignment Badge if applicable */}
+      {/* CC Active Assignment indicator */}
       {isCC && (
-        <View style={styles.ccBanner}>
-          <Ionicons name="ribbon" size={14} color={Colors.presentDark} />
-          <Text style={styles.ccBannerText}>
+        <View style={styles.roleBanner}>
+          <Ionicons name="ribbon" size={12} color={Colors.present} />
+          <Text style={[styles.roleBannerText, { color: Colors.present }]}>
             Active CC: {currentUser?.ccClassId || 'CSE III-A'}
           </Text>
         </View>
       )}
 
-      {/* Principal Read-Only Indicator */}
+      {/* Principal Read-Only indicator */}
       {isPrincipal && (
-        <View style={styles.principalBanner}>
-          <Ionicons name="eye-outline" size={14} color={Colors.primary} />
-          <Text style={styles.principalBannerText}>
+        <View style={styles.roleBanner}>
+          <Ionicons name="eye-outline" size={12} color={Colors.primary} />
+          <Text style={[styles.roleBannerText, { color: Colors.primary }]}>
             Institutional Oversight
           </Text>
         </View>
       )}
 
-      {/* Navigation Items List */}
+      {/* Navigation Items */}
       <ScrollView style={styles.navScroll} showsVerticalScrollIndicator={false}>
         <Text style={styles.sectionHeader}>NAVIGATION</Text>
         {navItems.map((item) => {
@@ -111,13 +111,16 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
               key={item.id}
               style={[styles.navItem, isActive && styles.navItemActive]}
               onPress={() => onSelectScreen(item.id)}
-              activeOpacity={0.7}
+              activeOpacity={0.75}
             >
+              {/* Active accent bar */}
+              {isActive && <View style={styles.activeBar} />}
+
               <View style={styles.navItemLeft}>
                 <Ionicons
                   name={icon as any}
-                  size={19}
-                  color={isActive ? Colors.primary : Colors.textSecondary}
+                  size={17}
+                  color={isActive ? Colors.primary : Colors.textMuted}
                   style={styles.navIcon}
                 />
                 <Text
@@ -142,23 +145,23 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
         })}
       </ScrollView>
 
-      {/* Sidebar Footer Actions */}
+      {/* Footer Actions */}
       <View style={styles.footer}>
         <TouchableOpacity
           style={styles.footerBtn}
           onPress={onOpenProfileMenu}
-          activeOpacity={0.7}
+          activeOpacity={0.75}
         >
-          <Ionicons name="swap-horizontal" size={16} color={Colors.primary} />
+          <Ionicons name="swap-horizontal" size={15} color={Colors.primary} />
           <Text style={styles.footerBtnText}>Switch Role / Account</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
           style={styles.logoutBtn}
           onPress={async () => await logout()}
-          activeOpacity={0.7}
+          activeOpacity={0.75}
         >
-          <Ionicons name="log-out-outline" size={16} color={Colors.absent} />
+          <Ionicons name="log-out-outline" size={15} color={Colors.absent} />
           <Text style={styles.logoutBtnText}>Sign Out</Text>
         </TouchableOpacity>
       </View>
@@ -168,7 +171,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
 
 const styles = StyleSheet.create({
   sidebar: {
-    width: 250,
+    width: RowHeight.sidebar,
     backgroundColor: Colors.surface,
     borderRightWidth: 1,
     borderRightColor: Colors.border,
@@ -178,132 +181,131 @@ const styles = StyleSheet.create({
   brand: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 18,
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.md,
     borderBottomWidth: 1,
     borderBottomColor: Colors.border,
-    gap: 12,
+    gap: Spacing.sm,
+    height: RowHeight.header,
   },
   logoBox: {
-    width: 38,
-    height: 38,
-    borderRadius: 10,
-    backgroundColor: Colors.primary,
+    width: 32,
+    height: 32,
+    borderRadius: Radius.sm,
+    backgroundColor: Colors.primarySoft,
+    borderWidth: 1,
+    borderColor: Colors.primaryBorder,
     alignItems: 'center',
     justifyContent: 'center',
   },
   brandTitle: {
-    fontSize: 14,
-    fontWeight: '800',
+    fontSize: Typography.sm,
+    fontWeight: Typography.extrabold,
     color: Colors.text,
-    letterSpacing: 0.5,
+    letterSpacing: 0.8,
   },
   brandSubtitle: {
-    fontSize: 11,
+    fontSize: Typography.xs,
     color: Colors.textMuted,
-    fontWeight: '500',
+    fontWeight: Typography.medium,
+    letterSpacing: 0.1,
   },
   userCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginHorizontal: 12,
-    marginTop: 12,
-    marginBottom: 8,
-    padding: 10,
-    borderRadius: 12,
-    backgroundColor: Colors.surfaceSubtle,
+    marginHorizontal: Spacing.md,
+    marginTop: Spacing.md,
+    marginBottom: Spacing.sm,
+    padding: Spacing.sm + 2,
+    borderRadius: Radius.md,
+    backgroundColor: Colors.background,
     borderWidth: 1,
     borderColor: Colors.border,
   },
   userAvatar: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 32,
+    height: 32,
+    borderRadius: Radius.full,
     backgroundColor: Colors.primarySoft,
-    borderWidth: 1.5,
-    borderColor: Colors.border,
+    borderWidth: 1,
+    borderColor: Colors.primaryBorder,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 10,
+    marginRight: Spacing.sm,
   },
   userInitials: {
-    fontSize: 13,
-    fontWeight: '800',
+    fontSize: Typography.sm,
+    fontWeight: Typography.bold,
     color: Colors.primary,
+    letterSpacing: 0.5,
   },
   userInfo: {
     flex: 1,
   },
   userName: {
-    fontSize: 13,
-    fontWeight: '700',
+    fontSize: Typography.sm,
+    fontWeight: Typography.semibold,
     color: Colors.text,
   },
   userRoleText: {
-    fontSize: 11,
-    color: Colors.textSecondary,
+    fontSize: Typography.xs,
+    color: Colors.textMuted,
     marginTop: 1,
+    fontWeight: Typography.medium,
   },
-  ccBanner: {
+  roleBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Colors.presentSoft,
+    marginHorizontal: Spacing.md,
+    marginBottom: Spacing.sm,
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: 5,
+    borderRadius: Radius.sm,
+    backgroundColor: Colors.background,
     borderWidth: 1,
-    borderColor: Colors.presentBorder,
-    borderRadius: 8,
-    marginHorizontal: 12,
-    marginBottom: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    gap: 6,
+    borderColor: Colors.border,
+    gap: 5,
   },
-  ccBannerText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: Colors.presentDark,
-  },
-  principalBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: Colors.primarySoft,
-    borderWidth: 1,
-    borderColor: '#C7D2FE',
-    borderRadius: 8,
-    marginHorizontal: 12,
-    marginBottom: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    gap: 6,
-  },
-  principalBannerText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: Colors.primary,
+  roleBannerText: {
+    fontSize: Typography.xs,
+    fontWeight: Typography.semibold,
+    letterSpacing: 0.1,
   },
   navScroll: {
     flex: 1,
-    paddingHorizontal: 12,
+    paddingHorizontal: Spacing.sm,
   },
   sectionHeader: {
-    fontSize: 10,
-    fontWeight: '800',
+    fontSize: Typography.xs - 1,
+    fontWeight: Typography.extrabold,
     color: Colors.textMuted,
-    letterSpacing: 0.8,
-    marginTop: 12,
-    marginBottom: 6,
-    paddingHorizontal: 8,
+    letterSpacing: 1.2,
+    marginTop: Spacing.md,
+    marginBottom: Spacing.xs,
+    paddingHorizontal: Spacing.sm,
   },
   navItem: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    borderRadius: 10,
-    marginBottom: 4,
+    paddingVertical: 9,
+    paddingHorizontal: Spacing.sm,
+    borderRadius: Radius.md,
+    marginBottom: 2,
+    position: 'relative',
+    overflow: 'hidden',
   },
   navItemActive: {
     backgroundColor: Colors.primarySoft,
+  },
+  activeBar: {
+    position: 'absolute',
+    left: 0,
+    top: 6,
+    bottom: 6,
+    width: 3,
+    borderRadius: Radius.full,
+    backgroundColor: Colors.primary,
   },
   navItemLeft: {
     flexDirection: 'row',
@@ -311,48 +313,52 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   navIcon: {
-    marginRight: 10,
+    marginRight: Spacing.sm,
+    marginLeft: 8,
   },
   navLabel: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: Colors.textSecondary,
+    fontSize: Typography.sm,
+    fontWeight: Typography.medium,
+    color: Colors.textMuted,
   },
   navLabelActive: {
     color: Colors.primary,
-    fontWeight: '700',
+    fontWeight: Typography.semibold,
   },
   readOnlyPill: {
     backgroundColor: Colors.surfaceSubtle,
-    paddingHorizontal: 6,
+    paddingHorizontal: 5,
     paddingVertical: 2,
-    borderRadius: 6,
+    borderRadius: Radius.xs,
     borderWidth: 1,
     borderColor: Colors.border,
   },
   readOnlyPillText: {
-    fontSize: 9,
-    fontWeight: '800',
+    fontSize: 8,
+    fontWeight: Typography.extrabold,
     color: Colors.textMuted,
+    letterSpacing: 0.3,
   },
   footer: {
-    padding: 12,
+    padding: Spacing.md,
     borderTopWidth: 1,
     borderTopColor: Colors.border,
-    gap: 6,
+    gap: Spacing.xs,
   },
   footerBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 8,
-    borderRadius: 8,
-    backgroundColor: Colors.surfaceSubtle,
-    gap: 6,
+    borderRadius: Radius.sm,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    backgroundColor: Colors.background,
+    gap: Spacing.xs,
   },
   footerBtnText: {
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: Typography.sm,
+    fontWeight: Typography.medium,
     color: Colors.primary,
   },
   logoutBtn: {
@@ -360,13 +366,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 8,
-    borderRadius: 8,
+    borderRadius: Radius.sm,
+    borderWidth: 1,
+    borderColor: Colors.absentBorder,
     backgroundColor: Colors.absentSoft,
-    gap: 6,
+    gap: Spacing.xs,
   },
   logoutBtnText: {
-    fontSize: 12,
-    fontWeight: '700',
+    fontSize: Typography.sm,
+    fontWeight: Typography.semibold,
     color: Colors.absent,
   },
 });

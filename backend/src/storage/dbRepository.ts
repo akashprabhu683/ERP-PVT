@@ -225,6 +225,39 @@ function toISOStr(d: Date | null | undefined): string {
 // DbAppRepository
 // ---------------------------------------------------------------------------
 export class DbAppRepository {
+  private revokedTokens = new Set<string>();
+  private resetTokens = new Map<string, { token: string; expiresAt: number; attempts: number }>();
+
+  // --- Token Revocation & Invalidation ---
+  public async revokeToken(token: string): Promise<void> {
+    this.revokedTokens.add(token);
+  }
+
+  public async isTokenRevoked(token: string): Promise<boolean> {
+    return this.revokedTokens.has(token);
+  }
+
+  // --- Password Recovery & OTP ---
+  public async createResetToken(staffId: string): Promise<string> {
+    const token = Math.floor(100000 + Math.random() * 900000).toString();
+    const expiresAt = Date.now() + 15 * 60 * 1000; // 15 mins
+    this.resetTokens.set(staffId, { token, expiresAt, attempts: 0 });
+    return token;
+  }
+
+  public async getResetToken(staffId: string): Promise<{ token: string; expiresAt: number; attempts: number } | null> {
+    return this.resetTokens.get(staffId) || null;
+  }
+
+  public async recordResetAttempt(staffId: string): Promise<void> {
+    const item = this.resetTokens.get(staffId);
+    if (item) item.attempts += 1;
+  }
+
+  public async invalidateResetToken(staffId: string): Promise<void> {
+    this.resetTokens.delete(staffId);
+  }
+
   public async resetDevTestState(): Promise<void> {
     await prisma.syncOperation.deleteMany({});
     await prisma.cCAttendanceEdit.deleteMany({});
@@ -355,6 +388,7 @@ export class DbAppRepository {
         ...(updates.fullName         !== undefined && { fullName:        updates.fullName }),
         ...(updates.email            !== undefined && { email:           updates.email }),
         ...(updates.phone            !== undefined && { phone:           updates.phone }),
+        ...(updates.passwordHash     !== undefined && { passwordHash:    updates.passwordHash }),
         ...(updates.designation      !== undefined && { designation:     updates.designation }),
         ...(updates.qualification    !== undefined && { qualification:   updates.qualification }),
         ...(updates.isActive         !== undefined && { isActive:        updates.isActive }),

@@ -28,6 +28,11 @@ export const COMMON_PASSWORDS_BLACKLIST = new Set([
   'changeme123',
 ]);
 
+export const GENERIC_AUTH_ERROR = {
+  code: 'INVALID_CREDENTIALS',
+  message: 'Invalid institutional credentials. Please check your Staff ID/Email and password.',
+};
+
 export interface ValidationResult {
   valid: boolean;
   error?: string;
