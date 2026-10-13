@@ -81,7 +81,18 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   };
 
   const switchUser = async (staffId: string): Promise<User> => {
-    return await login(staffId);
+    try {
+      setIsLoading(true);
+      setError(null);
+      const user = await mockAuthService.switchUser(staffId);
+      setCurrentUser(user);
+      return user;
+    } catch (e: any) {
+      setError(e.message || 'Failed to switch user');
+      throw e;
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const refreshSession = async (): Promise<void> => {

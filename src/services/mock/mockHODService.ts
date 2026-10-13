@@ -1038,9 +1038,16 @@ class MockHODService {
   async getEligibleFaculty(departmentId: string): Promise<User[]> {
     await mockAuthService.initialize();
     const all = await mockAuthService.getAllUsers();
-    return all.filter(
+    const filtered = all.filter(
       (u) => u.departmentId === departmentId && u.role === 'FACULTY' && u.membershipStatus === 'APPROVED'
     );
+    const seen = new Set<string>();
+    return filtered.filter((u) => {
+      const key = (u.id || u.staffId || '').trim();
+      if (!key || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
   }
 
   /**
@@ -1051,9 +1058,16 @@ class MockHODService {
     await mockAuthService.initialize();
     const all = await mockAuthService.getAllUsers();
     const clean = departmentId.toLowerCase();
-    return all.filter((u) => {
+    const filtered = all.filter((u) => {
       const uDept = (u.departmentId || '').toLowerCase();
       return uDept === clean && (u.role === 'FACULTY' || u.role === 'HOD');
+    });
+    const seen = new Set<string>();
+    return filtered.filter((u) => {
+      const key = (u.id || u.staffId || '').trim();
+      if (!key || seen.has(key)) return false;
+      seen.add(key);
+      return true;
     });
   }
 

@@ -154,8 +154,8 @@ export const MembershipApprovalScreen: React.FC = () => {
         />
       ) : (
         <View style={styles.list}>
-          {pendingUsers.map((user) => (
-            <View key={user.id} style={styles.card}>
+          {pendingUsers.map((user, idx) => (
+            <View key={`${user.id || user.staffId || 'pending'}-${idx}`} style={styles.card}>
               <View style={styles.cardTop}>
                 <View style={styles.nameRow}>
                   <View style={styles.avatarCircle}>

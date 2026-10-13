@@ -283,8 +283,8 @@ export const HODStaffScreen: React.FC = () => {
         />
       ) : (
         <View style={styles.list}>
-          {filtered.map((member) => (
-            <View key={member.id} style={styles.card}>
+          {filtered.map((member, idx) => (
+            <View key={`${member.id || member.staffId || 'member'}-${idx}`} style={styles.card}>
               {/* Avatar / Initials */}
               <View style={[styles.avatarBox, member.role === 'HOD' && styles.avatarBoxHOD]}>
                 <Text style={[styles.avatarText, member.role === 'HOD' && styles.avatarTextHOD]}>

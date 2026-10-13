@@ -92,11 +92,11 @@ export const RoleIdentityBar: React.FC = () => {
             </View>
 
             <ScrollView style={styles.userList}>
-              {INITIAL_MOCK_USERS.map((user) => {
+              {INITIAL_MOCK_USERS.map((user, idx) => {
                 const isActive = currentUser.staffId === user.staffId;
                 return (
                   <TouchableOpacity
-                    key={user.staffId}
+                    key={`${user.staffId || user.id}-${idx}`}
                     style={[styles.userItem, isActive && styles.userItemActive]}
                     onPress={async () => {
                       await switchUser(user.staffId);

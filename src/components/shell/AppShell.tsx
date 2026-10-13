@@ -53,15 +53,13 @@ import { CollegeAttendanceScreen } from '../../screens/principal/CollegeAttendan
 import { PrincipalReportsScreen } from '../../screens/principal/PrincipalReportsScreen';
 
 // Super Admin Screens
-import {
-  SuperAdminDashboardScreen,
-  SuperAdminStaffScreen,
-  SuperAdminDepartmentsScreen,
-  SuperAdminClassesScreen,
-  SuperAdminStudentsScreen,
-  SuperAdminAttendanceScreen,
-  SuperAdminStorageScreen,
-} from '../../superadmin';
+import { SuperAdminDashboardScreen } from '../../superadmin/screens/SuperAdminDashboardScreen';
+import { SuperAdminStaffScreen } from '../../superadmin/screens/SuperAdminStaffScreen';
+import { SuperAdminDepartmentsScreen } from '../../superadmin/screens/SuperAdminDepartmentsScreen';
+import { SuperAdminClassesScreen } from '../../superadmin/screens/SuperAdminClassesScreen';
+import { SuperAdminStudentsScreen } from '../../superadmin/screens/SuperAdminStudentsScreen';
+import { SuperAdminAttendanceScreen } from '../../superadmin/screens/SuperAdminAttendanceScreen';
+import { SuperAdminStorageScreen } from '../../superadmin/screens/SuperAdminStorageScreen';
 
 export const AppShell: React.FC = () => {
   const { currentUser } = useAuth();

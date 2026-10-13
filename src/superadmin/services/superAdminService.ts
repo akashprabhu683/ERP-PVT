@@ -144,7 +144,13 @@ class SuperAdminService {
       );
     }
 
-    return users;
+    const seen = new Set<string>();
+    return users.filter((u) => {
+      const key = (u.id || u.staffId || '').trim();
+      if (!key || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
   }
 
   async getDepartmentsOverview(): Promise<DepartmentFullOverview[]> {
