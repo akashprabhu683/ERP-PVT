@@ -9,6 +9,7 @@ import {
   Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Colors, Typography, Spacing, Radius, RowHeight } from '../../theme/colors';
 import { NavItemConfig, ScreenId } from '../../utils/permissions';
 import { NotificationBadge } from './NotificationBadge';
@@ -40,7 +41,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
 
   return (
     <>
-      <View style={[styles.bar, { paddingBottom: bottomInset, height: 48 + bottomInset }]}>
+      <View style={[styles.bar, { paddingBottom: bottomInset, height: RowHeight.bottomNav + bottomInset }]}>
         <View style={styles.tabsRow}>
           {primaryItems.map((item) => {
             const isActive = activeScreen === item.id;
@@ -56,7 +57,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
                 <View style={styles.iconContainer}>
                   <Ionicons
                     name={icon as any}
-                    size={20}
+                    size={22}
                     color={isActive ? Colors.primary : Colors.textMuted}
                   />
                   {item.badgeCount && item.badgeCount > 0 ? (
@@ -79,16 +80,14 @@ export const BottomNav: React.FC<BottomNavProps> = ({
           {hasMore && (
             <TouchableOpacity
               style={styles.tab}
-              onPress={() => onSelectScreen(item.id)}
+              onPress={() => setMoreModalVisible(true)}
               activeOpacity={0.75}
             >
-              {/* Active indicator dot above icon */}
               <View style={styles.iconContainer}>
-                {isActive && <View style={styles.activeDot} />}
                 <Ionicons
-                  name={icon as any}
-                  size={21}
-                  color={isActive ? Colors.primary : Colors.textMuted}
+                  name={isOverflowActive ? 'grid' : 'grid-outline'}
+                  size={22}
+                  color={isOverflowActive ? Colors.primary : Colors.textMuted}
                 />
                 {overflowItems.some((i) => (i.badgeCount || 0) > 0) && (
                   <View style={styles.badgeWrapper}>
@@ -103,37 +102,8 @@ export const BottomNav: React.FC<BottomNavProps> = ({
                 More
               </Text>
             </TouchableOpacity>
-          );
-        })}
-
-        {/* 'More' tab for roles with > 5 destinations (e.g. HOD) */}
-        {hasMore && (
-          <TouchableOpacity
-            style={styles.tab}
-            onPress={() => setMoreModalVisible(true)}
-            activeOpacity={0.75}
-          >
-            <View style={styles.iconContainer}>
-              {isOverflowActive && <View style={styles.activeDot} />}
-              <Ionicons
-                name={isOverflowActive ? 'grid' : 'grid-outline'}
-                size={21}
-                color={isOverflowActive ? Colors.primary : Colors.textMuted}
-              />
-              {overflowItems.some((i) => (i.badgeCount || 0) > 0) && (
-                <View style={styles.badgeWrapper}>
-                  <NotificationBadge dotOnly size="sm" />
-                </View>
-              )}
-            </View>
-            <Text
-              style={[styles.label, isOverflowActive && styles.labelActive]}
-              numberOfLines={1}
-            >
-              More
-            </Text>
-          </TouchableOpacity>
-        )}
+          )}
+        </View>
       </View>
 
       {/* Overflow Bottom Sheet Modal for Mobile */}
@@ -230,21 +200,23 @@ export const BottomNav: React.FC<BottomNavProps> = ({
 
 const styles = StyleSheet.create({
   bar: {
-    height: RowHeight.bottomNav,
-    backgroundColor: Colors.surface,
+    backgroundColor: '#FAF7F2',
     borderTopWidth: 1,
     borderTopColor: Colors.border,
+    justifyContent: 'flex-start',
+  },
+  tabsRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-around',
-    paddingBottom: 4,
-    // No shadow — hairline only
+    height: 54,
+    width: '100%',
   },
   tab: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingTop: 3,
+    paddingTop: 4,
     paddingBottom: 2,
     position: 'relative',
   },
@@ -252,15 +224,7 @@ const styles = StyleSheet.create({
     position: 'relative',
     alignItems: 'center',
     justifyContent: 'center',
-    height: 22,
-  },
-  activeDot: {
-    position: 'absolute',
-    top: -6,
-    width: 4,
-    height: 4,
-    borderRadius: Radius.full,
-    backgroundColor: Colors.primary,
+    height: 24,
   },
   badgeWrapper: {
     position: 'absolute',
@@ -268,15 +232,15 @@ const styles = StyleSheet.create({
     right: -10,
   },
   label: {
-    fontSize: 10,
+    fontSize: 10.5,
     fontWeight: Typography.medium,
     color: Colors.textMuted,
-    marginTop: 3,
+    marginTop: 2,
     letterSpacing: 0.1,
   },
   labelActive: {
     color: Colors.primary,
-    fontWeight: Typography.semibold,
+    fontWeight: Typography.bold,
   },
   modalOverlay: {
     flex: 1,

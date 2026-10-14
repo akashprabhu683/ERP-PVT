@@ -9,6 +9,27 @@
 
 import { prisma } from '../db/prisma';
 import { SystemRole, MembershipStatus } from '@prisma/client';
+import { inMemoryRepo, runWithFallback } from './dbRepository';
+import { SeedStaff } from './seedData';
+
+function toStaffRecordFromSeed(s: SeedStaff | null): StaffRecord | null {
+  if (!s) return null;
+  return {
+    id: s.id,
+    staffId: s.staffId,
+    fullName: s.fullName,
+    email: s.email,
+    phone: s.phone,
+    passwordHash: s.passwordHash,
+    systemRole: s.systemRole as SystemRole,
+    homeDepartmentId: s.homeDepartmentId,
+    designation: s.designation,
+    qualification: s.qualification,
+    isCC: s.isCC,
+    ccClassId: s.ccClassId,
+    membershipStatus: s.membershipStatus,
+  };
+}
 
 // The shape the rest of the server (auth.ts, middleware/auth.ts) already expects.
 // Mirrors SeedStaff from seedData.ts so NO caller changes are needed.
@@ -95,7 +116,10 @@ async function findRaw(where: { id?: string; staffId?: string; email?: string })
  * Look up by the internal UUID (used by JWT middleware to refresh claims).
  */
 export async function findStaffById(id: string): Promise<StaffRecord | null> {
-  return toStaffRecord(await findRaw({ id }));
+  return runWithFallback(
+    async () => toStaffRecord(await findRaw({ id })),
+    async () => toStaffRecordFromSeed(await inMemoryRepo.findStaffById(id))
+  );
 }
 
 /**
@@ -104,20 +128,28 @@ export async function findStaffById(id: string): Promise<StaffRecord | null> {
  */
 export async function findStaffByStaffId(staffIdOrEmail: string): Promise<StaffRecord | null> {
   const clean = staffIdOrEmail.trim();
-  const raw = await prisma.staffAccount.findFirst({
-    where: {
-      isActive: true,
-      OR: [
-        { staffId: { equals: clean, mode: 'insensitive' } },
-        { email:   { equals: clean, mode: 'insensitive' } },
-      ],
+  return runWithFallback(
+    async () => {
+      const raw = await prisma.staffAccount.findFirst({
+        where: {
+          isActive: true,
+          OR: [
+            { staffId: { equals: clean, mode: 'insensitive' } },
+            { email:   { equals: clean, mode: 'insensitive' } },
+          ],
+        },
+        include: {
+          memberships: { orderBy: { createdAt: 'desc' }, take: 1 },
+          ccAssignments: { where: { isActive: true }, take: 1 },
+        },
+      });
+      return toStaffRecord(raw);
     },
-    include: {
-      memberships: { orderBy: { createdAt: 'desc' }, take: 1 },
-      ccAssignments: { where: { isActive: true }, take: 1 },
-    },
-  });
-  return toStaffRecord(raw);
+    async () => {
+      const s = await inMemoryRepo.findStaffByStaffId(clean);
+      return toStaffRecordFromSeed(s);
+    }
+  );
 }
 
 /**
@@ -136,36 +168,57 @@ export async function createStaff(data: {
   designation: string;
   qualification: string;
 }): Promise<StaffRecord> {
-  const created = await prisma.staffAccount.create({
-    data: {
-      ...(data.id ? { id: data.id as any } : {}),
-      staffId:          data.staffId,
-      fullName:         data.fullName,
-      email:            data.email,
-      phone:            data.phone,
-      passwordHash:     data.passwordHash,
-      systemRole:       data.systemRole,
-      homeDepartmentId: data.homeDepartmentId ?? null,
-      designation:      data.designation,
-      qualification:    data.qualification,
-      isActive:         true,
-    },
-    include: {
-      memberships: { orderBy: { createdAt: 'desc' }, take: 1 },
-      ccAssignments: { where: { isActive: true }, take: 1 },
-    },
-  });
+  return runWithFallback(
+    async () => {
+      const created = await prisma.staffAccount.create({
+        data: {
+          ...(data.id ? { id: data.id as any } : {}),
+          staffId:          data.staffId,
+          fullName:         data.fullName,
+          email:            data.email,
+          phone:            data.phone,
+          passwordHash:     data.passwordHash,
+          systemRole:       data.systemRole,
+          homeDepartmentId: data.homeDepartmentId ?? null,
+          designation:      data.designation,
+          qualification:    data.qualification,
+          isActive:         true,
+        },
+        include: {
+          memberships: { orderBy: { createdAt: 'desc' }, take: 1 },
+          ccAssignments: { where: { isActive: true }, take: 1 },
+        },
+      });
 
-  // Auto-create a PENDING DepartmentMembership when a dept is given
-  if (data.homeDepartmentId) {
-    await prisma.departmentMembership.create({
-      data: {
-        staffId:      created.id,
-        departmentId: data.homeDepartmentId,
-        status:       MembershipStatus.PENDING,
-      },
-    });
-  }
+      // Auto-create a PENDING DepartmentMembership when a dept is given
+      if (data.homeDepartmentId) {
+        await prisma.departmentMembership.create({
+          data: {
+            staffId:      created.id,
+            departmentId: data.homeDepartmentId,
+            status:       MembershipStatus.PENDING,
+          },
+        });
+      }
 
-  return toStaffRecord({ ...created, memberships: [], ccAssignments: [] })!;
+      return toStaffRecord({ ...created, memberships: [], ccAssignments: [] })!;
+    },
+    async () => {
+      const created = await inMemoryRepo.createStaff({
+        id: data.id || `staff-${Date.now()}`,
+        staffId: data.staffId,
+        fullName: data.fullName,
+        email: data.email,
+        phone: data.phone,
+        passwordHash: data.passwordHash,
+        systemRole: data.systemRole as any,
+        homeDepartmentId: data.homeDepartmentId,
+        designation: data.designation,
+        qualification: data.qualification,
+        isCC: false,
+        membershipStatus: 'PENDING',
+      });
+      return toStaffRecordFromSeed(created)!;
+    }
+  );
 }

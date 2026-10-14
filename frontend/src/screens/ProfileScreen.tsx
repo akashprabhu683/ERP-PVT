@@ -14,7 +14,7 @@ import {
   Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors } from '../theme/colors';
+import { Colors, Typography } from '../theme/colors';
 import { useAttendance } from '../context/AttendanceContext';
 import { useAuth } from '../context/AuthContext';
 import { AttendanceStorage } from '../services/attendanceStorage';
@@ -40,7 +40,7 @@ const AVATAR_OPTIONS = [
 ];
 
 export const ProfileScreen: React.FC<ProfileScreenProps> = ({ onNavigateToAvailability }) => {
-  const { currentUser, updateProfile } = useAuth();
+  const { currentUser, updateProfile, logout } = useAuth();
   const isPrincipal = currentUser?.role === 'PRINCIPAL';
   const isHOD = currentUser?.role === 'HOD';
   const {
@@ -580,6 +580,21 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ onNavigateToAvaila
         </TouchableOpacity>
       </View>
 
+      {/* Log out Button (Matches 10-Profile-and-sync.png) */}
+      <TouchableOpacity
+        style={styles.logoutBtn}
+        onPress={() => {
+          Alert.alert('Confirm Sign Out', 'Are you sure you want to log out of your session?', [
+            { text: 'Cancel', style: 'cancel' },
+            { text: 'Log out', style: 'destructive', onPress: () => logout() },
+          ]);
+        }}
+        activeOpacity={0.8}
+      >
+        <Ionicons name="log-out-outline" size={18} color={Colors.absent} style={{ marginRight: 8 }} />
+        <Text style={styles.logoutBtnText}>Log out</Text>
+      </TouchableOpacity>
+
       {/* Edit Profile Modal */}
       <Modal
         visible={isEditModalOpen}
@@ -910,8 +925,9 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   name: {
-    fontSize: 19,
-    fontWeight: '800',
+    fontFamily: Typography.fontFamilySerif,
+    fontSize: 21,
+    fontWeight: '700',
     color: Colors.text,
     letterSpacing: -0.3,
   },
@@ -990,7 +1006,8 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   cardTitle: {
-    fontSize: 15,
+    fontFamily: Typography.fontFamilySerif,
+    fontSize: 16,
     fontWeight: '700',
     color: Colors.text,
   },
@@ -1401,5 +1418,27 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '700',
     color: Colors.primary,
+  },
+  logoutBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: Colors.surface,
+    borderWidth: 1.5,
+    borderColor: Colors.absent,
+    borderRadius: 12,
+    paddingVertical: 12,
+    marginTop: 6,
+    marginBottom: 20,
+    shadowColor: Colors.shadowColor,
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.03,
+    shadowRadius: 2,
+    elevation: 1,
+  },
+  logoutBtnText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: Colors.absent,
   },
 });

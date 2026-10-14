@@ -8,9 +8,11 @@ import {
   TextInput,
   Platform,
   ActivityIndicator,
+  Modal,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors, Typography, Spacing, Radius, RowHeight } from '../theme/colors';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Colors, Typography } from '../theme/colors';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { mockTeachingService } from '../services/mock/mockTeachingService';
@@ -69,6 +71,7 @@ export const AttendanceScreen: React.FC<AttendanceScreenProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isReviewModalVisible, setIsReviewModalVisible] = useState(false);
 
   useEffect(() => {
     loadStudentsAndInitialStatus();
@@ -88,7 +91,7 @@ export const AttendanceScreen: React.FC<AttendanceScreenProps> = ({
           newStatusMap[r.studentId] = r.status;
         });
       } else {
-        // Pre-populate with realistic mock defaults matching Image 2:
+        // Pre-populate with realistic mock defaults matching Image 05-Roll-call-P-A-OD:
         // 38 Present, 3 Absent, 2 On duty, 2 Unmarked
         studentList.forEach((s, idx) => {
           if (idx === 0) {
@@ -144,13 +147,22 @@ export const AttendanceScreen: React.FC<AttendanceScreenProps> = ({
       else unmarked++;
     });
 
+    const total = students.length;
+    const rate = total > 0 ? Math.round(((p + od) / total) * 100) : 0;
+
     return {
       present: p,
       absent: a,
       onDuty: od,
       unmarked,
-      total: students.length,
+      total,
+      rate,
     };
+  }, [students, statusMap]);
+
+  // Absentees list for review sheet
+  const absentees = useMemo(() => {
+    return students.filter((s) => statusMap[s.id] === 'A');
   }, [students, statusMap]);
 
   // Search Filter
@@ -165,9 +177,10 @@ export const AttendanceScreen: React.FC<AttendanceScreenProps> = ({
   }, [students, searchQuery]);
 
   // Submission
-  const handleSubmit = async () => {
+  const handleConfirmSubmit = async () => {
     if (counts.unmarked > 0) {
       showWarning(`${counts.unmarked} students still have no status. Please mark all students before submitting.`);
+      setIsReviewModalVisible(false);
       return;
     }
 
@@ -193,6 +206,7 @@ export const AttendanceScreen: React.FC<AttendanceScreenProps> = ({
         sessionToCorrect?.id
       );
 
+      setIsReviewModalVisible(false);
       showSuccess('Attendance Submitted', `${assignment.className} roll call has been submitted for HOD review.`);
 
       if (onSessionSubmitted) {
@@ -216,7 +230,7 @@ export const AttendanceScreen: React.FC<AttendanceScreenProps> = ({
           onPress={onNavigateBack || onSessionSubmitted}
           activeOpacity={0.7}
         >
-          <Ionicons name="chevron-back" size={20} color="#0F172A" />
+          <Ionicons name="chevron-back" size={20} color={Colors.text} />
         </TouchableOpacity>
 
         <View style={styles.headerTextWrap}>
@@ -234,50 +248,60 @@ export const AttendanceScreen: React.FC<AttendanceScreenProps> = ({
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* 2. Stat Cards Row (4 Cards) */}
+        {/* 2. Stat Cards Row (4 Pills: Present, Absent, On duty, Left) */}
         <View style={styles.statsRow}>
           {/* Present */}
-          <View style={styles.statCardPresent}>
-            <Text style={styles.statNumberPresent}>{counts.present}</Text>
-            <Text style={styles.statLabelPresent}>Present</Text>
+          <View style={[styles.statCard, { backgroundColor: Colors.presentSoft }]}>
+            <Text style={[styles.statNumber, { color: Colors.presentText }]}>{counts.present}</Text>
+            <Text style={[styles.statLabel, { color: Colors.presentText }]}>Present</Text>
           </View>
 
           {/* Absent */}
-          <View style={styles.statCardAbsent}>
-            <Text style={styles.statNumberAbsent}>{counts.absent}</Text>
-            <Text style={styles.statLabelAbsent}>Absent</Text>
+          <View style={[styles.statCard, { backgroundColor: Colors.absentSoft }]}>
+            <Text style={[styles.statNumber, { color: Colors.absentText }]}>{counts.absent}</Text>
+            <Text style={[styles.statLabel, { color: Colors.absentText }]}>Absent</Text>
           </View>
 
           {/* On duty */}
-          <View style={styles.statCardOD}>
-            <Text style={styles.statNumberOD}>{counts.onDuty}</Text>
-            <Text style={styles.statLabelOD}>On duty</Text>
+          <View style={[styles.statCard, { backgroundColor: Colors.odSoft }]}>
+            <Text style={[styles.statNumber, { color: Colors.odText }]}>{counts.onDuty}</Text>
+            <Text style={[styles.statLabel, { color: Colors.odText }]}>On duty</Text>
           </View>
 
-          {/* Unmarked */}
-          <View style={styles.statCardUnmarked}>
-            <Text style={styles.statNumberUnmarked}>{counts.unmarked}</Text>
-            <Text style={styles.statLabelUnmarked}>Unmarked</Text>
+          {/* Left / Unmarked */}
+          <View style={[styles.statCard, { backgroundColor: Colors.unmarkedSoft }]}>
+            <Text style={[styles.statNumber, { color: Colors.unmarkedText }]}>{counts.unmarked}</Text>
+            <Text style={[styles.statLabel, { color: Colors.unmarkedText }]}>Left</Text>
           </View>
         </View>
 
         {/* 3. Search Bar */}
         <View style={styles.searchContainer}>
+          <Ionicons name="search" size={17} color={Colors.textMuted} style={styles.searchIcon} />
           <TextInput
             style={styles.searchInput}
             placeholder="Search roll no. or name"
-            placeholderTextColor="#94A3B8"
+            placeholderTextColor={Colors.textMuted}
             value={searchQuery}
             onChangeText={setSearchQuery}
             autoCapitalize="none"
           />
+          {searchQuery.length > 0 && (
+            <TouchableOpacity onPress={() => setSearchQuery('')}>
+              <Ionicons name="close-circle" size={16} color={Colors.textMuted} />
+            </TouchableOpacity>
+          )}
         </View>
 
-        {/* 4. Warning Alert Banner (Visible if unmarked > 0) */}
+        {/* 4. Warning Alert Banner (Matches 05-Roll-call-P-A-OD.png) */}
         {counts.unmarked > 0 && (
           <View style={styles.warningBanner}>
             <Text style={styles.warningBannerText}>
-              {counts.unmarked} {counts.unmarked === 1 ? 'student has' : 'students have'} no status. Mark everyone to submit.
+              {counts.unmarked === 1
+                ? 'One name still blank. Mark them to submit.'
+                : counts.unmarked === 2
+                ? 'Two names still blank. Mark them to submit.'
+                : `${counts.unmarked} names still blank. Mark them to submit.`}
             </Text>
           </View>
         )}
@@ -285,7 +309,7 @@ export const AttendanceScreen: React.FC<AttendanceScreenProps> = ({
         {/* 5. Student List */}
         {isLoading ? (
           <View style={styles.loadingBox}>
-            <ActivityIndicator size="small" color="#1D4ED8" />
+            <ActivityIndicator size="small" color={Colors.primary} />
             <Text style={styles.loadingText}>Loading student roster...</Text>
           </View>
         ) : (
@@ -377,7 +401,7 @@ export const AttendanceScreen: React.FC<AttendanceScreenProps> = ({
       </ScrollView>
 
       {/* 6. Sticky Bottom Action Button */}
-      <View style={[styles.bottomBar, { paddingBottom: 10 + bottomInset }]}>
+      <View style={[styles.bottomBar, { paddingBottom: 12 + bottomInset }]}>
         {counts.unmarked > 0 ? (
           <TouchableOpacity
             style={styles.disabledSubmitBtn}
@@ -391,16 +415,103 @@ export const AttendanceScreen: React.FC<AttendanceScreenProps> = ({
         ) : (
           <TouchableOpacity
             style={styles.activeSubmitBtn}
-            onPress={handleSubmit}
-            disabled={isSubmitting}
+            onPress={() => setIsReviewModalVisible(true)}
             activeOpacity={0.88}
           >
             <Text style={styles.activeSubmitBtnText}>
-              {isSubmitting ? 'Submitting...' : 'Submit Attendance'}
+              Review & Submit
             </Text>
           </TouchableOpacity>
         )}
       </View>
+
+      {/* 7. Review and Submit Modal (Matches 06-Review-and-submit.png) */}
+      <Modal
+        visible={isReviewModalVisible}
+        animationType="slide"
+        transparent={true}
+        onRequestClose={() => setIsReviewModalVisible(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalSheet, { paddingBottom: 18 + bottomInset }]}>
+            {/* Sheet Handle */}
+            <View style={styles.sheetHandle} />
+
+            {/* Title */}
+            <Text style={styles.modalTitle}>Check before you submit</Text>
+            <Text style={styles.modalSubtitle}>
+              {assignment.className} · {assignment.periodId}
+            </Text>
+
+            {/* 4 Stat Overview Cards */}
+            <View style={styles.reviewStatsGrid}>
+              <View style={[styles.reviewStatCard, { backgroundColor: Colors.presentSoft }]}>
+                <Text style={[styles.reviewStatNumber, { color: Colors.presentText }]}>{counts.present}</Text>
+                <Text style={[styles.reviewStatLabel, { color: Colors.presentText }]}>Present</Text>
+              </View>
+              <View style={[styles.reviewStatCard, { backgroundColor: Colors.absentSoft }]}>
+                <Text style={[styles.reviewStatNumber, { color: Colors.absentText }]}>{counts.absent}</Text>
+                <Text style={[styles.reviewStatLabel, { color: Colors.absentText }]}>Absent</Text>
+              </View>
+              <View style={[styles.reviewStatCard, { backgroundColor: Colors.odSoft }]}>
+                <Text style={[styles.reviewStatNumber, { color: Colors.odText }]}>{counts.onDuty}</Text>
+                <Text style={[styles.reviewStatLabel, { color: Colors.odText }]}>On duty</Text>
+              </View>
+              <View style={[styles.reviewStatCard, { backgroundColor: Colors.surfaceSubtle }]}>
+                <Text style={[styles.reviewStatNumber, { color: Colors.text }]}>{counts.rate}%</Text>
+                <Text style={[styles.reviewStatLabel, { color: Colors.textMuted }]}>Rate</Text>
+              </View>
+            </View>
+
+            {/* "Only the absentees" List */}
+            <View style={styles.absenteesSection}>
+              <Text style={styles.absenteesHeading}>Only the absentees</Text>
+              {absentees.length === 0 ? (
+                <Text style={styles.noAbsenteesText}>No students marked absent (100% attendance).</Text>
+              ) : (
+                <ScrollView style={styles.absenteesScroll} showsVerticalScrollIndicator={false}>
+                  {absentees.map((s) => (
+                    <View key={s.id} style={styles.absenteeRow}>
+                      <View style={styles.absenteeInfo}>
+                        <Text style={styles.absenteeRegNo}>{s.regNo}</Text>
+                        <Text style={styles.absenteeName}>{s.fullName}</Text>
+                      </View>
+                      <TouchableOpacity
+                        style={styles.markPresentBtn}
+                        onPress={() => handleToggleStatus(s.id, 'P')}
+                      >
+                        <Text style={styles.markPresentBtnText}>Mark present</Text>
+                      </TouchableOpacity>
+                    </View>
+                  ))}
+                </ScrollView>
+              )}
+            </View>
+
+            {/* Actions: Confirm and submit + Back to roster */}
+            <TouchableOpacity
+              style={styles.confirmSubmitBtn}
+              onPress={handleConfirmSubmit}
+              disabled={isSubmitting}
+              activeOpacity={0.88}
+            >
+              {isSubmitting ? (
+                <ActivityIndicator size="small" color="#FFFFFF" />
+              ) : (
+                <Text style={styles.confirmSubmitBtnText}>Confirm and submit</Text>
+              )}
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.backToRosterBtn}
+              onPress={() => setIsReviewModalVisible(false)}
+              activeOpacity={0.7}
+            >
+              <Text style={styles.backToRosterBtnText}>Back to roster</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 };
@@ -408,544 +519,387 @@ export const AttendanceScreen: React.FC<AttendanceScreenProps> = ({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: Colors.background,
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    padding: Spacing.xxxl,
-  },
-  loadingText: {
-    marginTop: Spacing.md,
-    fontSize: Typography.sm,
-    color: Colors.textMuted,
-    fontWeight: Typography.medium,
-  },
-
-  // Period Selector Bar
-  periodSelectorBar: {
-    backgroundColor: Colors.surface,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
-    paddingVertical: 5,
-  },
-  periodScrollContent: {
-    paddingHorizontal: Spacing.md,
-    gap: Spacing.xs,
-  },
-  periodChip: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 5,
-    paddingHorizontal: Spacing.md,
-    borderRadius: Radius.sm,
+    paddingHorizontal: 16,
+    paddingTop: Platform.OS === 'web' ? 12 : 8,
+    paddingBottom: 10,
     backgroundColor: Colors.background,
+  },
+  backButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: Colors.surface,
     borderWidth: 1,
     borderColor: Colors.border,
-    minWidth: 52,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 12,
+    shadowColor: Colors.shadowColor,
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04,
+    shadowRadius: 2,
+    elevation: 1,
   },
-  periodChipActive: {
-    backgroundColor: Colors.primarySoft,
-    borderColor: Colors.primaryBorder,
+  headerTextWrap: {
+    flex: 1,
   },
-  periodChipLabel: {
-    fontSize: Typography.xs,
-    fontWeight: Typography.bold,
-    color: Colors.textSecondary,
+  headerTitle: {
+    fontFamily: Typography.fontFamilySerif,
+    fontSize: 17,
+    fontWeight: '700',
+    color: Colors.text,
+    letterSpacing: -0.2,
   },
-  periodChipLabelActive: {
-    color: Colors.primary,
-  },
-  periodChipTime: {
-    fontSize: 9,
-    fontWeight: Typography.medium,
+  headerSubtitle: {
+    fontSize: 11.5,
+    fontWeight: '500',
     color: Colors.textMuted,
     marginTop: 1,
   },
-  periodChipTimeActive: {
-    color: Colors.primary,
+
+  scrollArea: {
+    flex: 1,
+  },
+  scrollContent: {
+    paddingHorizontal: 16,
+    paddingBottom: 20,
   },
 
-  // Top Info Panel
-  topInfoPanel: {
-    backgroundColor: Colors.surface,
-    paddingHorizontal: Spacing.lg,
-    paddingTop: Spacing.sm,
-    paddingBottom: Spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
-  },
-
-  /* Stats Row */
+  /* 4-Stat Pills Row */
   statsRow: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    marginBottom: Spacing.sm,
+    gap: 8,
+    marginBottom: 10,
+    marginTop: 4,
   },
-  statCardPresent: {
+  statCard: {
     flex: 1,
-    backgroundColor: '#DCFCE7', // light green
-    borderRadius: 8,
-    paddingVertical: 6,
+    borderRadius: 10,
+    paddingVertical: 8,
     alignItems: 'center',
-    gap: Spacing.xs,
+    justifyContent: 'center',
   },
-  classTitle: {
-    fontSize: Typography.lg,
-    fontWeight: Typography.bold,
-    color: Colors.text,
-    letterSpacing: -0.4,
+  statNumber: {
+    fontSize: 16,
+    fontWeight: '800',
   },
-  subjectTitle: {
-    fontSize: Typography.xs,
-    fontWeight: Typography.semibold,
-    color: Colors.textSecondary,
-    marginTop: 1,
-  },
-  statLabelPresent: {
-    fontSize: 10,
+  statLabel: {
+    fontSize: 10.5,
     fontWeight: '600',
-    color: '#166534',
     marginTop: 1,
-    fontWeight: Typography.medium,
-  },
-  rejectionBanner: {
-    backgroundColor: Colors.absentSoft,
-    borderWidth: 1,
-    borderColor: Colors.absentBorder,
-    borderRadius: Radius.sm,
-    padding: Spacing.sm,
-    marginBottom: Spacing.sm,
-  },
-  rejectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.xs,
-    marginBottom: 2,
-  },
-  rejectionHeaderText: {
-    fontSize: Typography.xs,
-    fontWeight: Typography.semibold,
-    color: Colors.absent,
-  },
-  rejectionBodyText: {
-    fontSize: Typography.xs,
-    color: Colors.textSecondary,
-    lineHeight: 16,
-  },
-  feedbackBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: Colors.presentSoft,
-    borderWidth: 1,
-    borderColor: Colors.presentBorder,
-    borderRadius: Radius.sm,
-    padding: Spacing.sm,
-    gap: Spacing.sm,
-    marginBottom: Spacing.sm,
-  },
-  feedbackText: {
-    fontSize: Typography.xs,
-    fontWeight: Typography.medium,
-    color: Colors.present,
-    flex: 1,
   },
 
-  // Counters Strip
-  counterStrip: {
+  /* Search Bar */
+  searchContainer: {
     flexDirection: 'row',
-    backgroundColor: Colors.background,
-    borderRadius: Radius.sm,
-    paddingVertical: Spacing.xs,
-    paddingHorizontal: Spacing.xs,
-    justifyContent: 'space-around',
     alignItems: 'center',
-    marginBottom: Spacing.sm,
+    backgroundColor: Colors.surface,
     borderWidth: 1,
     borderColor: Colors.border,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: Platform.OS === 'web' ? 7 : 5,
+    marginBottom: 10,
   },
-  statPill: {
-    alignItems: 'center',
-    paddingHorizontal: Spacing.xs,
-  },
-  unmarkedHighlight: {
-    backgroundColor: Colors.pendingSoft,
-    borderRadius: Radius.xs,
-    paddingHorizontal: Spacing.xs,
-  },
-  statNum: {
-    fontSize: Typography.md,
-    fontWeight: Typography.bold,
-    letterSpacing: -0.3,
-  },
-  statTag: {
-    fontSize: 9,
-    fontWeight: Typography.medium,
-    color: Colors.textMuted,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  statDivider: {
-    width: 1,
-    height: 14,
-    backgroundColor: Colors.border,
-  },
-
-  // Actions Bar
-  actionsBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.xs,
-  },
-  searchBox: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: Colors.background,
-    borderRadius: Radius.sm,
-    paddingHorizontal: Spacing.sm,
-    height: 34,
-    borderWidth: 1,
-    borderColor: Colors.border,
+  searchIcon: {
+    marginRight: 8,
   },
   searchInput: {
     flex: 1,
-    fontSize: Typography.xs,
+    fontSize: 13,
     color: Colors.text,
-    marginLeft: Spacing.xs,
     paddingVertical: 0,
   },
-  batchBtn: {
-    paddingHorizontal: Spacing.sm,
-    height: 34,
-    borderRadius: Radius.sm,
-    backgroundColor: Colors.presentSoft,
-    borderWidth: 1,
-    borderColor: Colors.presentBorder,
-    alignItems: 'center',
-    justifyContent: 'center',
+
+  /* Warning Banner (05-Roll-call-P-A-OD.png) */
+  warningBanner: {
+    backgroundColor: Colors.warningBanner,
+    borderRadius: 10,
+    paddingVertical: 9,
+    paddingHorizontal: 12,
+    marginBottom: 10,
   },
-  batchBtnAbsent: {
-    backgroundColor: Colors.absentSoft,
-    borderColor: Colors.absentBorder,
-  },
-  batchBtnText: {
-    fontSize: Typography.xs,
-    fontWeight: Typography.semibold,
-    color: Colors.present,
+  warningBannerText: {
+    fontFamily: Typography.fontFamilySerif,
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: Colors.warningBannerText,
+    lineHeight: 17,
   },
 
-  // Empty Session Box
-  emptySessionBox: {
-    backgroundColor: Colors.surface,
-    padding: Spacing.xxl,
-    margin: Spacing.lg,
-    borderRadius: Radius.lg,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: Colors.border,
+  /* Student List */
+  studentList: {
+    gap: 7,
   },
-  emptySessionTitle: {
-    fontSize: Typography.base,
-    fontWeight: Typography.semibold,
-    color: Colors.text,
-    marginTop: Spacing.sm,
-    letterSpacing: -0.2,
-  },
-  emptySessionSub: {
-    fontSize: Typography.xs,
-    color: Colors.textMuted,
-    marginTop: 2,
-    textAlign: 'center',
-  },
-
-  // Roster Content — Quiet Ledger flat ledger rows
-  rosterScroll: {
-    flex: 1,
-  },
-  rosterContent: {
-    paddingVertical: Spacing.sm,
-    paddingHorizontal: Spacing.md,
-    paddingBottom: Spacing.xxl,
-    maxWidth: 800,
-    alignSelf: 'center',
-    width: '100%',
-    gap: 1,
-  },
-  emptyRoster: {
-    padding: Spacing.xxxl,
-    alignItems: 'center',
-  },
-  emptyRosterText: {
-    fontSize: Typography.sm,
-    color: Colors.textMuted,
-    textAlign: 'center',
-  },
-  // Flat ledger row — no card radius/shadow; hairline separator between rows
-  studentRow: {
+  studentCard: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
     backgroundColor: Colors.surface,
-    paddingVertical: 9,
-    paddingHorizontal: Spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
-    // Left stripe applied via borderLeftWidth in active variants
-    borderLeftWidth: 3,
-    borderLeftColor: 'transparent',
-    gap: Spacing.sm,
-    minHeight: RowHeight.compact,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    shadowColor: Colors.shadowColor,
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.02,
+    shadowRadius: 2,
+    elevation: 1,
   },
-  rowPresent: {
-    borderLeftColor: Colors.present,
-  },
-  rowAbsent: {
-    borderLeftColor: Colors.absent,
-  },
-  rowOD: {
-    borderLeftColor: Colors.od,
-  },
-  rollBadge: {
-    width: 26,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  rollText: {
-    fontSize: 10,
-    fontWeight: Typography.medium,
-    color: Colors.textMuted,
-    letterSpacing: 0.2,
+  studentCardUnmarked: {
+    borderWidth: 1.5,
+    borderColor: Colors.unmarkedBorder, // Golden outline for unmarked students
   },
   studentInfo: {
     flex: 1,
     paddingRight: 8,
   },
   studentRegNo: {
-    fontSize: 10,
+    fontSize: 10.5,
     fontWeight: '600',
-    color: '#64748B',
-    marginBottom: 1,
+    color: Colors.textMuted,
+    marginBottom: 2,
     letterSpacing: 0.2,
   },
   studentName: {
-    fontSize: Typography.sm,
-    fontWeight: Typography.semibold,
+    fontSize: 13.5,
+    fontWeight: '700',
     color: Colors.text,
-  },
-  regNoText: {
-    fontSize: 10,
-    color: Colors.textMuted,
-    fontWeight: Typography.medium,
-    marginTop: 1,
   },
 
   /* Toggle Buttons */
   toggleGroup: {
     flexDirection: 'row',
-    gap: 3,
+    gap: 5,
   },
   toggleBtn: {
-    width: 32,
+    width: 36,
     height: 30,
-    borderRadius: Radius.xs,
-    backgroundColor: Colors.background,
+    borderRadius: 7,
     borderWidth: 1,
-    borderColor: '#CBD5E1',
-    backgroundColor: '#FFFFFF',
+    borderColor: Colors.borderDark,
+    backgroundColor: Colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  toggleText: {
-    fontSize: 10,
-    fontWeight: Typography.semibold,
-    color: Colors.textMuted,
-  },
-  btnActiveP: {
-    backgroundColor: Colors.present,
-    borderColor: Colors.presentDark,
-  },
-  textActiveP: {
-    color: Colors.textInverse,
-  },
-  btnActiveA: {
-    backgroundColor: Colors.absent,
-    borderColor: Colors.absentDark,
-  },
-  textActiveA: {
-    color: Colors.textInverse,
-  },
-  btnActiveOD: {
-    backgroundColor: Colors.od,
-    borderColor: Colors.odDark,
-  },
-  textActiveOD: {
-    color: Colors.textInverse,
+  toggleBtnText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: Colors.textSecondary,
   },
 
-  // Bottom Submission Bar
+  /* Active Button States */
+  toggleBtnPresentActive: {
+    backgroundColor: Colors.present,
+    borderColor: Colors.present,
+  },
+  toggleBtnAbsentActive: {
+    backgroundColor: Colors.absent,
+    borderColor: Colors.absent,
+  },
+  toggleBtnODActive: {
+    backgroundColor: Colors.od,
+    borderColor: Colors.od,
+  },
+  toggleBtnTextActive: {
+    color: '#FFFFFF',
+    fontWeight: '800',
+  },
+
+  /* Loading */
+  loadingBox: {
+    paddingVertical: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  loadingText: {
+    fontSize: 12.5,
+    color: Colors.textMuted,
+  },
+
+  /* Bottom Bar */
   bottomBar: {
-    backgroundColor: Colors.surface,
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.sm,
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    backgroundColor: Colors.background,
     borderTopWidth: 1,
     borderTopColor: Colors.border,
   },
-  readOnlyNoteBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: Spacing.xs,
-    paddingVertical: Spacing.xs,
-  },
-  readOnlyNoteText: {
-    fontSize: Typography.xs,
-    fontWeight: Typography.medium,
-    color: Colors.textMuted,
-  },
-  submitBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: Colors.primary,
-    paddingVertical: 11,
-    borderRadius: Radius.md,
-  },
-  submitBtnDisabled: {
-    backgroundColor: Colors.textDisabled,
-    opacity: 0.7,
-  },
-  submitBtnCorrection: {
-    backgroundColor: Colors.absentDark,
-  },
-  submitBtnText: {
-    fontSize: Typography.sm,
-    fontWeight: Typography.semibold,
-    color: Colors.textInverse,
-    letterSpacing: 0.1,
-  },
-
-  // Confirmation Modal
-  confirmOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(18, 20, 23, 0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: Spacing.lg,
-  },
-  confirmCard: {
-    width: '100%',
-    maxWidth: 400,
-    backgroundColor: Colors.surface,
-    borderRadius: Radius.lg,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    padding: Spacing.lg,
-  },
-  confirmHeader: {
-    alignItems: 'center',
-    marginBottom: Spacing.md,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
-    paddingBottom: Spacing.md,
-  },
-  confirmTitle: {
-    fontSize: Typography.md,
-    fontWeight: Typography.semibold,
-    color: Colors.text,
-    marginTop: Spacing.sm,
-    letterSpacing: -0.2,
-  },
-  confirmSubtitle: {
-    fontSize: Typography.xs,
-    color: Colors.textMuted,
-    textAlign: 'center',
-    marginTop: 2,
-  },
-  summaryTable: {
-    backgroundColor: Colors.background,
-    borderRadius: Radius.sm,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    padding: Spacing.sm,
-    marginBottom: Spacing.md,
-    gap: Spacing.xs,
-  },
-  tableRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingVertical: 2,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
-  },
-  tableLabel: {
-    fontSize: Typography.xs,
-    color: Colors.textMuted,
-    fontWeight: Typography.medium,
-  },
-  tableVal: {
-    fontSize: Typography.xs,
-    fontWeight: Typography.semibold,
-    color: Colors.text,
-    flex: 1,
-    textAlign: 'right',
-  },
-  tallyBox: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    marginTop: Spacing.sm,
-    paddingTop: Spacing.sm,
-  },
-  tallyPill: {
-    alignItems: 'center',
-  },
-  tallyNum: {
-    fontSize: Typography.xl,
-    fontWeight: Typography.bold,
-    letterSpacing: -0.5,
-  },
-  tallyTag: {
-    fontSize: 9,
-    color: Colors.textMuted,
-    fontWeight: Typography.medium,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  confirmActions: {
-    flexDirection: 'row',
-    gap: Spacing.sm,
-  },
   disabledSubmitBtn: {
-    backgroundColor: '#CBD5E1',
-    borderRadius: 8,
-    paddingVertical: 10,
+    backgroundColor: Colors.unmarkedSoft,
+    borderRadius: 10,
+    paddingVertical: 12,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 10,
-    borderRadius: Radius.md,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    backgroundColor: Colors.background,
   },
-  cancelBtnText: {
-    fontSize: Typography.sm,
-    fontWeight: Typography.medium,
+  disabledSubmitBtnText: {
+    fontSize: 14,
+    fontWeight: '700',
     color: Colors.textSecondary,
   },
   activeSubmitBtn: {
-    backgroundColor: '#15803D',
-    borderRadius: 8,
+    backgroundColor: Colors.amber,
+    borderRadius: 10,
+    paddingVertical: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: Colors.amberDark,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  activeSubmitBtnText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: Colors.ctaText,
+    letterSpacing: -0.1,
+  },
+
+  /* Review and Submit Bottom Sheet (06-Review-and-submit.png) */
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(28, 25, 23, 0.45)',
+    justifyContent: 'flex-end',
+  },
+  modalSheet: {
+    backgroundColor: Colors.background,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    paddingHorizontal: 18,
+    paddingTop: 10,
+    maxHeight: '85%',
+  },
+  sheetHandle: {
+    width: 38,
+    height: 4,
+    backgroundColor: Colors.borderDark,
+    borderRadius: 2,
+    alignSelf: 'center',
+    marginBottom: 12,
+  },
+  modalTitle: {
+    fontFamily: Typography.fontFamilySerif,
+    fontSize: 20,
+    fontWeight: '700',
+    color: Colors.text,
+    letterSpacing: -0.3,
+  },
+  modalSubtitle: {
+    fontSize: 12,
+    fontWeight: '500',
+    color: Colors.textMuted,
+    marginTop: 2,
+    marginBottom: 14,
+  },
+  reviewStatsGrid: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 16,
+  },
+  reviewStatCard: {
+    flex: 1,
+    borderRadius: 10,
     paddingVertical: 10,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 10,
-    borderRadius: Radius.md,
+  },
+  reviewStatNumber: {
+    fontSize: 17,
+    fontWeight: '800',
+  },
+  reviewStatLabel: {
+    fontSize: 10.5,
+    fontWeight: '600',
+    marginTop: 2,
+  },
+  absenteesSection: {
+    marginBottom: 16,
+  },
+  absenteesHeading: {
+    fontFamily: Typography.fontFamilySerif,
+    fontSize: 15,
+    fontWeight: '700',
+    color: Colors.text,
+    marginBottom: 8,
+  },
+  noAbsenteesText: {
+    fontSize: 12,
+    color: Colors.textMuted,
+    paddingVertical: 8,
+  },
+  absenteesScroll: {
+    maxHeight: 130,
+  },
+  absenteeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: 8,
+    paddingVertical: 7,
+    paddingHorizontal: 10,
+    marginBottom: 6,
+  },
+  absenteeInfo: {
+    flex: 1,
+  },
+  absenteeRegNo: {
+    fontSize: 10,
+    color: Colors.textMuted,
+    fontWeight: '600',
+  },
+  absenteeName: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: Colors.text,
+  },
+  markPresentBtn: {
+    backgroundColor: Colors.presentSoft,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 6,
+  },
+  markPresentBtnText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: Colors.presentText,
+  },
+  confirmSubmitBtn: {
     backgroundColor: Colors.primary,
+    borderRadius: 10,
+    paddingVertical: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 8,
   },
   confirmSubmitBtnText: {
-    fontSize: Typography.sm,
-    fontWeight: Typography.semibold,
-    color: Colors.textInverse,
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#FFFFFF',
+    letterSpacing: -0.1,
+  },
+  backToRosterBtn: {
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.borderDark,
+    borderRadius: 10,
+    paddingVertical: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  backToRosterBtnText: {
+    fontSize: 13.5,
+    fontWeight: '600',
+    color: Colors.text,
   },
 });

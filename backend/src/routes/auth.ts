@@ -188,7 +188,7 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
       return reply.status(409).send({
         success: false,
         error: {
-          code: 'ACCOUNT_CONFLICT',
+          code: 'STAFF_ID_EXISTS',
           message: 'An account with these institutional credentials already exists or is pending approval.',
         },
       });

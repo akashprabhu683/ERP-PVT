@@ -174,6 +174,10 @@ export class AppRepository {
     this.seedDefaults();
   }
 
+  public async resetDevTestState(): Promise<void> {
+    this.seedDefaults();
+  }
+
   public seedDefaults() {
     this.departments.clear();
     this.staffAccounts.clear();

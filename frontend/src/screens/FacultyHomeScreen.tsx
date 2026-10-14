@@ -7,8 +7,9 @@ import {
   TouchableOpacity,
   Platform,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Colors } from '../theme/colors';
+import { Colors, Typography } from '../theme/colors';
 import { useAuth } from '../context/AuthContext';
 import { mockTeachingService } from '../services/mock/mockTeachingService';
 import {
@@ -84,44 +85,87 @@ export const FacultyHomeScreen: React.FC<FacultyHomeScreenProps> = ({
   };
 
   const formattedDate = 'Tuesday, 13 Oct 2026';
-  const deptCode = currentUser?.departmentId ? currentUser.departmentId.replace('dept-', '').toUpperCase() : 'CSE';
 
   return (
     <ScrollView
       style={styles.container}
-      contentContainerStyle={[styles.contentContainer, { paddingBottom: 20 + bottomInset }]}
+      contentContainerStyle={[styles.contentContainer, { paddingBottom: 24 + bottomInset }]}
       showsVerticalScrollIndicator={false}
     >
-      {/* 1. Header with Date and Greeting */}
+      {/* 1. Header with Date and Editorial Serif Greeting */}
       <View style={styles.header}>
-        <Text style={styles.dateText}>
-          {formattedDate} · {deptCode}
-        </Text>
+        <Text style={styles.dateText}>{formattedDate}</Text>
         <Text style={styles.greetingTitle}>Good morning,</Text>
         <Text style={styles.facultyName}>
           {currentUser?.fullName || 'Dr. Rajesh Sharma'}
         </Text>
       </View>
 
-      {/* 2. Hero Card: NEXT UP */}
-      <View style={styles.heroCard}>
-        <Text style={styles.heroSubheader}>NEXT UP · P3 · 10:10–11:00</Text>
-        <Text style={styles.heroTitle}>CSE · Year 2 · Section A</Text>
+      {/* 2. Next Up Hero Card: Wooden Frame Slate Chalkboard */}
+      <View style={styles.chalkboardFrame}>
+        <View style={styles.chalkboardSurface}>
+          <Text style={styles.chalkboardSubheader}>Next up, P3 · 10:10</Text>
+          <Text style={styles.chalkboardTitle}>CSE · Year 2 · A</Text>
 
-        <TouchableOpacity
-          style={styles.heroButton}
-          onPress={() => onNavigateToAttendance(nextUpAssignment)}
-          activeOpacity={0.88}
-        >
-          <Text style={styles.heroButtonText}>Take attendance</Text>
-        </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.chalkboardButton}
+            onPress={() => onNavigateToAttendance(nextUpAssignment)}
+            activeOpacity={0.88}
+          >
+            <Text style={styles.chalkboardButtonText}>Take attendance</Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
-      {/* 3. Section: Today's timetable */}
-      <View style={styles.timetableSection}>
-        <Text style={styles.sectionTitle}>Today’s timetable</Text>
+      {/* 3. Your Modules Hub */}
+      <View style={styles.sectionHeaderWrap}>
+        <Text style={styles.sectionTitle}>Your modules</Text>
+      </View>
 
-        {/* Period 1 Row */}
+      <View style={styles.modulesGrid}>
+        {/* Module 1: Attendance */}
+        <TouchableOpacity
+          style={styles.moduleCard}
+          activeOpacity={0.8}
+          onPress={() => onNavigateToAttendance(nextUpAssignment)}
+        >
+          <View style={[styles.moduleIconCircle, { backgroundColor: Colors.moduleAttendanceBg }]}>
+            <Ionicons name="checkmark-done" size={20} color={Colors.moduleAttendanceIcon} />
+          </View>
+          <Text style={styles.moduleTitle}>Attendance</Text>
+          <Text style={styles.moduleSubtitle}>Roll call & sync</Text>
+        </TouchableOpacity>
+
+        {/* Module 2: CCR */}
+        <TouchableOpacity
+          style={styles.moduleCard}
+          activeOpacity={0.8}
+          onPress={onNavigateToHistory}
+        >
+          <View style={[styles.moduleIconCircle, { backgroundColor: Colors.moduleCCBg }]}>
+            <Ionicons name="bar-chart" size={18} color={Colors.moduleCCIcon} />
+          </View>
+          <Text style={styles.moduleTitle}>CCR</Text>
+          <Text style={styles.moduleSubtitle}>Review records</Text>
+        </TouchableOpacity>
+
+        {/* Module 3: QP Generator */}
+        <View style={styles.moduleCard}>
+          <View style={[styles.moduleIconCircle, { backgroundColor: Colors.moduleQPBg }]}>
+            <Ionicons name="document-text" size={19} color={Colors.moduleQPIcon} />
+          </View>
+          <Text style={styles.moduleTitle}>QP Gen</Text>
+          <Text style={styles.moduleSubtitle}>Question papers</Text>
+        </View>
+      </View>
+
+      {/* 4. Section: Today's classes */}
+      <View style={styles.sectionHeaderWrap}>
+        <Text style={styles.sectionTitle}>Today’s classes</Text>
+      </View>
+
+      <View style={styles.classesList}>
+        {/* Period 1 Row (Accepted) */}
         <TouchableOpacity
           style={styles.periodCard}
           activeOpacity={0.7}
@@ -161,12 +205,12 @@ export const FacultyHomeScreen: React.FC<FacultyHomeScreenProps> = ({
               {p2Asg?.className || 'CSE · Year 1 · A'}
             </Text>
             <Text style={styles.periodSubtitle}>
-              09:20–10:10 · Reason: roll mismatch
+              09:20–10:10 · roll mismatch
             </Text>
           </View>
           <View style={styles.periodRight}>
             <View style={styles.rejectedBadge}>
-              <Text style={styles.rejectedBadgeText}>Rejected · Fix</Text>
+              <Text style={styles.rejectedBadgeText}>Fix now</Text>
             </View>
           </View>
         </TouchableOpacity>
@@ -207,262 +251,246 @@ export const FacultyHomeScreen: React.FC<FacultyHomeScreenProps> = ({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: Colors.background,
   },
   contentContainer: {
-    paddingHorizontal: 14,
-    paddingTop: Platform.OS === 'web' ? 10 : 8,
+    paddingHorizontal: 16,
+    paddingTop: Platform.OS === 'web' ? 14 : 10,
   },
   header: {
-    marginBottom: 10,
+    marginBottom: 14,
   },
   dateText: {
-    fontSize: 11.5,
-    fontWeight: '600',
-    color: '#64748B',
-    marginBottom: 2,
-    letterSpacing: 0.1,
+    fontSize: 12,
+    fontWeight: '500',
+    color: Colors.textMuted,
+    marginBottom: 4,
+    letterSpacing: 0.2,
   },
   greetingTitle: {
-    fontSize: 18.5,
-    fontWeight: '800',
-    color: '#0F172A',
-    lineHeight: 22,
+    fontSize: 24,
+    fontFamily: Typography.fontFamilySerif,
+    fontWeight: '700',
+    color: Colors.text,
+    lineHeight: 28,
     letterSpacing: -0.3,
   },
   facultyName: {
-    fontSize: 18.5,
-    fontWeight: '800',
-    color: '#0F172A',
-    lineHeight: 22,
+    fontSize: 24,
+    fontFamily: Typography.fontFamilySerif,
+    fontWeight: '700',
+    color: Colors.text,
+    lineHeight: 28,
     letterSpacing: -0.3,
   },
 
-  /* Hero Card */
-  heroCard: {
-    backgroundColor: '#1D4ED8', // Vibrant royal blue
-    borderRadius: 14,
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    marginBottom: 10,
-    shadowColor: '#1D4ED8',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.16,
-    shadowRadius: 8,
-    elevation: 3,
+  /* Chalkboard Hero Card */
+  chalkboardFrame: {
+    backgroundColor: Colors.chalkboardWood,
+    borderWidth: 3.5,
+    borderColor: Colors.chalkboardWoodBorder,
+    borderRadius: 16,
+    padding: 3,
+    marginBottom: 18,
+    shadowColor: Colors.shadowColor,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.12,
+    shadowRadius: 10,
+    elevation: 4,
   },
-  heroSubheader: {
-    fontSize: 10.5,
-    fontWeight: '700',
-    color: '#BFDBFE',
-    letterSpacing: 0.4,
-    marginBottom: 2,
-    textTransform: 'uppercase',
-  },
-  heroTitle: {
-    fontSize: 15.5,
-    fontWeight: '800',
-    color: '#FFFFFF',
-    letterSpacing: -0.2,
-    marginBottom: 9,
-  },
-  designationText: {
-    fontSize: 12,
-    color: Colors.textSecondary,
-  },
-  deptText: {
-    fontSize: 11,
-    color: Colors.textMuted,
-    marginTop: 2,
-  },
-  dateAvailabilityRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingTop: 10,
-    borderTopWidth: 1,
-    borderTopColor: Colors.surfaceSubtle,
-  },
-  dateLabel: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: Colors.textSecondary,
-  },
-  ccCard: {
-    backgroundColor: Colors.presentSoft,
+  chalkboardSurface: {
+    backgroundColor: Colors.chalkboardSurface,
     borderRadius: 12,
-    borderWidth: 1,
-    borderColor: Colors.presentBorder,
-    padding: 12,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+  },
+  chalkboardSubheader: {
+    fontFamily: Typography.fontFamilyCursive,
+    fontSize: 19,
+    color: Colors.chalkYellow,
+    marginBottom: 4,
+    letterSpacing: 0.3,
+  },
+  chalkboardTitle: {
+    fontFamily: Typography.fontFamilySerif,
+    fontSize: 22,
+    fontWeight: '700',
+    color: '#FFFFFF',
+    letterSpacing: -0.3,
     marginBottom: 14,
   },
-  ccCardHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  ccIconBox: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: Colors.presentSoft,
+  chalkboardButton: {
+    backgroundColor: Colors.amber,
+    borderRadius: 10,
+    paddingVertical: 10,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 2,
-    elevation: 1,
+    shadowColor: Colors.amberDark,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
+    elevation: 2,
   },
-  heroButtonText: {
-    fontSize: 13,
+  chalkboardButtonText: {
+    fontSize: 14,
     fontWeight: '700',
-    color: '#1D4ED8',
+    color: Colors.ctaText,
     letterSpacing: -0.1,
   },
 
-  /* Timetable Section */
-  timetableSection: {
-    gap: 6,
+  /* Section Header */
+  sectionHeaderWrap: {
+    marginBottom: 10,
+    marginTop: 4,
   },
   sectionTitle: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: '#0F172A',
-    marginBottom: 1,
+    fontFamily: Typography.fontFamilySerif,
+    fontSize: 18,
+    fontWeight: '700',
+    color: Colors.text,
     letterSpacing: -0.2,
+  },
+
+  /* Modules Hub Grid */
+  modulesGrid: {
+    flexDirection: 'row',
+    gap: 10,
+    marginBottom: 18,
+  },
+  moduleCard: {
+    flex: 1,
+    backgroundColor: Colors.surface,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    paddingVertical: 12,
+    paddingHorizontal: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: Colors.shadowColor,
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04,
+    shadowRadius: 3,
+    elevation: 1,
+  },
+  moduleIconCircle: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 8,
+  },
+  moduleTitle: {
+    fontFamily: Typography.fontFamilySerif,
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: Colors.text,
+    marginBottom: 2,
+    textAlign: 'center',
+  },
+  moduleSubtitle: {
+    fontSize: 10,
+    fontWeight: '500',
+    color: Colors.textMuted,
+    textAlign: 'center',
+  },
+
+  /* Classes List */
+  classesList: {
+    gap: 8,
   },
   periodCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 10,
+    backgroundColor: Colors.surface,
+    borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    paddingVertical: 7.5,
-    paddingHorizontal: 12,
-    shadowColor: '#0F172A',
+    borderColor: Colors.border,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    shadowColor: Colors.shadowColor,
     shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.02,
+    shadowOpacity: 0.03,
     shadowRadius: 2,
     elevation: 1,
   },
   periodLeft: {
-    width: 26,
+    width: 32,
   },
   periodId: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '800',
-    color: '#0F172A',
+    color: Colors.text,
   },
   periodMiddle: {
     flex: 1,
-    paddingHorizontal: 5,
+    paddingHorizontal: 6,
   },
   periodClassTitle: {
-    fontSize: 12.5,
+    fontSize: 13.5,
     fontWeight: '700',
-    color: '#0F172A',
-    marginBottom: 1,
+    color: Colors.text,
+    marginBottom: 2,
   },
   periodSubtitle: {
-    fontSize: 10.5,
+    fontSize: 11,
     fontWeight: '500',
-    color: '#64748B',
+    color: Colors.textMuted,
   },
   periodRight: {
     alignItems: 'flex-end',
   },
-  freePeriodTitle: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: Colors.text,
-  },
-  freePeriodDesc: {
-    fontSize: 12,
-    color: Colors.textSecondary,
-    textAlign: 'center',
-    marginTop: 4,
-    lineHeight: 18,
-  },
-  unavailableHeroCard: {
-    backgroundColor: Colors.absentSoft,
+
+  /* Badges */
+  acceptedBadge: {
+    backgroundColor: Colors.acceptedSoft,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
     borderRadius: 14,
-    borderWidth: 1,
-    borderColor: Colors.absentBorder,
-    padding: 20,
-    alignItems: 'center',
-  },
-  unavailIconCircle: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: Colors.absentSoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 10,
-  },
-  unavailTitle: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: Colors.absentDark,
-  },
-  unavailDesc: {
-    fontSize: 12,
-    color: Colors.textSecondary,
-    textAlign: 'center',
-    marginTop: 4,
-    lineHeight: 18,
-  },
-  editAvailBtn: {
-    marginTop: 12,
-    backgroundColor: Colors.absentDark,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 8,
   },
   acceptedBadgeText: {
-    fontSize: 10.5,
+    fontSize: 11,
     fontWeight: '700',
-    color: '#15803D',
+    color: Colors.accepted,
   },
   rejectedBadge: {
-    backgroundColor: '#FEE2E2', // soft crimson
-    paddingHorizontal: 8,
-    paddingVertical: 3,
+    backgroundColor: Colors.rejectedSoft,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
     borderRadius: 14,
   },
   rejectedBadgeText: {
-    fontSize: 10.5,
+    fontSize: 11,
     fontWeight: '700',
-    color: '#B91C1C',
+    color: Colors.rejected,
   },
   notTakenBadge: {
-    backgroundColor: '#F1F5F9', // soft slate
-    paddingHorizontal: 8,
-    paddingVertical: 3,
+    backgroundColor: Colors.notTakenSoft,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
     borderRadius: 14,
   },
   notTakenBadgeText: {
-    fontSize: 10.5,
+    fontSize: 11,
     fontWeight: '700',
-    color: '#475569',
+    color: Colors.notTakenText,
   },
 
   /* Break Card */
   breakCard: {
     borderWidth: 1,
     borderStyle: 'dashed',
-    borderColor: '#CBD5E1',
-    borderRadius: 8,
-    paddingVertical: 5,
+    borderColor: Colors.borderDark,
+    borderRadius: 10,
+    paddingVertical: 7,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: Colors.surfaceSubtle,
   },
   breakText: {
-    fontSize: 11,
+    fontSize: 11.5,
     fontWeight: '600',
-    color: '#64748B',
+    color: Colors.textMuted,
   },
 });
