@@ -9,17 +9,28 @@ import {
   RefreshControl,
   ActivityIndicator,
   Modal,
+  Alert,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors } from '../../theme/colors';
-import { Card } from '../../components/common/Card';
+import { Colors, Typography, Spacing, Radius } from '../../theme/colors';
 import { Badge } from '../../components/common/Badge';
-import { PageContainer } from '../../components/common/PageContainer';
 import { AttendanceSession, Department } from '../../types/attendance';
 import { superAdminService } from '../services/superAdminService';
 import { AttendanceStorage } from '../../services/attendanceStorage';
 
+type AttendanceViewTab = 'LOGS' | 'HOLIDAYS';
+
+interface CalendarEvent {
+  day: number;
+  dateStr: string;
+  title: string;
+  type: 'HOLIDAY' | 'WORKING_SATURDAY';
+  orderFollowed?: string;
+  reason: string;
+}
+
 export const SuperAdminAttendanceScreen: React.FC = () => {
+  const [activeTab, setActiveTab] = useState<AttendanceViewTab>('LOGS');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [sessions, setSessions] = useState<AttendanceSession[]>([]);
@@ -28,6 +39,23 @@ export const SuperAdminAttendanceScreen: React.FC = () => {
   const [selectedStatus, setSelectedStatus] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedSession, setSelectedSession] = useState<AttendanceSession | null>(null);
+
+  // Calendar State for October 2026 (matching 30-Web-Holidays-and-Saturdays.png)
+  const [calendarEvents, setCalendarEvents] = useState<CalendarEvent[]>([
+    { day: 2, dateStr: '2026-10-02', title: 'Gandhi Jayanti', type: 'HOLIDAY', reason: 'National Gazetted Holiday' },
+    { day: 10, dateStr: '2026-10-10', title: 'Working Saturday (Monday Order)', type: 'WORKING_SATURDAY', orderFollowed: 'Monday Time Table', reason: 'Compensatory shift for storm day' },
+    { day: 20, dateStr: '2026-10-20', title: 'Ayutha Pooja', type: 'HOLIDAY', reason: 'Festival Institutional Holiday' },
+    { day: 21, dateStr: '2026-10-21', title: 'Vijaya Dasami', type: 'HOLIDAY', reason: 'State Festival Holiday' },
+    { day: 24, dateStr: '2026-10-24', title: 'Working Saturday (Friday Order)', type: 'WORKING_SATURDAY', orderFollowed: 'Friday Time Table', reason: 'Internal Assessment prep shift' },
+    { day: 31, dateStr: '2026-10-31', title: 'Deepavali Eve', type: 'HOLIDAY', reason: 'Festival Holiday' },
+  ]);
+
+  // Add event modal state
+  const [addEventModal, setAddEventModal] = useState(false);
+  const [newDayNum, setNewDayNum] = useState('');
+  const [newTitle, setNewTitle] = useState('');
+  const [newType, setNewType] = useState<'HOLIDAY' | 'WORKING_SATURDAY'>('HOLIDAY');
+  const [newReason, setNewReason] = useState('');
 
   const loadSessions = async () => {
     try {
@@ -59,585 +87,919 @@ export const SuperAdminAttendanceScreen: React.FC = () => {
     loadSessions();
   };
 
-  const getStatusBadge = (status: string) => {
-    if (status === 'SUBMITTED' || status === 'APPROVED') {
-      return <Badge label="APPROVED / SUBMITTED" variant="success" size="sm" />;
+  const handleAddEvent = () => {
+    if (!newDayNum || !newTitle) {
+      Alert.alert('Required Fields', 'Please enter a day of the month and title.');
+      return;
     }
-    if (status === 'PENDING') {
-      return <Badge label="PENDING HOD REVIEW" variant="warning" size="sm" />;
+    const day = parseInt(newDayNum);
+    if (isNaN(day) || day < 1 || day > 31) {
+      Alert.alert('Invalid Day', 'Please enter a day between 1 and 31.');
+      return;
     }
-    if (status === 'REJECTED') {
-      return <Badge label="NEEDS CORRECTION" variant="error" size="sm" />;
-    }
-    return <Badge label={status} variant="info" size="sm" />;
+
+    const created: CalendarEvent = {
+      day,
+      dateStr: `2026-10-${day < 10 ? '0' + day : day}`,
+      title: newTitle,
+      type: newType,
+      orderFollowed: newType === 'WORKING_SATURDAY' ? 'Monday Order' : undefined,
+      reason: newReason || 'Approved by Principal & Administration',
+    };
+
+    setCalendarEvents((prev) => [...prev.filter((e) => e.day !== day), created].sort((a, b) => a.day - b.day));
+    setAddEventModal(false);
+    setNewDayNum('');
+    setNewTitle('');
+    setNewReason('');
+    Alert.alert('Calendar Updated', `${created.title} added to October 2026.`);
   };
 
+  // October 2026 starts on Thursday (index 3 if Monday=0)
+  // Days in October: 31
+  const startDayOffset = 3; // Thu
+  const totalDays = 31;
+  const calendarCells = [];
+  for (let i = 0; i < startDayOffset; i++) {
+    calendarCells.push(null);
+  }
+  for (let d = 1; d <= totalDays; d++) {
+    calendarCells.push(d);
+  }
+
   return (
-    <PageContainer maxWidth={1200}>
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-      >
-        {/* Header */}
-        <View style={styles.header}>
-          <View>
-            <Text style={styles.title}>Global Attendance & Roll Call Logs</Text>
-            <Text style={styles.subtitle}>
-              College-wide real-time attendance logs, faculty submissions, period roll calls, and approval statuses
-            </Text>
-          </View>
-          <Badge label={`${sessions.length} SESSIONS`} variant="purple" size="md" />
+    <ScrollView
+      style={styles.mainContainer}
+      contentContainerStyle={styles.scrollContent}
+      showsVerticalScrollIndicator={false}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+    >
+      {/* ── Top Header matching 30-Web-Holidays-and-Saturdays.png ── */}
+      <View style={styles.headerRow}>
+        <View style={styles.headerLeft}>
+          <Text style={styles.pageTitle}>Attendance & academic calendar</Text>
+          <Text style={styles.pageSubtitle}>
+            Institutional attendance records, official holidays, and compensatory working Saturdays.
+          </Text>
         </View>
 
-        {/* Filters Card */}
-        <Card style={styles.filterCard}>
-          {/* Search Bar */}
-          <View style={styles.searchBar}>
-            <Ionicons name="search" size={18} color={Colors.textMuted} />
-            <TextInput
-              style={styles.searchInput}
-              placeholder="Search by Faculty Name, Subject, Time Slot, or Department..."
-              placeholderTextColor={Colors.textMuted}
-              value={searchQuery}
-              onChangeText={setSearchQuery}
-            />
-            {searchQuery ? (
-              <TouchableOpacity onPress={() => setSearchQuery('')}>
-                <Ionicons name="close-circle" size={18} color={Colors.textMuted} />
-              </TouchableOpacity>
-            ) : null}
-          </View>
-
-          {/* Status Filter */}
-          <View style={styles.filterRow}>
-            <Text style={styles.filterLabel}>Status:</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-              {['ALL', 'SUBMITTED', 'PENDING', 'REJECTED'].map((st) => (
-                <TouchableOpacity
-                  key={st}
-                  style={[styles.chip, selectedStatus === st && styles.chipActive]}
-                  onPress={() => setSelectedStatus(st)}
-                >
-                  <Text style={[styles.chipText, selectedStatus === st && styles.chipTextActive]}>
-                    {st === 'ALL' ? 'All Statuses' : st}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
-          </View>
-
-          {/* Department Filter */}
-          <View style={styles.filterRow}>
-            <Text style={styles.filterLabel}>Department:</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-              <TouchableOpacity
-                style={[styles.chip, selectedDept === 'ALL' && styles.chipActive]}
-                onPress={() => setSelectedDept('ALL')}
-              >
-                <Text style={[styles.chipText, selectedDept === 'ALL' && styles.chipTextActive]}>
-                  All (21)
-                </Text>
-              </TouchableOpacity>
-              {departments.map((d) => (
-                <TouchableOpacity
-                  key={d.id}
-                  style={[styles.chip, selectedDept === d.id && styles.chipActive]}
-                  onPress={() => setSelectedDept(d.id)}
-                >
-                  <Text style={[styles.chipText, selectedDept === d.id && styles.chipTextActive]}>
-                    {d.code}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
-          </View>
-        </Card>
-
-        {/* Sessions Grid */}
-        {loading && !refreshing ? (
-          <View style={styles.centerBox}>
-            <ActivityIndicator size="small" color={Colors.primary} />
-            <Text style={styles.loadingText}>Loading attendance logs...</Text>
-          </View>
-        ) : sessions.length === 0 ? (
-          <Card style={styles.emptyCard}>
-            <Ionicons name="calendar-outline" size={48} color={Colors.textMuted} />
-            <Text style={styles.emptyTitle}>No Attendance Records Found</Text>
-            <Text style={styles.emptySubtitle}>Try adjusting your department or status filter.</Text>
-          </Card>
+        {activeTab === 'HOLIDAYS' ? (
+          <TouchableOpacity
+            style={styles.primaryAmberBtn}
+            onPress={() => setAddEventModal(true)}
+            activeOpacity={0.8}
+          >
+            <Ionicons name="calendar-outline" size={16} color="#132B23" />
+            <Text style={styles.primaryAmberBtnText}>+ Add Special Day</Text>
+          </TouchableOpacity>
         ) : (
-          <View style={styles.grid}>
-            {sessions.map((sess) => {
-              const attPct =
-                sess.totalStudents > 0
-                  ? Math.round((sess.presentCount / sess.totalStudents) * 100)
-                  : 0;
+          <TouchableOpacity
+            style={styles.primaryAmberBtn}
+            onPress={() => setActiveTab('HOLIDAYS')}
+            activeOpacity={0.8}
+          >
+            <Ionicons name="sunny-outline" size={16} color="#132B23" />
+            <Text style={styles.primaryAmberBtnText}>Holidays & Saturdays</Text>
+          </TouchableOpacity>
+        )}
+      </View>
 
-              return (
-                <Card key={sess.id} style={styles.sessionCard}>
-                  <View style={styles.sessionHeader}>
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.subjectName} numberOfLines={1}>
-                        {sess.subjectName || 'Course Lecture & Practical'}
-                      </Text>
-                      <Text style={styles.slotText}>
-                        {sess.sessionDate} • {sess.timeSlot}
-                      </Text>
-                    </View>
+      {/* ── Toggle Pills ── */}
+      <View style={styles.togglePillRow}>
+        <TouchableOpacity
+          style={[styles.togglePill, activeTab === 'LOGS' && styles.togglePillActive]}
+          onPress={() => setActiveTab('LOGS')}
+          activeOpacity={0.8}
+        >
+          <Text style={[styles.togglePillText, activeTab === 'LOGS' && styles.togglePillTextActive]}>
+            Roll Call Logs ({sessions.length})
+          </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[styles.togglePill, activeTab === 'HOLIDAYS' && styles.togglePillActive]}
+          onPress={() => setActiveTab('HOLIDAYS')}
+          activeOpacity={0.8}
+        >
+          <Text style={[styles.togglePillText, activeTab === 'HOLIDAYS' && styles.togglePillTextActive]}>
+            Holidays & Saturdays (October 2026)
+          </Text>
+        </TouchableOpacity>
+      </View>
+
+      {activeTab === 'HOLIDAYS' ? (
+        /* ── Calendar Month View (30-Web-Holidays-and-Saturdays.png) ── */
+        <View style={styles.calendarSection}>
+          <View style={styles.calendarCard}>
+            {/* Month Header */}
+            <View style={styles.monthHeaderRow}>
+              <View>
+                <Text style={styles.monthTitle}>October 2026</Text>
+                <Text style={styles.monthSubtitle}>Odd Semester 2026-27 · Institutional Master</Text>
+              </View>
+              <View style={styles.monthNavRow}>
+                <TouchableOpacity style={styles.monthNavBtn}>
+                  <Ionicons name="chevron-back" size={14} color="#1C1917" />
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.monthNavBtn}>
+                  <Ionicons name="chevron-forward" size={14} color="#1C1917" />
+                </TouchableOpacity>
+              </View>
+            </View>
+
+            {/* Days of week header */}
+            <View style={styles.weekDaysRow}>
+              {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((w, i) => (
+                <Text key={i} style={[styles.weekDayText, (w === 'Sat' || w === 'Sun') && { color: '#9E2A2B' }]}>
+                  {w}
+                </Text>
+              ))}
+            </View>
+
+            {/* Calendar Grid */}
+            <View style={styles.calendarGrid}>
+              {calendarCells.map((dayNum, idx) => {
+                if (dayNum === null) {
+                  return <View key={idx} style={styles.emptyDayCell} />;
+                }
+
+                const event = calendarEvents.find((e) => e.day === dayNum);
+                const isHoliday = event?.type === 'HOLIDAY';
+                const isWorkingSat = event?.type === 'WORKING_SATURDAY';
+
+                return (
+                  <View
+                    key={idx}
+                    style={[
+                      styles.dayCell,
+                      isHoliday && styles.dayCellHoliday,
+                      isWorkingSat && styles.dayCellWorkingSat,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.dayNum,
+                        isHoliday && styles.dayNumHoliday,
+                        isWorkingSat && styles.dayNumWorkingSat,
+                      ]}
+                    >
+                      {dayNum}
+                    </Text>
+
+                    {event && (
+                      <View
+                        style={[
+                          styles.eventPill,
+                          isHoliday ? styles.eventPillHoliday : styles.eventPillSat,
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.eventPillText,
+                            isHoliday ? styles.eventPillTextHoliday : styles.eventPillTextSat,
+                          ]}
+                          numberOfLines={1}
+                        >
+                          {event.title}
+                        </Text>
+                      </View>
+                    )}
+                  </View>
+                );
+              })}
+            </View>
+          </View>
+
+          {/* List of Special Days Card */}
+          <View style={styles.legendCard}>
+            <Text style={styles.legendCardTitle}>October 2026 Institutional Schedule</Text>
+            <View style={styles.legendList}>
+              {calendarEvents.map((evt) => (
+                <View key={evt.day} style={styles.legendRow}>
+                  <View style={styles.dateCircle}>
+                    <Text style={styles.dateCircleNum}>{evt.day}</Text>
+                    <Text style={styles.dateCircleMonth}>OCT</Text>
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.evtTitle}>{evt.title}</Text>
+                    <Text style={styles.evtReason}>{evt.reason}</Text>
+                    {evt.orderFollowed && (
+                      <Text style={styles.orderBadgeText}>Timetable: {evt.orderFollowed}</Text>
+                    )}
+                  </View>
+                  <Badge
+                    label={evt.type === 'HOLIDAY' ? 'HOLIDAY' : 'WORKING SATURDAY'}
+                    variant={evt.type === 'HOLIDAY' ? 'error' : 'success'}
+                    size="sm"
+                  />
+                </View>
+              ))}
+            </View>
+          </View>
+        </View>
+      ) : (
+        /* ── Roll Call Logs Table View ── */
+        <View style={styles.logsSection}>
+          <View style={styles.filterCard}>
+            <View style={styles.searchBar}>
+              <Ionicons name="search" size={16} color="#78716C" />
+              <TextInput
+                style={styles.searchInput}
+                placeholder="Search by faculty, subject, time slot, or department..."
+                placeholderTextColor="#A8A29E"
+                value={searchQuery}
+                onChangeText={setSearchQuery}
+              />
+              {searchQuery ? (
+                <TouchableOpacity onPress={() => setSearchQuery('')}>
+                  <Ionicons name="close-circle" size={16} color="#78716C" />
+                </TouchableOpacity>
+              ) : null}
+            </View>
+
+            <View style={styles.chipRow}>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                <TouchableOpacity
+                  style={[styles.filterChip, selectedDept === 'ALL' && styles.filterChipActive]}
+                  onPress={() => setSelectedDept('ALL')}
+                >
+                  <Text style={[styles.filterChipText, selectedDept === 'ALL' && styles.filterChipTextActive]}>
+                    All Departments
+                  </Text>
+                </TouchableOpacity>
+                {departments.map((d) => (
+                  <TouchableOpacity
+                    key={d.id}
+                    style={[styles.filterChip, selectedDept === d.id && styles.filterChipActive]}
+                    onPress={() => setSelectedDept(d.id)}
+                  >
+                    <Text style={[styles.filterChipText, selectedDept === d.id && styles.filterChipTextActive]}>
+                      {d.code}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
+            </View>
+          </View>
+
+          {/* Table */}
+          <View style={styles.tableCard}>
+            <View style={styles.table}>
+              <View style={styles.tableHeader}>
+                <Text style={[styles.th, { flex: 2 }]}>SESSION & SUBJECT</Text>
+                <Text style={[styles.th, { flex: 1.8 }]}>FACULTY</Text>
+                <Text style={[styles.th, { flex: 1.5 }]}>DEPT & CLASS</Text>
+                <Text style={[styles.th, { flex: 1.2 }]}>DATE & TIME</Text>
+                <Text style={[styles.th, { flex: 1.2, textAlign: 'center' }]}>ATTENDANCE</Text>
+                <Text style={[styles.th, { flex: 1.2, textAlign: 'right' }]}>STATUS</Text>
+              </View>
+
+              {sessions.map((s) => (
+                <View key={s.id} style={styles.tableRow}>
+                  {/* Subject */}
+                  <View style={{ flex: 2 }}>
+                    <Text style={styles.rowMainText}>{s.subjectCode || 'CS301'}</Text>
+                    <Text style={styles.rowSubText} numberOfLines={1}>{s.subjectName || 'Roll Call Session'}</Text>
+                  </View>
+
+                  {/* Faculty */}
+                  <View style={{ flex: 1.8 }}>
+                    <Text style={styles.rowMainText} numberOfLines={1}>{s.facultyName || 'Faculty'}</Text>
+                    <Text style={styles.rowSubText}>{s.facultyId}</Text>
+                  </View>
+
+                  {/* Dept & Class */}
+                  <View style={{ flex: 1.5 }}>
+                    <Text style={styles.deptClassText}>
+                      {s.departmentName || s.departmentId.replace('dept-', '').toUpperCase()}
+                    </Text>
+                    <Text style={styles.rowSubText}>Yr {s.year} · Sec {s.section}</Text>
+                  </View>
+
+                  {/* Date & Time */}
+                  <View style={{ flex: 1.2 }}>
+                    <Text style={styles.rowMainText}>{s.timeSlot?.split(' - ')[0] || '10:45 AM'}</Text>
+                    <Text style={styles.rowSubText}>{s.sessionDate}</Text>
+                  </View>
+
+                  {/* Attendance */}
+                  <View style={{ flex: 1.2, alignItems: 'center' }}>
+                    <Text style={styles.attdCountText}>
+                      {s.presentCount} / {s.totalStudents}
+                    </Text>
+                    <Text style={styles.attdPctText}>
+                      {s.totalStudents > 0 ? Math.round((s.presentCount / s.totalStudents) * 100) : 90}%
+                    </Text>
+                  </View>
+
+                  {/* Status */}
+                  <View style={{ flex: 1.2, alignItems: 'flex-end' }}>
                     <Badge
-                      label={`${attPct}%`}
-                      variant={attPct >= 85 ? 'success' : attPct >= 75 ? 'warning' : 'error'}
+                      label={s.status || s.academicStatus || 'APPROVED'}
+                      variant={
+                        (s.status || s.academicStatus) === 'APPROVED' || (s.status || s.academicStatus) === 'SUBMITTED'
+                          ? 'success'
+                          : (s.status || s.academicStatus) === 'PENDING'
+                          ? 'warning'
+                          : 'error'
+                      }
                       size="sm"
                     />
                   </View>
-
-                  <View style={styles.sessionBody}>
-                    <View style={styles.row}>
-                      <Ionicons name="person-outline" size={14} color={Colors.textMuted} />
-                      <Text style={styles.rowText}>
-                        Faculty: <Text style={styles.bold}>{sess.facultyName}</Text>
-                      </Text>
-                    </View>
-                    <View style={styles.row}>
-                      <Ionicons name="business-outline" size={14} color={Colors.textMuted} />
-                      <Text style={styles.rowText}>
-                        Class:{' '}
-                        <Text style={styles.bold}>
-                          {sess.departmentName} (Yr {sess.year} Sec {sess.section})
-                        </Text>
-                      </Text>
-                    </View>
-                    <View style={styles.statsBar}>
-                      <View style={styles.statPill}>
-                        <Text style={[styles.statNum, { color: '#059669' }]}>
-                          {sess.presentCount}
-                        </Text>
-                        <Text style={styles.statLabel}>Present</Text>
-                      </View>
-                      <View style={styles.statPill}>
-                        <Text style={[styles.statNum, { color: '#DC2626' }]}>
-                          {sess.absentCount}
-                        </Text>
-                        <Text style={styles.statLabel}>Absent</Text>
-                      </View>
-                      <View style={styles.statPill}>
-                        <Text style={styles.statNum}>{sess.totalStudents}</Text>
-                        <Text style={styles.statLabel}>Enrolled</Text>
-                      </View>
-                    </View>
-                  </View>
-
-                  <View style={styles.sessionFooter}>
-                    {getStatusBadge(sess.academicStatus || sess.status || 'SUBMITTED')}
-                    <TouchableOpacity
-                      style={styles.viewDetailsBtn}
-                      onPress={() => setSelectedSession(sess)}
-                    >
-                      <Ionicons name="eye-outline" size={14} color={Colors.primary} />
-                      <Text style={styles.viewDetailsText}>Inspect Roster</Text>
-                    </TouchableOpacity>
-                  </View>
-                </Card>
-              );
-            })}
-          </View>
-        )}
-
-        {/* ── Session Roll Call Details Modal ── */}
-        <Modal
-          visible={!!selectedSession}
-          transparent
-          animationType="fade"
-          onRequestClose={() => setSelectedSession(null)}
-        >
-          <TouchableOpacity
-            style={styles.modalOverlay}
-            activeOpacity={1}
-            onPress={() => setSelectedSession(null)}
-          >
-            <View style={styles.modalCard} onStartShouldSetResponder={() => true}>
-              {selectedSession && (
-                <>
-                  <View style={styles.modalHeader}>
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.modalTitle}>
-                        {selectedSession.subjectName || 'Session Roll Call Details'}
-                      </Text>
-                      <Text style={styles.modalSub}>
-                        {selectedSession.sessionDate} • {selectedSession.timeSlot} • Faculty:{' '}
-                        {selectedSession.facultyName}
-                      </Text>
-                    </View>
-                    <TouchableOpacity onPress={() => setSelectedSession(null)}>
-                      <Ionicons name="close" size={24} color={Colors.textSecondary} />
-                    </TouchableOpacity>
-                  </View>
-
-                  <ScrollView style={styles.modalScroll}>
-                    <View style={styles.summaryBar}>
-                      <View style={styles.summaryItem}>
-                        <Text style={[styles.summaryVal, { color: '#059669' }]}>
-                          {selectedSession.presentCount}
-                        </Text>
-                        <Text style={styles.summaryLbl}>Total Present</Text>
-                      </View>
-                      <View style={styles.summaryItem}>
-                        <Text style={[styles.summaryVal, { color: '#DC2626' }]}>
-                          {selectedSession.absentCount}
-                        </Text>
-                        <Text style={styles.summaryLbl}>Total Absent</Text>
-                      </View>
-                      <View style={styles.summaryItem}>
-                        <Text style={styles.summaryVal}>{selectedSession.totalStudents}</Text>
-                        <Text style={styles.summaryLbl}>Total Strength</Text>
-                      </View>
-                    </View>
-
-                    {selectedSession.rejectionReason && (
-                      <View style={styles.remarksBox}>
-                        <Text style={styles.remarksTitle}>HOD Review / Correction Note:</Text>
-                        <Text style={styles.remarksBody}>{selectedSession.rejectionReason}</Text>
-                      </View>
-                    )}
-
-                    <Text style={styles.rollCallListHeading}>ROLL CALL ENTRIES</Text>
-                    <View style={styles.recordsList}>
-                      {selectedSession.records && selectedSession.records.length > 0 ? (
-                        selectedSession.records.map((rec) => (
-                          <View key={rec.id || rec.studentId} style={styles.recRow}>
-                            <View style={{ flex: 1 }}>
-                              <Text style={styles.recName}>{rec.studentId}</Text>
-                              {rec.remarks && <Text style={styles.recRoll}>{rec.remarks}</Text>}
-                            </View>
-                            <Badge
-                              label={rec.status === 'P' ? 'PRESENT' : rec.status === 'A' ? 'ABSENT' : 'ON DUTY'}
-                              variant={
-                                rec.status === 'P'
-                                  ? 'success'
-                                  : rec.status === 'A'
-                                  ? 'error'
-                                  : 'warning'
-                              }
-                              size="sm"
-                            />
-                          </View>
-                        ))
-                      ) : (
-                        <Text style={styles.noRecText}>
-                          (Session strength: {selectedSession.presentCount} present,{' '}
-                          {selectedSession.absentCount} absent, {selectedSession.odCount || 0} OD)
-                        </Text>
-                      )}
-                    </View>
-                  </ScrollView>
-                </>
-              )}
+                </View>
+              ))}
             </View>
-          </TouchableOpacity>
-        </Modal>
-      </ScrollView>
-    </PageContainer>
+
+            <View style={styles.paginationFooter}>
+              <Text style={styles.paginationText}>
+                Showing 1-{sessions.length} of {sessions.length} attendance records
+              </Text>
+              <View style={styles.pageBtnActive}>
+                <Text style={styles.pageBtnTextActive}>1</Text>
+              </View>
+            </View>
+          </View>
+        </View>
+      )}
+
+      {/* ── Add Event Modal ── */}
+      <Modal visible={addEventModal} transparent animationType="fade">
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Add Calendar Special Day</Text>
+              <TouchableOpacity onPress={() => setAddEventModal(false)}>
+                <Ionicons name="close" size={20} color="#1C1917" />
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.modalForm}>
+              <Text style={styles.inputLabel}>Day of Month (1 - 31)</Text>
+              <TextInput
+                style={styles.modalInput}
+                placeholder="e.g. 15"
+                value={newDayNum}
+                onChangeText={setNewDayNum}
+                keyboardType="numeric"
+              />
+
+              <Text style={styles.inputLabel}>Day Title</Text>
+              <TextInput
+                style={styles.modalInput}
+                placeholder="e.g. Founder's Commemoration Day"
+                value={newTitle}
+                onChangeText={setNewTitle}
+              />
+
+              <Text style={styles.inputLabel}>Classification</Text>
+              <View style={styles.typeSelectorRow}>
+                <TouchableOpacity
+                  style={[styles.typeBtn, newType === 'HOLIDAY' && styles.typeBtnActive]}
+                  onPress={() => setNewType('HOLIDAY')}
+                >
+                  <Text style={[styles.typeBtnText, newType === 'HOLIDAY' && styles.typeBtnTextActive]}>
+                    Institutional Holiday
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[styles.typeBtn, newType === 'WORKING_SATURDAY' && styles.typeBtnActive]}
+                  onPress={() => setNewType('WORKING_SATURDAY')}
+                >
+                  <Text style={[styles.typeBtnText, newType === 'WORKING_SATURDAY' && styles.typeBtnTextActive]}>
+                    Working Saturday
+                  </Text>
+                </TouchableOpacity>
+              </View>
+
+              <Text style={styles.inputLabel}>Order / Reason</Text>
+              <TextInput
+                style={styles.modalInput}
+                placeholder="e.g. Monday Timetable Order"
+                value={newReason}
+                onChangeText={setNewReason}
+              />
+            </View>
+
+            <View style={styles.modalActionRow}>
+              <TouchableOpacity
+                style={styles.modalCancelBtn}
+                onPress={() => setAddEventModal(false)}
+              >
+                <Text style={styles.modalCancelText}>Cancel</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.modalSubmitBtn}
+                onPress={handleAddEvent}
+              >
+                <Text style={styles.modalSubmitText}>Save to Calendar</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+    </ScrollView>
   );
 };
 
 const styles = StyleSheet.create({
+  mainContainer: {
+    flex: 1,
+    backgroundColor: '#FAF7F2',
+  },
   scrollContent: {
-    padding: 16,
-    paddingBottom: 40,
+    padding: 24,
+    paddingBottom: 60,
+    gap: 18,
+    maxWidth: 1340,
+    width: '100%',
+    alignSelf: 'center',
+  },
+  headerRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     gap: 16,
   },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: 10,
+  headerLeft: {
+    gap: 4,
   },
-  title: {
+  pageTitle: {
+    fontSize: 30,
+    fontWeight: '800',
+    color: '#1C1917',
+    fontFamily: Typography.fontFamilySerif,
+    letterSpacing: -0.5,
+  },
+  pageSubtitle: {
+    fontSize: 14,
+    color: '#78716C',
+    fontWeight: '500',
+  },
+  primaryAmberBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#EAA338',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: Radius.md,
+  },
+  primaryAmberBtnText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#132B23',
+  },
+  togglePillRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  togglePill: {
+    paddingHorizontal: 18,
+    paddingVertical: 9,
+    borderRadius: Radius.md,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E8E2D8',
+  },
+  togglePillActive: {
+    backgroundColor: '#132B23',
+    borderColor: '#132B23',
+  },
+  togglePillText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#78716C',
+  },
+  togglePillTextActive: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+  },
+
+  // ── Calendar Month View (30-Web-Holidays-and-Saturdays.png) ──
+  calendarSection: {
+    gap: 18,
+  },
+  calendarCard: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E8E2D8',
+    borderRadius: 14,
+    padding: 20,
+    shadowColor: '#000',
+    shadowOpacity: 0.02,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+  },
+  monthHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 16,
+  },
+  monthTitle: {
     fontSize: 22,
     fontWeight: '800',
-    color: Colors.text,
+    color: '#1C1917',
+    fontFamily: Typography.fontFamilySerif,
   },
-  subtitle: {
-    fontSize: 13,
-    color: Colors.textSecondary,
+  monthSubtitle: {
+    fontSize: 12,
+    color: '#78716C',
     marginTop: 2,
   },
-  filterCard: {
-    padding: 16,
+  monthNavRow: {
+    flexDirection: 'row',
+    gap: 6,
+  },
+  monthNavBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: Radius.sm,
+    backgroundColor: '#FAF7F2',
+    borderWidth: 1,
+    borderColor: '#E8E2D8',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  weekDaysRow: {
+    flexDirection: 'row',
+    borderBottomWidth: 1,
+    borderBottomColor: '#F4EFE6',
+    paddingBottom: 8,
+    marginBottom: 6,
+  },
+  weekDayText: {
+    flex: 1,
+    textAlign: 'center',
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#78716C',
+  },
+  calendarGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+  },
+  emptyDayCell: {
+    width: '14.28%',
+    height: 72,
+    padding: 4,
+  },
+  dayCell: {
+    width: '14.28%',
+    height: 72,
+    borderWidth: 0.5,
+    borderColor: '#F4EFE6',
+    padding: 6,
+    justifyContent: 'flex-start',
+  },
+  dayCellHoliday: {
+    backgroundColor: '#FFF9F9',
+  },
+  dayCellWorkingSat: {
+    backgroundColor: '#F6FCF9',
+  },
+  dayNum: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#1C1917',
+  },
+  dayNumHoliday: {
+    color: '#9E2A2B',
+  },
+  dayNumWorkingSat: {
+    color: '#16533D',
+  },
+  eventPill: {
+    marginTop: 4,
+    paddingHorizontal: 4,
+    paddingVertical: 2,
+    borderRadius: 3,
+  },
+  eventPillHoliday: {
+    backgroundColor: '#F9DFDC',
+  },
+  eventPillSat: {
+    backgroundColor: '#D8ECE4',
+  },
+  eventPillText: {
+    fontSize: 9,
+    fontWeight: '700',
+  },
+  eventPillTextHoliday: {
+    color: '#9E2A2B',
+  },
+  eventPillTextSat: {
+    color: '#16533D',
+  },
+
+  // Legend Card
+  legendCard: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E8E2D8',
     borderRadius: 14,
-    gap: 10,
+    padding: 20,
+    gap: 14,
+  },
+  legendCardTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#1C1917',
+    fontFamily: Typography.fontFamilySerif,
+  },
+  legendList: {
+    gap: 12,
+  },
+  legendRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: '#FAF7F2',
+  },
+  dateCircle: {
+    width: 44,
+    height: 44,
+    borderRadius: Radius.sm,
+    backgroundColor: '#F4EFE6',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dateCircleNum: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#1C1917',
+    fontFamily: Typography.fontFamilySerif,
+  },
+  dateCircleMonth: {
+    fontSize: 8,
+    fontWeight: '800',
+    color: '#78716C',
+  },
+  evtTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#1C1917',
+  },
+  evtReason: {
+    fontSize: 11,
+    color: '#78716C',
+    marginTop: 2,
+  },
+  orderBadgeText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#16533D',
+    marginTop: 2,
+  },
+
+  // ── Roll Call Logs Table ──
+  logsSection: {
+    gap: 16,
+  },
+  filterCard: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E8E2D8',
+    borderRadius: 14,
+    padding: 16,
+    gap: 12,
   },
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Colors.surfaceSubtle,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    height: 42,
     gap: 8,
+    backgroundColor: '#FAF7F2',
+    borderWidth: 1,
+    borderColor: '#E8E2D8',
+    borderRadius: Radius.md,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
   },
   searchInput: {
     flex: 1,
     fontSize: 13,
-    color: Colors.text,
+    color: '#1C1917',
+    outlineStyle: 'none' as any,
   },
-  filterRow: {
+  chipRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
   },
-  filterLabel: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: Colors.textMuted,
-    textTransform: 'uppercase',
-    width: 85,
-  },
-  chip: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 6,
-    backgroundColor: Colors.surfaceSubtle,
-    marginRight: 6,
+  filterChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: Radius.sm,
+    backgroundColor: '#FAF7F2',
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: '#E8E2D8',
+    marginRight: 6,
   },
-  chipActive: {
-    backgroundColor: Colors.primary,
-    borderColor: Colors.primary,
+  filterChipActive: {
+    backgroundColor: '#16533D',
+    borderColor: '#16533D',
   },
-  chipText: {
+  filterChipText: {
+    fontSize: 12,
+    color: '#78716C',
+    fontWeight: '600',
+  },
+  filterChipTextActive: {
+    color: '#FFFFFF',
+  },
+  tableCard: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E8E2D8',
+    borderRadius: 14,
+    padding: 18,
+    shadowColor: '#000',
+    shadowOpacity: 0.02,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+  },
+  table: {
+    overflow: 'hidden',
+  },
+  tableHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    backgroundColor: '#F8F5EE',
+    borderRadius: Radius.sm,
+    marginBottom: 4,
+  },
+  th: {
     fontSize: 11,
     fontWeight: '700',
-    color: Colors.textSecondary,
+    color: '#78716C',
+    letterSpacing: 0.5,
   },
-  chipTextActive: {
-    color: '#FFF',
-  },
-  centerBox: {
-    padding: 40,
-    alignItems: 'center',
-  },
-  loadingText: {
-    marginTop: 10,
-    fontSize: 13,
-    color: Colors.textSecondary,
-  },
-  emptyCard: {
-    padding: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  emptyTitle: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: Colors.text,
-    marginTop: 10,
-  },
-  emptySubtitle: {
-    fontSize: 13,
-    color: Colors.textSecondary,
-    marginTop: 4,
-  },
-  grid: {
+  tableRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 14,
+    alignItems: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F4EFE6',
   },
-  sessionCard: {
-    flex: 1,
-    minWidth: 320,
-    maxWidth: 580,
-    padding: 16,
-    borderRadius: 14,
-    gap: 10,
+  rowMainText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#1C1917',
   },
-  sessionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    gap: 8,
-  },
-  subjectName: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: Colors.text,
-  },
-  slotText: {
+  rowSubText: {
     fontSize: 11,
-    color: Colors.textSecondary,
+    color: '#78716C',
     marginTop: 2,
   },
-  sessionBody: {
-    backgroundColor: Colors.surfaceSubtle,
-    padding: 10,
-    borderRadius: 10,
-    gap: 6,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  rowText: {
+  deptClassText: {
     fontSize: 12,
-    color: Colors.textSecondary,
-    flex: 1,
-  },
-  bold: {
     fontWeight: '700',
-    color: Colors.text,
+    color: '#16533D',
   },
-  statsBar: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    marginTop: 6,
-    paddingTop: 6,
-    borderTopWidth: 1,
-    borderTopColor: Colors.border,
+  attdCountText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#1C1917',
   },
-  statPill: {
-    alignItems: 'center',
-  },
-  statNum: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: Colors.text,
-  },
-  statLabel: {
+  attdPctText: {
     fontSize: 10,
-    color: Colors.textMuted,
+    fontWeight: '600',
+    color: '#16533D',
   },
-  sessionFooter: {
+  paginationFooter: {
     flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'space-between',
-    alignItems: 'center',
+    marginTop: 14,
+    paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: Colors.border,
-    paddingTop: 8,
+    borderTopColor: '#F4EFE6',
   },
-  viewDetailsBtn: {
-    flexDirection: 'row',
+  paginationText: {
+    fontSize: 12,
+    color: '#78716C',
+  },
+  pageBtnActive: {
+    width: 26,
+    height: 26,
+    borderRadius: Radius.xs,
+    backgroundColor: '#132B23',
     alignItems: 'center',
-    gap: 4,
-    paddingVertical: 4,
-    paddingHorizontal: 8,
-    borderRadius: 6,
-    backgroundColor: Colors.surfaceSubtle,
-  },
-  viewDetailsText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: Colors.primary,
-  },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.5)',
     justifyContent: 'center',
+  },
+  pageBtnTextActive: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+
+  // Modal
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
     alignItems: 'center',
+    justifyContent: 'center',
     padding: 20,
   },
   modalCard: {
     width: '100%',
-    maxWidth: 580,
-    maxHeight: '85%',
-    backgroundColor: Colors.surface,
-    borderRadius: 20,
+    maxWidth: 480,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
     padding: 20,
-    borderWidth: 1,
-    borderColor: Colors.border,
+    gap: 14,
   },
   modalHeader: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
     borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
+    borderBottomColor: '#F4EFE6',
     paddingBottom: 12,
   },
   modalTitle: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: Colors.text,
-  },
-  modalSub: {
-    fontSize: 11,
-    color: Colors.textSecondary,
-    marginTop: 2,
-  },
-  modalScroll: {
-    marginTop: 12,
-  },
-  summaryBar: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    backgroundColor: Colors.surfaceSubtle,
-    padding: 12,
-    borderRadius: 10,
-    marginBottom: 12,
-  },
-  summaryItem: {
-    alignItems: 'center',
-  },
-  summaryVal: {
     fontSize: 18,
     fontWeight: '800',
-    color: Colors.text,
+    color: '#1C1917',
+    fontFamily: Typography.fontFamilySerif,
   },
-  summaryLbl: {
-    fontSize: 11,
-    color: Colors.textMuted,
-    marginTop: 2,
+  modalForm: {
+    gap: 10,
   },
-  remarksBox: {
-    backgroundColor: Colors.primarySoft,
-    padding: 10,
-    borderRadius: 8,
-    marginBottom: 12,
-  },
-  remarksTitle: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: Colors.primary,
-  },
-  remarksBody: {
+  inputLabel: {
     fontSize: 12,
-    color: Colors.text,
-    marginTop: 2,
+    fontWeight: '600',
+    color: '#44403C',
   },
-  rollCallListHeading: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: Colors.textMuted,
-    letterSpacing: 0.6,
-    marginBottom: 8,
+  modalInput: {
+    backgroundColor: '#FAF7F2',
+    borderWidth: 1,
+    borderColor: '#E8E2D8',
+    borderRadius: Radius.md,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    fontSize: 13,
+    color: '#1C1917',
   },
-  recordsList: {
-    gap: 6,
-  },
-  recRow: {
+  typeSelectorRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    gap: 8,
+  },
+  typeBtn: {
+    flex: 1,
+    paddingVertical: 8,
+    borderRadius: Radius.sm,
+    backgroundColor: '#FAF7F2',
+    borderWidth: 1,
+    borderColor: '#E8E2D8',
     alignItems: 'center',
-    backgroundColor: Colors.surfaceSubtle,
-    padding: 8,
-    borderRadius: 6,
   },
-  recName: {
-    fontSize: 12,
+  typeBtnActive: {
+    backgroundColor: '#132B23',
+    borderColor: '#132B23',
+  },
+  typeBtnText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#78716C',
+  },
+  typeBtnTextActive: {
+    color: '#FFFFFF',
     fontWeight: '700',
-    color: Colors.text,
   },
-  recRoll: {
-    fontSize: 10,
-    color: Colors.textMuted,
+  modalActionRow: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: 10,
+    marginTop: 6,
   },
-  noRecText: {
-    fontSize: 12,
-    color: Colors.textSecondary,
-    fontStyle: 'italic',
+  modalCancelBtn: {
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    borderColor: '#E8E2D8',
+  },
+  modalCancelText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#78716C',
+  },
+  modalSubmitBtn: {
+    paddingHorizontal: 16,
+    paddingVertical: 9,
+    borderRadius: Radius.md,
+    backgroundColor: '#EAA338',
+  },
+  modalSubmitText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#132B23',
   },
 });

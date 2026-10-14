@@ -30,8 +30,11 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
   const isCC = isActiveClassCoordinator(currentUser);
   const isPrincipal = currentUser?.role === 'PRINCIPAL';
 
+  const isSuperAdmin = currentUser?.role === 'SUPERADMIN';
+
   const getRoleLabel = () => {
     if (!currentUser) return '';
+    if (isSuperAdmin) return 'Super Administrator';
     if (isPrincipal) return 'Principal (Read-Only)';
     if (currentUser.role === 'HOD') return 'Head of Department';
     if (isCC) return `Class Coordinator (${currentUser.ccClassId})`;
@@ -44,39 +47,45 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
         .replace('Prof. ', '')
         .slice(0, 2)
         .toUpperCase()
-    : 'U';
+    : isSuperAdmin ? 'SA' : 'U';
 
   return (
-    <View style={styles.sidebar}>
+    <View style={[styles.sidebar, isSuperAdmin && styles.sidebarAdmin]}>
       {/* Brand Header */}
-      <View style={styles.brand}>
-        <View style={styles.logoBox}>
-          <Ionicons name="school" size={18} color={Colors.primary} />
+      <View style={[styles.brand, isSuperAdmin && styles.brandAdmin]}>
+        <View style={[styles.logoBox, isSuperAdmin && styles.logoBoxAdmin]}>
+          <Ionicons
+            name={isSuperAdmin ? 'shield-checkmark' : 'school'}
+            size={18}
+            color={isSuperAdmin ? '#132B23' : Colors.primary}
+          />
         </View>
         <View>
-          <Text style={styles.brandTitle}>CAMPUS ERP</Text>
-          <Text style={styles.brandSubtitle}>Academic Portal</Text>
+          <Text style={[styles.brandTitle, isSuperAdmin && styles.brandTitleAdmin]}>CAMPUS ERP</Text>
+          <Text style={[styles.brandSubtitle, isSuperAdmin && styles.brandSubtitleAdmin]}>
+            {isSuperAdmin ? 'Admin Portal' : 'Academic Portal'}
+          </Text>
         </View>
       </View>
 
       {/* User Identity Card */}
       <TouchableOpacity
-        style={styles.userCard}
+        style={[styles.userCard, isSuperAdmin && styles.userCardAdmin]}
         onPress={onOpenProfileMenu}
         activeOpacity={0.8}
       >
-        <View style={styles.userAvatar}>
-          <Text style={styles.userInitials}>{initials}</Text>
+        <View style={[styles.userAvatar, isSuperAdmin && styles.userAvatarAdmin]}>
+          <Text style={[styles.userInitials, isSuperAdmin && styles.userInitialsAdmin]}>{initials}</Text>
         </View>
         <View style={styles.userInfo}>
-          <Text style={styles.userName} numberOfLines={1}>
-            {currentUser?.fullName}
+          <Text style={[styles.userName, isSuperAdmin && styles.userNameAdmin]} numberOfLines={1}>
+            {currentUser?.fullName || (isSuperAdmin ? 'Super Administrator' : 'Staff Member')}
           </Text>
-          <Text style={styles.userRoleText} numberOfLines={1}>
+          <Text style={[styles.userRoleText, isSuperAdmin && styles.userRoleTextAdmin]} numberOfLines={1}>
             {getRoleLabel()}
           </Text>
         </View>
-        <Ionicons name="ellipsis-vertical" size={14} color={Colors.textMuted} />
+        <Ionicons name="ellipsis-vertical" size={14} color={isSuperAdmin ? '#8EA89F' : Colors.textMuted} />
       </TouchableOpacity>
 
       {/* CC Active Assignment indicator */}
@@ -101,7 +110,9 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
 
       {/* Navigation Items */}
       <ScrollView style={styles.navScroll} showsVerticalScrollIndicator={false}>
-        <Text style={styles.sectionHeader}>NAVIGATION</Text>
+        <Text style={[styles.sectionHeader, isSuperAdmin && styles.sectionHeaderAdmin]}>
+          {isSuperAdmin ? 'MAIN' : 'NAVIGATION'}
+        </Text>
         {navItems.map((item) => {
           const isActive = activeScreen === item.id;
           const icon = isActive ? item.activeIconName : item.iconName;
@@ -109,22 +120,44 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
           return (
             <TouchableOpacity
               key={item.id}
-              style={[styles.navItem, isActive && styles.navItemActive]}
+              style={[
+                styles.navItem,
+                isActive && (isSuperAdmin ? styles.navItemAdminActive : styles.navItemActive),
+              ]}
               onPress={() => onSelectScreen(item.id)}
               activeOpacity={0.75}
             >
               {/* Active accent bar */}
-              {isActive && <View style={styles.activeBar} />}
+              {isActive && (
+                <View
+                  style={[
+                    styles.activeBar,
+                    isSuperAdmin && { backgroundColor: Colors.amber },
+                  ]}
+                />
+              )}
 
               <View style={styles.navItemLeft}>
                 <Ionicons
                   name={icon as any}
                   size={17}
-                  color={isActive ? Colors.primary : Colors.textMuted}
+                  color={
+                    isActive
+                      ? isSuperAdmin
+                        ? Colors.amber
+                        : Colors.primary
+                      : isSuperAdmin
+                      ? '#9EB5AC'
+                      : Colors.textMuted
+                  }
                   style={styles.navIcon}
                 />
                 <Text
-                  style={[styles.navLabel, isActive && styles.navLabelActive]}
+                  style={[
+                    styles.navLabel,
+                    isSuperAdmin && styles.navLabelAdmin,
+                    isActive && (isSuperAdmin ? styles.navLabelAdminActive : styles.navLabelActive),
+                  ]}
                   numberOfLines={1}
                 >
                   {item.label}
@@ -146,23 +179,29 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
       </ScrollView>
 
       {/* Footer Actions */}
-      <View style={styles.footer}>
+      <View style={[styles.footer, isSuperAdmin && styles.footerAdmin]}>
         <TouchableOpacity
-          style={styles.footerBtn}
+          style={[styles.footerBtn, isSuperAdmin && styles.footerBtnAdmin]}
           onPress={onOpenProfileMenu}
           activeOpacity={0.75}
         >
-          <Ionicons name="swap-horizontal" size={15} color={Colors.primary} />
-          <Text style={styles.footerBtnText}>Switch Role / Account</Text>
+          <Ionicons
+            name="swap-horizontal"
+            size={15}
+            color={isSuperAdmin ? '#EAA338' : Colors.primary}
+          />
+          <Text style={[styles.footerBtnText, isSuperAdmin && styles.footerBtnTextAdmin]}>
+            Switch Role / Account
+          </Text>
         </TouchableOpacity>
 
         <TouchableOpacity
-          style={styles.logoutBtn}
+          style={[styles.logoutBtn, isSuperAdmin && styles.logoutBtnAdmin]}
           onPress={async () => await logout()}
           activeOpacity={0.75}
         >
-          <Ionicons name="log-out-outline" size={15} color={Colors.absent} />
-          <Text style={styles.logoutBtnText}>Sign Out</Text>
+          <Ionicons name="log-out-outline" size={15} color={isSuperAdmin ? '#FCA5A5' : Colors.absent} />
+          <Text style={[styles.logoutBtnText, isSuperAdmin && styles.logoutBtnTextAdmin]}>Sign Out</Text>
         </TouchableOpacity>
       </View>
     </View>
@@ -376,5 +415,77 @@ const styles = StyleSheet.create({
     fontSize: Typography.sm,
     fontWeight: Typography.semibold,
     color: Colors.absent,
+  },
+  // ── SuperAdmin Dark Pine Green Theme (UI design/Admin) ──
+  sidebarAdmin: {
+    backgroundColor: '#132B23',
+    borderRightColor: '#1A382E',
+  },
+  brandAdmin: {
+    borderBottomColor: '#1A382E',
+  },
+  logoBoxAdmin: {
+    backgroundColor: '#EAA338',
+    borderColor: '#F3B556',
+    borderRadius: Radius.sm,
+  },
+  brandTitleAdmin: {
+    color: '#FFFFFF',
+    fontFamily: Typography.fontFamilySerif,
+    letterSpacing: 0.5,
+  },
+  brandSubtitleAdmin: {
+    color: '#8EA89F',
+  },
+  userCardAdmin: {
+    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+    borderColor: 'rgba(255, 255, 255, 0.1)',
+  },
+  userAvatarAdmin: {
+    backgroundColor: '#EAA338',
+    borderColor: '#F3B556',
+  },
+  userInitialsAdmin: {
+    color: '#132B23',
+    fontWeight: Typography.bold,
+  },
+  userNameAdmin: {
+    color: '#FFFFFF',
+  },
+  userRoleTextAdmin: {
+    color: '#8EA89F',
+  },
+  sectionHeaderAdmin: {
+    color: '#658679',
+    letterSpacing: 1.5,
+  },
+  navItemAdminActive: {
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    borderWidth: 1,
+    borderColor: 'rgba(234, 163, 56, 0.25)',
+  },
+  navLabelAdmin: {
+    color: '#9EB5AC',
+  },
+  navLabelAdminActive: {
+    color: '#EAA338',
+    fontWeight: Typography.bold,
+  },
+  footerAdmin: {
+    borderTopColor: '#1A382E',
+  },
+  footerBtnAdmin: {
+    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    borderColor: 'rgba(255, 255, 255, 0.12)',
+  },
+  footerBtnTextAdmin: {
+    color: '#EAA338',
+  },
+  logoutBtnAdmin: {
+    backgroundColor: 'rgba(158, 42, 43, 0.25)',
+    borderColor: 'rgba(158, 42, 43, 0.45)',
+  },
+  logoutBtnTextAdmin: {
+    color: '#FCA5A5',
   },
 });

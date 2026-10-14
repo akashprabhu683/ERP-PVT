@@ -16,7 +16,7 @@ export interface AuthContext {
   staffId: string;
   fullName: string;
   email: string;
-  role: 'PRINCIPAL' | 'HOD' | 'FACULTY';
+  role: 'SUPERADMIN' | 'PRINCIPAL' | 'HOD' | 'FACULTY';
   homeDepartmentId?: string;
   isCC: boolean;
   ccClassId?: string;
@@ -96,12 +96,13 @@ export const authenticateToken = async (
       return;
     }
 
+    const isSuperAdmin = staff.staffId === 'SUPER001' || staff.email === 'superadmin@college.edu';
     request.user = {
       id: staff.id,
       staffId: staff.staffId,
       fullName: staff.fullName,
       email: staff.email,
-      role: staff.systemRole,
+      role: isSuperAdmin ? 'SUPERADMIN' : staff.systemRole,
       homeDepartmentId: staff.homeDepartmentId,
       isCC: staff.isCC,
       ccClassId: staff.ccClassId,

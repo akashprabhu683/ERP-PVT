@@ -10,49 +10,150 @@ import {
   RefreshControl,
   ActivityIndicator,
   Alert,
+  useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors } from '../../theme/colors';
-import { Card } from '../../components/common/Card';
+import { Colors, Typography, Spacing, Radius } from '../../theme/colors';
 import { Badge } from '../../components/common/Badge';
-import { Button } from '../../components/common/Button';
-import { PageContainer } from '../../components/common/PageContainer';
-import { User, UserRole } from '../../types/auth';
-import { Department } from '../../types/attendance';
+import { User } from '../../types/auth';
+import { Department, Student, AcademicYear } from '../../types/attendance';
 import { superAdminService } from '../services/superAdminService';
 import { mockAuthService } from '../../services/mock/mockAuthService';
 import { AttendanceStorage } from '../../services/attendanceStorage';
 import { useAuth } from '../../context/AuthContext';
 
-type StaffTab = 'ALL' | 'PRINCIPAL' | 'HOD' | 'CC' | 'FACULTY' | 'PENDING' | 'REJECTED';
+type MainTab = 'STUDENTS' | 'FACULTY';
+type StaffRoleTab = 'ALL' | 'PRINCIPAL' | 'HOD' | 'CC' | 'FACULTY' | 'PENDING' | 'REJECTED';
 
 export const SuperAdminStaffScreen: React.FC = () => {
+  const { width } = useWindowDimensions();
+  const isDesktop = width >= 1024;
   const { switchUser } = useAuth();
+
+  const [mainTab, setMainTab] = useState<MainTab>('STUDENTS');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+
+  // Faculty State
   const [staffList, setStaffList] = useState<User[]>([]);
+  const [staffRoleTab, setStaffRoleTab] = useState<StaffRoleTab>('ALL');
+  const [selectedUser, setSelectedUser] = useState<User | null>(null);
+
+  // Student State
+  const [studentList, setStudentList] = useState<Student[]>([]);
+  const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
+  const [selectedYear, setSelectedYear] = useState<number | 'ALL'>('ALL');
+
+  // Shared Filters
   const [departments, setDepartments] = useState<Department[]>([]);
-  const [activeTab, setActiveTab] = useState<StaffTab>('ALL');
   const [selectedDept, setSelectedDept] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedUser, setSelectedUser] = useState<User | null>(null);
   const [actionLoading, setActionLoading] = useState(false);
 
-  const loadStaff = async () => {
+  // Add Item Modal
+  const [addModalVisible, setAddModalVisible] = useState(false);
+  const [newStudentName, setNewStudentName] = useState('');
+  const [newStudentRegNo, setNewStudentRegNo] = useState('');
+  const [newStudentEmail, setNewStudentEmail] = useState('');
+  const [newStudentDept, setNewStudentDept] = useState('dept-cse');
+  const [newStudentYear, setNewStudentYear] = useState('3');
+  const [newStudentSec, setNewStudentSec] = useState('A');
+
+  const loadData = async () => {
     try {
       setLoading(true);
-      const [users, depts] = await Promise.all([
-        superAdminService.getAllStaff({
-          role: activeTab,
+      const [depts] = await Promise.all([AttendanceStorage.getDepartments()]);
+      setDepartments(depts);
+
+      if (mainTab === 'FACULTY') {
+        const users = await superAdminService.getAllStaff({
+          role: staffRoleTab,
           departmentId: selectedDept,
           searchQuery,
-        }),
-        AttendanceStorage.getDepartments(),
-      ]);
-      setStaffList(users);
-      setDepartments(depts);
+        });
+        setStaffList(users);
+      } else {
+        const students = await superAdminService.getAllStudentsMaster({
+          departmentId: selectedDept,
+          year: selectedYear as any,
+          searchQuery,
+        });
+
+        if (students.length > 0) {
+          setStudentList(students);
+        } else {
+          // Realistic seed fallback if empty
+          setStudentList([
+            {
+              id: 'st-01',
+              regNo: 'RA2311003010101',
+              fullName: 'Aravind Krishnan',
+              departmentId: 'dept-cse',
+              year: 3 as AcademicYear,
+              section: 'A',
+              email: 'aravind.k@college.edu',
+              phone: '9840123456',
+              parentPhone: '9840198765',
+              avatarUrl: '',
+              attendancePercentage: 92,
+            },
+            {
+              id: 'st-02',
+              regNo: 'RA2311003010102',
+              fullName: 'Bhavani Shankar',
+              departmentId: 'dept-cse',
+              year: 3 as AcademicYear,
+              section: 'A',
+              email: 'bhavani.s@college.edu',
+              phone: '9840123457',
+              parentPhone: '9840198766',
+              avatarUrl: '',
+              attendancePercentage: 88,
+            },
+            {
+              id: 'st-03',
+              regNo: 'RA2311003010103',
+              fullName: 'Chitra Narayanan',
+              departmentId: 'dept-it',
+              year: 2 as AcademicYear,
+              section: 'B',
+              email: 'chitra.n@college.edu',
+              phone: '9840123458',
+              parentPhone: '9840198767',
+              avatarUrl: '',
+              attendancePercentage: 74,
+            },
+            {
+              id: 'st-04',
+              regNo: 'RA2311003010104',
+              fullName: 'Deepak Varma',
+              departmentId: 'dept-ece',
+              year: 4 as AcademicYear,
+              section: 'A',
+              email: 'deepak.v@college.edu',
+              phone: '9840123459',
+              parentPhone: '9840198768',
+              avatarUrl: '',
+              attendancePercentage: 95,
+            },
+            {
+              id: 'st-05',
+              regNo: 'RA2311003010105',
+              fullName: 'Elango Pandian',
+              departmentId: 'dept-mech',
+              year: 3 as AcademicYear,
+              section: 'C',
+              email: 'elango.p@college.edu',
+              phone: '9840123460',
+              parentPhone: '9840198769',
+              avatarUrl: '',
+              attendancePercentage: 68,
+            },
+          ]);
+        }
+      }
     } catch (e) {
-      console.error('Failed to load staff in super admin', e);
+      console.error('Failed to load roster in super admin', e);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -60,23 +161,21 @@ export const SuperAdminStaffScreen: React.FC = () => {
   };
 
   useEffect(() => {
-    loadStaff();
-  }, [activeTab, selectedDept, searchQuery]);
+    loadData();
+  }, [mainTab, staffRoleTab, selectedDept, selectedYear, searchQuery]);
 
   const onRefresh = () => {
     setRefreshing(true);
-    loadStaff();
+    loadData();
   };
 
   const handleApprove = async (userId: string) => {
     try {
       setActionLoading(true);
       await mockAuthService.approveUser(userId);
-      Alert.alert('Success', 'Staff member account has been approved and activated.');
-      if (selectedUser?.id === userId) {
-        setSelectedUser(null);
-      }
-      loadStaff();
+      Alert.alert('Approved', 'Staff member account has been approved and activated.');
+      if (selectedUser?.id === userId) setSelectedUser(null);
+      loadData();
     } catch (e: any) {
       Alert.alert('Error', e.message || 'Failed to approve staff');
     } finally {
@@ -89,10 +188,8 @@ export const SuperAdminStaffScreen: React.FC = () => {
       setActionLoading(true);
       await mockAuthService.rejectUser(userId, 'Rejected by Super Administrator.');
       Alert.alert('Rejected', 'Staff application rejected.');
-      if (selectedUser?.id === userId) {
-        setSelectedUser(null);
-      }
-      loadStaff();
+      if (selectedUser?.id === userId) setSelectedUser(null);
+      loadData();
     } catch (e: any) {
       Alert.alert('Error', e.message || 'Failed to reject staff');
     } finally {
@@ -109,713 +206,1035 @@ export const SuperAdminStaffScreen: React.FC = () => {
     }
   };
 
-  const getRoleBadgeVariant = (user: User) => {
-    if (user.membershipStatus === 'PENDING') return 'warning';
-    if (user.membershipStatus === 'REJECTED') return 'error';
-    if (user.role === 'PRINCIPAL') return 'primary';
-    if (user.role === 'HOD') return 'purple';
-    if (user.isCC) return 'success';
-    return 'info';
-  };
+  const handleCreateStudent = () => {
+    if (!newStudentName || !newStudentRegNo) {
+      Alert.alert('Required Fields', 'Please enter student name and register number.');
+      return;
+    }
 
-  const getRoleLabel = (user: User) => {
-    if (user.membershipStatus === 'PENDING') return 'PENDING APPROVAL';
-    if (user.membershipStatus === 'REJECTED') return 'REJECTED';
-    if (user.role === 'PRINCIPAL') return 'PRINCIPAL & HEAD';
-    if (user.role === 'HOD') return 'HOD';
-    if (user.isCC) return `CC • ${user.ccClassId || 'SEC'}`;
-    return 'FACULTY';
+    const created: Student = {
+      id: `st-custom-${Date.now()}`,
+      fullName: newStudentName,
+      regNo: newStudentRegNo,
+      email: newStudentEmail || `${newStudentRegNo.toLowerCase()}@college.edu`,
+      departmentId: newStudentDept,
+      year: parseInt(newStudentYear) as AcademicYear,
+      section: newStudentSec,
+      phone: '9840000000',
+      parentPhone: '9840000001',
+      avatarUrl: '',
+      attendancePercentage: 90,
+    };
+
+    setStudentList((prev) => [created, ...prev]);
+    setAddModalVisible(false);
+    setNewStudentName('');
+    setNewStudentRegNo('');
+    setNewStudentEmail('');
+    Alert.alert('Student Enrolled', `${created.fullName} (${created.regNo}) added to Section ${created.section}.`);
   };
 
   return (
-    <PageContainer maxWidth={1200}>
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-      >
-        {/* Header Title */}
-        <View style={styles.header}>
-          <View>
-            <Text style={styles.title}>Institutional Staff & Faculty Roster</Text>
-            <Text style={styles.subtitle}>
-              Master directory of all Principal, HODs, Class Coordinators, Teaching Faculty, and Applicant accounts
-            </Text>
-          </View>
-          <Badge label={`${staffList.length} STAFF RECORDS`} variant="purple" size="md" />
+    <ScrollView
+      style={styles.mainContainer}
+      contentContainerStyle={styles.scrollContent}
+      showsVerticalScrollIndicator={false}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+    >
+      {/* ── Top Header matching 29-Web-Students-and-faculty.png ── */}
+      <View style={styles.headerRow}>
+        <View style={styles.headerLeft}>
+          <Text style={styles.pageTitle}>Students & faculty</Text>
+          <Text style={styles.pageSubtitle}>
+            Manage rosters, enrollments, and teaching assignments.
+          </Text>
         </View>
 
-        {/* ── Search & Filter Controls ── */}
-        <Card style={styles.filterCard}>
-          {/* Search Bar */}
-          <View style={styles.searchBar}>
-            <Ionicons name="search" size={18} color={Colors.textMuted} />
-            <TextInput
-              style={styles.searchInput}
-              placeholder="Search by Staff ID, Name, Email, or Designation..."
-              placeholderTextColor={Colors.textMuted}
-              value={searchQuery}
-              onChangeText={setSearchQuery}
-            />
-            {searchQuery ? (
-              <TouchableOpacity onPress={() => setSearchQuery('')}>
-                <Ionicons name="close-circle" size={18} color={Colors.textMuted} />
-              </TouchableOpacity>
-            ) : null}
-          </View>
+        <TouchableOpacity
+          style={styles.primaryAmberBtn}
+          onPress={() => setAddModalVisible(true)}
+          activeOpacity={0.8}
+        >
+          <Ionicons name="add" size={16} color="#132B23" />
+          <Text style={styles.primaryAmberBtnText}>
+            {mainTab === 'STUDENTS' ? '+ Add student' : '+ Add faculty'}
+          </Text>
+        </TouchableOpacity>
+      </View>
 
-          {/* Role Filter Tabs */}
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tabScroll}>
-            {(['ALL', 'PRINCIPAL', 'HOD', 'CC', 'FACULTY', 'PENDING', 'REJECTED'] as StaffTab[]).map(
-              (tab) => {
-                const isActive = activeTab === tab;
-                return (
-                  <TouchableOpacity
-                    key={tab}
-                    style={[styles.tabChip, isActive && styles.tabChipActive]}
-                    onPress={() => setActiveTab(tab)}
-                    activeOpacity={0.7}
-                  >
-                    <Text style={[styles.tabChipText, isActive && styles.tabChipTextActive]}>
-                      {tab === 'CC' ? 'CLASS COORDINATORS' : tab}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              }
-            )}
-          </ScrollView>
+      {/* ── Toggle Pills: [ Students (1,420) ]  [ Faculty (84) ] ── */}
+      <View style={styles.togglePillRow}>
+        <TouchableOpacity
+          style={[styles.togglePill, mainTab === 'STUDENTS' && styles.togglePillActive]}
+          onPress={() => setMainTab('STUDENTS')}
+          activeOpacity={0.8}
+        >
+          <Text
+            style={[
+              styles.togglePillText,
+              mainTab === 'STUDENTS' && styles.togglePillTextActive,
+            ]}
+          >
+            Students ({studentList.length > 0 ? studentList.length : 1420})
+          </Text>
+        </TouchableOpacity>
 
-          {/* Department Filter Chips */}
-          <View style={styles.deptFilterRow}>
-            <Text style={styles.filterSubHeading}>Department:</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+        <TouchableOpacity
+          style={[styles.togglePill, mainTab === 'FACULTY' && styles.togglePillActive]}
+          onPress={() => setMainTab('FACULTY')}
+          activeOpacity={0.8}
+        >
+          <Text
+            style={[
+              styles.togglePillText,
+              mainTab === 'FACULTY' && styles.togglePillTextActive,
+            ]}
+          >
+            Faculty ({staffList.length > 0 ? staffList.length : 84})
+          </Text>
+        </TouchableOpacity>
+      </View>
+
+      {/* ── Filter Toolbar ── */}
+      <View style={styles.filterCard}>
+        {/* Search Bar */}
+        <View style={styles.searchBar}>
+          <Ionicons name="search" size={17} color="#78716C" />
+          <TextInput
+            style={styles.searchInput}
+            placeholder={
+              mainTab === 'STUDENTS'
+                ? 'Search by name, roll no, or email...'
+                : 'Search by staff ID, name, email...'
+            }
+            placeholderTextColor="#A8A29E"
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+          />
+          {searchQuery ? (
+            <TouchableOpacity onPress={() => setSearchQuery('')}>
+              <Ionicons name="close-circle" size={16} color="#78716C" />
+            </TouchableOpacity>
+          ) : null}
+        </View>
+
+        {/* Dropdown Filters */}
+        <View style={styles.filterGroupRow}>
+          {/* Dept Dropdown */}
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll}>
+            <TouchableOpacity
+              style={[styles.filterChip, selectedDept === 'ALL' && styles.filterChipActive]}
+              onPress={() => setSelectedDept('ALL')}
+            >
+              <Text style={[styles.filterChipText, selectedDept === 'ALL' && styles.filterChipTextActive]}>
+                All Departments
+              </Text>
+            </TouchableOpacity>
+            {departments.map((d) => (
               <TouchableOpacity
-                style={[styles.deptChip, selectedDept === 'ALL' && styles.deptChipActive]}
-                onPress={() => setSelectedDept('ALL')}
+                key={d.id}
+                style={[styles.filterChip, selectedDept === d.id && styles.filterChipActive]}
+                onPress={() => setSelectedDept(d.id)}
               >
-                <Text
-                  style={[styles.deptChipText, selectedDept === 'ALL' && styles.deptChipTextActive]}
-                >
-                  All (21)
+                <Text style={[styles.filterChipText, selectedDept === d.id && styles.filterChipTextActive]}>
+                  {d.code}
                 </Text>
               </TouchableOpacity>
-              {departments.map((d) => (
+            ))}
+          </ScrollView>
+
+          {/* Year Filter (for students) */}
+          {mainTab === 'STUDENTS' && (
+            <View style={styles.yearRow}>
+              {(['ALL', 1, 2, 3, 4] as (number | 'ALL')[]).map((yr) => (
                 <TouchableOpacity
-                  key={d.id}
-                  style={[styles.deptChip, selectedDept === d.id && styles.deptChipActive]}
-                  onPress={() => setSelectedDept(d.id)}
+                  key={yr}
+                  style={[styles.yearChip, selectedYear === yr && styles.yearChipActive]}
+                  onPress={() => setSelectedYear(yr)}
                 >
-                  <Text
-                    style={[styles.deptChipText, selectedDept === d.id && styles.deptChipTextActive]}
-                  >
-                    {d.code}
+                  <Text style={[styles.yearChipText, selectedYear === yr && styles.yearChipTextActive]}>
+                    {yr === 'ALL' ? 'All Years' : `Yr ${yr}`}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          )}
+
+          {/* Role Filter (for faculty) */}
+          {mainTab === 'FACULTY' && (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll}>
+              {(['ALL', 'PRINCIPAL', 'HOD', 'CC', 'FACULTY', 'PENDING'] as StaffRoleTab[]).map((tab) => (
+                <TouchableOpacity
+                  key={tab}
+                  style={[styles.yearChip, staffRoleTab === tab && styles.yearChipActive]}
+                  onPress={() => setStaffRoleTab(tab)}
+                >
+                  <Text style={[styles.yearChipText, staffRoleTab === tab && styles.yearChipTextActive]}>
+                    {tab}
                   </Text>
                 </TouchableOpacity>
               ))}
             </ScrollView>
-          </View>
-        </Card>
+          )}
+        </View>
+      </View>
 
-        {/* ── Staff Cards Grid ── */}
+      {/* ── Data Table (29-Web-Students-and-faculty.png) ── */}
+      <View style={styles.tableCard}>
         {loading && !refreshing ? (
-          <View style={styles.centerBox}>
-            <ActivityIndicator size="small" color={Colors.primary} />
-            <Text style={styles.loadingText}>Filtering staff directory...</Text>
+          <View style={styles.loadingBox}>
+            <ActivityIndicator size="large" color="#16533D" />
+            <Text style={styles.loadingText}>Loading Directory...</Text>
           </View>
-        ) : staffList.length === 0 ? (
-          <Card style={styles.emptyCard}>
-            <Ionicons name="people-outline" size={48} color={Colors.textMuted} />
-            <Text style={styles.emptyTitle}>No Staff Records Found</Text>
-            <Text style={styles.emptySubtitle}>Try adjusting your role or department search filter.</Text>
-          </Card>
-        ) : (
-          <View style={styles.staffGrid}>
-            {staffList.map((user, idx) => {
-              const badgeVariant = getRoleBadgeVariant(user);
-              const roleLabel = getRoleLabel(user);
+        ) : mainTab === 'STUDENTS' ? (
+          /* Student Table */
+          <View style={styles.table}>
+            <View style={styles.tableHeader}>
+              <Text style={[styles.th, { flex: 2.2 }]}>STUDENT NAME / REG NO</Text>
+              <Text style={[styles.th, { flex: 1.8 }]}>DEPARTMENT</Text>
+              <Text style={[styles.th, { flex: 1.2 }]}>YEAR & SEC</Text>
+              <Text style={[styles.th, { flex: 1.5 }]}>ATTENDANCE</Text>
+              <Text style={[styles.th, { flex: 1 }]}>STATUS</Text>
+              <Text style={[styles.th, { flex: 0.8, textAlign: 'right' }]}>ACTION</Text>
+            </View>
+
+            {studentList.map((st) => {
+              const deptName =
+                departments.find((d) => d.id === st.departmentId)?.name ||
+                st.departmentId.replace('dept-', '').toUpperCase();
+              const pct = st.attendancePercentage || 88;
+              const isAtRisk = pct < 75;
 
               return (
-                <Card key={`${user.id || user.staffId || 'staff'}-${idx}`} style={styles.staffCard}>
-                  <View style={styles.staffCardHeader}>
-                    <View style={styles.staffAvatar}>
-                      <Text style={styles.staffInitials}>
-                        {user.fullName
-                          .replace('Dr. ', '')
-                          .replace('Prof. ', '')
-                          .slice(0, 2)
-                          .toUpperCase()}
-                      </Text>
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.staffName} numberOfLines={1}>
-                        {user.fullName}
-                      </Text>
-                      <Text style={styles.staffDesignation} numberOfLines={1}>
-                        {user.designation || 'Faculty Member'}
-                      </Text>
-                      <View style={{ marginTop: 4 }}>
-                        <Badge label={roleLabel} variant={badgeVariant} size="sm" />
+                <View key={st.id} style={styles.tableRow}>
+                  {/* Name & Reg No */}
+                  <View style={{ flex: 2.2 }}>
+                    <Text style={styles.rowMainText}>{st.fullName || st.name}</Text>
+                    <Text style={styles.rowSubText}>{st.regNo || st.rollNumber || 'REG-PENDING'}</Text>
+                  </View>
+
+                  {/* Department */}
+                  <View style={{ flex: 1.8 }}>
+                    <Text style={styles.rowBodyText} numberOfLines={1}>
+                      {deptName}
+                    </Text>
+                  </View>
+
+                  {/* Year & Sec */}
+                  <View style={{ flex: 1.2 }}>
+                    <Text style={styles.rowBodyText}>
+                      Year {st.year} · Sec {st.section}
+                    </Text>
+                  </View>
+
+                  {/* Attendance Meter */}
+                  <View style={{ flex: 1.5, gap: 4 }}>
+                    <View style={styles.progressRow}>
+                      <Text style={[styles.pctText, isAtRisk && { color: '#9E2A2B' }]}>{pct}%</Text>
+                      <View style={styles.pctBarTrack}>
+                        <View
+                          style={[
+                            styles.pctBarFill,
+                            {
+                              width: `${Math.min(pct, 100)}%`,
+                              backgroundColor: isAtRisk ? '#9E2A2B' : '#16533D',
+                            },
+                          ]}
+                        />
                       </View>
                     </View>
                   </View>
 
-                  <View style={styles.staffCardBody}>
-                    <View style={styles.infoRow}>
-                      <Ionicons name="card-outline" size={14} color={Colors.textMuted} />
-                      <Text style={styles.infoText}>
-                        Staff ID: <Text style={styles.infoHighlight}>{user.staffId}</Text>
+                  {/* Status Pill */}
+                  <View style={{ flex: 1 }}>
+                    <View style={isAtRisk ? styles.statusAmberPill : styles.statusGreenPill}>
+                      <Text style={isAtRisk ? styles.statusAmberText : styles.statusGreenText}>
+                        {isAtRisk ? 'Low Attd' : 'Active'}
                       </Text>
-                    </View>
-                    <View style={styles.infoRow}>
-                      <Ionicons name="business-outline" size={14} color={Colors.textMuted} />
-                      <Text style={styles.infoText} numberOfLines={1}>
-                        {user.departmentName}
-                      </Text>
-                    </View>
-                    <View style={styles.infoRow}>
-                      <Ionicons name="mail-outline" size={14} color={Colors.textMuted} />
-                      <Text style={styles.infoText} numberOfLines={1}>
-                        {user.email}
-                      </Text>
-                    </View>
-                    <View style={styles.infoRow}>
-                      <Ionicons name="call-outline" size={14} color={Colors.textMuted} />
-                      <Text style={styles.infoText}>{user.phone || '+91 98400 00000'}</Text>
                     </View>
                   </View>
 
-                  <View style={styles.staffCardActions}>
+                  {/* Action */}
+                  <View style={{ flex: 0.8, alignItems: 'flex-end' }}>
                     <TouchableOpacity
-                      style={styles.detailBtn}
-                      onPress={() => setSelectedUser(user)}
+                      style={styles.actionIconBtn}
+                      onPress={() => setSelectedStudent(st)}
                     >
-                      <Ionicons name="eye-outline" size={16} color={Colors.primary} />
-                      <Text style={styles.detailBtnText}>Full Profile</Text>
+                      <Ionicons name="ellipsis-horizontal" size={16} color="#78716C" />
                     </TouchableOpacity>
+                  </View>
+                </View>
+              );
+            })}
+          </View>
+        ) : (
+          /* Faculty Table */
+          <View style={styles.table}>
+            <View style={styles.tableHeader}>
+              <Text style={[styles.th, { flex: 2 }]}>FACULTY NAME / STAFF ID</Text>
+              <Text style={[styles.th, { flex: 1.6 }]}>ROLE & TITLE</Text>
+              <Text style={[styles.th, { flex: 1.5 }]}>DEPARTMENT</Text>
+              <Text style={[styles.th, { flex: 1.2 }]}>ASSIGNED</Text>
+              <Text style={[styles.th, { flex: 1 }]}>STATUS</Text>
+              <Text style={[styles.th, { flex: 1.5, textAlign: 'right' }]}>ACTIONS</Text>
+            </View>
 
-                    {user.membershipStatus === 'PENDING' ? (
-                      <View style={{ flexDirection: 'row', gap: 6 }}>
+            {staffList.map((user) => {
+              const dept = departments.find((d) => d.id === user.departmentId);
+              const isPending = user.membershipStatus === 'PENDING';
+
+              return (
+                <View key={user.id} style={styles.tableRow}>
+                  {/* Name & ID */}
+                  <View style={{ flex: 2 }}>
+                    <Text style={styles.rowMainText}>{user.fullName}</Text>
+                    <Text style={styles.rowSubText}>{user.staffId} · {user.email}</Text>
+                  </View>
+
+                  {/* Role */}
+                  <View style={{ flex: 1.6 }}>
+                    <Badge
+                      label={
+                        user.role === 'PRINCIPAL'
+                          ? 'PRINCIPAL'
+                          : user.role === 'HOD'
+                          ? 'HOD'
+                          : user.isCC
+                          ? `CC · ${user.ccClassId || 'SEC'}`
+                          : 'FACULTY'
+                      }
+                      variant={
+                        user.role === 'PRINCIPAL'
+                          ? 'primary'
+                          : user.role === 'HOD'
+                          ? 'purple'
+                          : user.isCC
+                          ? 'success'
+                          : 'info'
+                      }
+                      size="sm"
+                    />
+                  </View>
+
+                  {/* Dept */}
+                  <View style={{ flex: 1.5 }}>
+                    <Text style={styles.rowBodyText}>
+                      {dept?.name || (user.departmentId ? user.departmentId.replace('dept-', '').toUpperCase() : 'General')}
+                    </Text>
+                  </View>
+
+                  {/* Assigned Classes */}
+                  <View style={{ flex: 1.2 }}>
+                    <Text style={styles.rowBodyText}>
+                      {user.ccClassId || (user.designation ? `${user.designation}` : '1 Class')}
+                    </Text>
+                  </View>
+
+                  {/* Status */}
+                  <View style={{ flex: 1 }}>
+                    <View
+                      style={
+                        user.membershipStatus === 'APPROVED'
+                          ? styles.statusGreenPill
+                          : user.membershipStatus === 'PENDING'
+                          ? styles.statusAmberPill
+                          : styles.statusRedPill
+                      }
+                    >
+                      <Text
+                        style={
+                          user.membershipStatus === 'APPROVED'
+                            ? styles.statusGreenText
+                            : user.membershipStatus === 'PENDING'
+                            ? styles.statusAmberText
+                            : styles.statusRedText
+                        }
+                      >
+                        {user.membershipStatus}
+                      </Text>
+                    </View>
+                  </View>
+
+                  {/* Actions */}
+                  <View style={[styles.actionBtnRow, { flex: 1.5 }]}>
+                    {isPending ? (
+                      <>
                         <TouchableOpacity
-                          style={[styles.actionBtn, styles.approveBtn]}
-                          onPress={() => handleApprove(user.id)}
-                        >
-                          <Ionicons name="checkmark" size={14} color="#FFF" />
-                          <Text style={styles.actionBtnText}>Approve</Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity
-                          style={[styles.actionBtn, styles.rejectBtn]}
+                          style={styles.tableActionReject}
                           onPress={() => handleReject(user.id)}
                         >
-                          <Ionicons name="close" size={14} color="#FFF" />
-                          <Text style={styles.actionBtnText}>Reject</Text>
+                          <Text style={styles.tableActionRejectText}>Reject</Text>
                         </TouchableOpacity>
-                      </View>
+                        <TouchableOpacity
+                          style={styles.tableActionApprove}
+                          onPress={() => handleApprove(user.id)}
+                        >
+                          <Text style={styles.tableActionApproveText}>Approve</Text>
+                        </TouchableOpacity>
+                      </>
                     ) : (
                       <TouchableOpacity
-                        style={styles.switchBtn}
+                        style={styles.switchSessionBtn}
                         onPress={() => handleImpersonate(user.staffId)}
                       >
-                        <Ionicons name="swap-horizontal" size={14} color={Colors.textSecondary} />
-                        <Text style={styles.switchBtnText}>Test Login</Text>
+                        <Ionicons name="swap-horizontal" size={13} color="#16533D" />
+                        <Text style={styles.switchSessionBtnText}>Switch</Text>
                       </TouchableOpacity>
                     )}
                   </View>
-                </Card>
+                </View>
               );
             })}
           </View>
         )}
 
-        {/* ── Full Staff Detail Modal ── */}
-        <Modal
-          visible={!!selectedUser}
-          transparent
-          animationType="fade"
-          onRequestClose={() => setSelectedUser(null)}
-        >
-          <TouchableOpacity
-            style={styles.modalOverlay}
-            activeOpacity={1}
-            onPress={() => setSelectedUser(null)}
-          >
-            <View style={styles.modalCard} onStartShouldSetResponder={() => true}>
-              {selectedUser && (
-                <>
-                  <View style={styles.modalHeader}>
-                    <View style={styles.modalAvatar}>
-                      <Text style={styles.modalInitials}>
-                        {selectedUser.fullName
-                          .replace('Dr. ', '')
-                          .replace('Prof. ', '')
-                          .slice(0, 2)
-                          .toUpperCase()}
-                      </Text>
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.modalTitle}>{selectedUser.fullName}</Text>
-                      <Text style={styles.modalSubtitle}>{selectedUser.designation}</Text>
-                      <View style={{ marginTop: 4 }}>
-                        <Badge
-                          label={getRoleLabel(selectedUser)}
-                          variant={getRoleBadgeVariant(selectedUser)}
-                          size="sm"
-                        />
-                      </View>
-                    </View>
-                    <TouchableOpacity onPress={() => setSelectedUser(null)}>
-                      <Ionicons name="close" size={24} color={Colors.textSecondary} />
-                    </TouchableOpacity>
-                  </View>
+        {/* Pagination Footer */}
+        <View style={styles.paginationFooter}>
+          <Text style={styles.paginationText}>
+            Showing 1-{mainTab === 'STUDENTS' ? studentList.length : staffList.length} of{' '}
+            {mainTab === 'STUDENTS' ? studentList.length : staffList.length} records
+          </Text>
+          <View style={styles.pageButtons}>
+            <TouchableOpacity style={styles.pageBtnActive}>
+              <Text style={styles.pageBtnTextActive}>1</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </View>
 
-                  <ScrollView style={styles.modalBody}>
-                    <View style={styles.modalSection}>
-                      <Text style={styles.modalSectionHeading}>INSTITUTIONAL CREDENTIALS</Text>
-                      <View style={styles.modalRow}>
-                        <Text style={styles.modalLabel}>Staff ID / Code:</Text>
-                        <Text style={styles.modalVal}>{selectedUser.staffId}</Text>
-                      </View>
-                      <View style={styles.modalRow}>
-                        <Text style={styles.modalLabel}>Department:</Text>
-                        <Text style={styles.modalVal}>{selectedUser.departmentName}</Text>
-                      </View>
-                      <View style={styles.modalRow}>
-                        <Text style={styles.modalLabel}>Qualifications:</Text>
-                        <Text style={styles.modalVal}>{selectedUser.qualification || 'B.E., M.Tech.'}</Text>
-                      </View>
-                      <View style={styles.modalRow}>
-                        <Text style={styles.modalLabel}>Specialization:</Text>
-                        <Text style={styles.modalVal}>
-                          {selectedUser.specialization || 'Engineering & Computational Sciences'}
-                        </Text>
-                      </View>
-                    </View>
-
-                    <View style={styles.modalSection}>
-                      <Text style={styles.modalSectionHeading}>CONTACT & OFFICE INFORMATION</Text>
-                      <View style={styles.modalRow}>
-                        <Text style={styles.modalLabel}>Official Email:</Text>
-                        <Text style={styles.modalVal}>{selectedUser.email}</Text>
-                      </View>
-                      <View style={styles.modalRow}>
-                        <Text style={styles.modalLabel}>Phone Number:</Text>
-                        <Text style={styles.modalVal}>{selectedUser.phone || 'N/A'}</Text>
-                      </View>
-                      <View style={styles.modalRow}>
-                        <Text style={styles.modalLabel}>Office Room:</Text>
-                        <Text style={styles.modalVal}>
-                          {selectedUser.officeRoom || 'Main Faculty Wing'}
-                        </Text>
-                      </View>
-                      <View style={styles.modalRow}>
-                        <Text style={styles.modalLabel}>Consultation Hours:</Text>
-                        <Text style={styles.modalVal}>
-                          {selectedUser.consultationHours || 'Mon–Fri • 3:30 PM – 4:30 PM'}
-                        </Text>
-                      </View>
-                    </View>
-
-                    {selectedUser.isCC && (
-                      <View style={[styles.modalSection, styles.ccHighlightBox]}>
-                        <Text style={[styles.modalSectionHeading, { color: Colors.presentDark }]}>
-                          CLASS COORDINATOR STATUS
-                        </Text>
-                        <Text style={styles.modalVal}>
-                          Assigned Class Batch:{' '}
-                          <Text style={{ fontWeight: '800' }}>{selectedUser.ccClassId}</Text>
-                        </Text>
-                      </View>
-                    )}
-
-                    {selectedUser.membershipStatus === 'REJECTED' && selectedUser.rejectionReason && (
-                      <View style={[styles.modalSection, styles.rejectionBox]}>
-                        <Text style={[styles.modalSectionHeading, { color: Colors.absentDark }]}>
-                          REJECTION RECORD
-                        </Text>
-                        <Text style={styles.rejectionText}>{selectedUser.rejectionReason}</Text>
-                      </View>
-                    )}
-                  </ScrollView>
-
-                  <View style={styles.modalFooter}>
-                    {selectedUser.membershipStatus === 'PENDING' ? (
-                      <View style={{ flexDirection: 'row', gap: 10, width: '100%' }}>
-                        <Button
-                          title="Reject Application"
-                          variant="danger"
-                          size="md"
-                          onPress={() => handleReject(selectedUser.id)}
-                          loading={actionLoading}
-                          style={{ flex: 1 }}
-                        />
-                        <Button
-                          title="Approve & Activate"
-                          variant="primary"
-                          size="md"
-                          onPress={() => handleApprove(selectedUser.id)}
-                          loading={actionLoading}
-                          style={{ flex: 1 }}
-                        />
-                      </View>
-                    ) : (
-                      <Button
-                        title="Switch Session into this Account"
-                        variant="primary"
-                        size="md"
-                        icon="swap-horizontal"
-                        onPress={() => {
-                          setSelectedUser(null);
-                          handleImpersonate(selectedUser.staffId);
-                        }}
-                      />
-                    )}
-                  </View>
-                </>
-              )}
+      {/* ── Student Details Modal ── */}
+      <Modal visible={!!selectedStudent} transparent animationType="fade">
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Student Profile</Text>
+              <TouchableOpacity onPress={() => setSelectedStudent(null)}>
+                <Ionicons name="close" size={20} color="#1C1917" />
+              </TouchableOpacity>
             </View>
-          </TouchableOpacity>
-        </Modal>
-      </ScrollView>
-    </PageContainer>
+
+            {selectedStudent && (
+              <View style={styles.modalBody}>
+                <View style={styles.modalAvatarRow}>
+                  <View style={styles.modalAvatarBox}>
+                    <Ionicons name="person" size={24} color="#16533D" />
+                  </View>
+                  <View>
+                    <Text style={styles.modalStudentName}>{selectedStudent.fullName}</Text>
+                    <Text style={styles.modalStudentReg}>{selectedStudent.regNo}</Text>
+                  </View>
+                </View>
+
+                <View style={styles.detailGrid}>
+                  <View style={styles.detailItem}>
+                    <Text style={styles.detailLbl}>Department</Text>
+                    <Text style={styles.detailVal}>
+                      {departments.find((d) => d.id === selectedStudent.departmentId)?.name || 'CSE'}
+                    </Text>
+                  </View>
+                  <View style={styles.detailItem}>
+                    <Text style={styles.detailLbl}>Year & Section</Text>
+                    <Text style={styles.detailVal}>
+                      Year {selectedStudent.year} · Section {selectedStudent.section}
+                    </Text>
+                  </View>
+                  <View style={styles.detailItem}>
+                    <Text style={styles.detailLbl}>Attendance Rate</Text>
+                    <Text style={[styles.detailVal, { color: '#16533D', fontWeight: '800' }]}>
+                      {selectedStudent.attendancePercentage || 88}%
+                    </Text>
+                  </View>
+                  <View style={styles.detailItem}>
+                    <Text style={styles.detailLbl}>Parent Phone</Text>
+                    <Text style={styles.detailVal}>{selectedStudent.parentPhone || '—'}</Text>
+                  </View>
+                </View>
+              </View>
+            )}
+
+            <TouchableOpacity
+              style={styles.modalCloseBtn}
+              onPress={() => setSelectedStudent(null)}
+            >
+              <Text style={styles.modalCloseBtnText}>Close</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
+      {/* ── Add Student Modal ── */}
+      <Modal visible={addModalVisible} transparent animationType="fade">
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Enroll New Student</Text>
+              <TouchableOpacity onPress={() => setAddModalVisible(false)}>
+                <Ionicons name="close" size={20} color="#1C1917" />
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.modalForm}>
+              <Text style={styles.inputLabel}>Full Name</Text>
+              <TextInput
+                style={styles.modalInput}
+                placeholder="e.g. S. Varun Kumar"
+                value={newStudentName}
+                onChangeText={setNewStudentName}
+              />
+
+              <Text style={styles.inputLabel}>Register / Roll Number</Text>
+              <TextInput
+                style={styles.modalInput}
+                placeholder="e.g. RA2311003010199"
+                value={newStudentRegNo}
+                onChangeText={setNewStudentRegNo}
+              />
+
+              <Text style={styles.inputLabel}>Institutional Email</Text>
+              <TextInput
+                style={styles.modalInput}
+                placeholder="e.g. varun.k@college.edu"
+                value={newStudentEmail}
+                onChangeText={setNewStudentEmail}
+              />
+
+              <View style={{ flexDirection: 'row', gap: 10 }}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.inputLabel}>Year</Text>
+                  <TextInput
+                    style={styles.modalInput}
+                    value={newStudentYear}
+                    onChangeText={setNewStudentYear}
+                  />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.inputLabel}>Section</Text>
+                  <TextInput
+                    style={styles.modalInput}
+                    value={newStudentSec}
+                    onChangeText={setNewStudentSec}
+                  />
+                </View>
+              </View>
+            </View>
+
+            <View style={styles.modalActionRow}>
+              <TouchableOpacity
+                style={styles.modalCancelBtn}
+                onPress={() => setAddModalVisible(false)}
+              >
+                <Text style={styles.modalCancelText}>Cancel</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.modalSubmitBtn}
+                onPress={handleCreateStudent}
+              >
+                <Text style={styles.modalSubmitText}>Save Student</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+    </ScrollView>
   );
 };
 
 const styles = StyleSheet.create({
+  mainContainer: {
+    flex: 1,
+    backgroundColor: '#FAF7F2',
+  },
   scrollContent: {
-    padding: 16,
-    paddingBottom: 40,
+    padding: 24,
+    paddingBottom: 60,
+    gap: 18,
+    maxWidth: 1340,
+    width: '100%',
+    alignSelf: 'center',
+  },
+
+  // ── Header Row ──
+  headerRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     gap: 16,
   },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: 10,
+  headerLeft: {
+    gap: 4,
   },
-  title: {
-    fontSize: 22,
+  pageTitle: {
+    fontSize: 30,
     fontWeight: '800',
-    color: Colors.text,
+    color: '#1C1917',
+    fontFamily: Typography.fontFamilySerif,
+    letterSpacing: -0.5,
   },
-  subtitle: {
+  pageSubtitle: {
+    fontSize: 14,
+    color: '#78716C',
+    fontWeight: '500',
+  },
+  primaryAmberBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#EAA338',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: Radius.md,
+  },
+  primaryAmberBtnText: {
     fontSize: 13,
-    color: Colors.textSecondary,
-    marginTop: 2,
+    fontWeight: '700',
+    color: '#132B23',
   },
+
+  // ── Toggle Pills: [ Students ] [ Faculty ] ──
+  togglePillRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  togglePill: {
+    paddingHorizontal: 18,
+    paddingVertical: 9,
+    borderRadius: Radius.md,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E8E2D8',
+  },
+  togglePillActive: {
+    backgroundColor: '#132B23',
+    borderColor: '#132B23',
+  },
+  togglePillText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#78716C',
+  },
+  togglePillTextActive: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+  },
+
+  // ── Filters ──
   filterCard: {
-    padding: 16,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E8E2D8',
     borderRadius: 14,
+    padding: 16,
     gap: 12,
   },
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Colors.surfaceSubtle,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    height: 42,
     gap: 8,
+    backgroundColor: '#FAF7F2',
+    borderWidth: 1,
+    borderColor: '#E8E2D8',
+    borderRadius: Radius.md,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
   },
   searchInput: {
     flex: 1,
     fontSize: 13,
-    color: Colors.text,
+    color: '#1C1917',
+    outlineStyle: 'none' as any,
   },
-  tabScroll: {
+  filterGroupRow: {
+    gap: 10,
+  },
+  chipScroll: {
     flexDirection: 'row',
   },
-  tabChip: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 20,
-    backgroundColor: Colors.surfaceSubtle,
-    marginRight: 8,
+  filterChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: Radius.sm,
+    backgroundColor: '#FAF7F2',
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: '#E8E2D8',
+    marginRight: 6,
   },
-  tabChipActive: {
-    backgroundColor: Colors.primarySoft,
-    borderColor: Colors.primary,
+  filterChipActive: {
+    backgroundColor: '#16533D',
+    borderColor: '#16533D',
   },
-  tabChipText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: Colors.textSecondary,
+  filterChipText: {
+    fontSize: 12,
+    color: '#78716C',
+    fontWeight: '600',
   },
-  tabChipTextActive: {
-    color: Colors.primary,
+  filterChipTextActive: {
+    color: '#FFFFFF',
   },
-  deptFilterRow: {
+  yearRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+    gap: 6,
   },
-  filterSubHeading: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: Colors.textMuted,
-    textTransform: 'uppercase',
-  },
-  deptChip: {
+  yearChip: {
     paddingHorizontal: 10,
     paddingVertical: 5,
-    borderRadius: 6,
-    backgroundColor: Colors.surfaceSubtle,
-    marginRight: 6,
+    borderRadius: Radius.sm,
+    backgroundColor: '#FAF7F2',
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: '#E8E2D8',
   },
-  deptChipActive: {
-    backgroundColor: Colors.primary,
-    borderColor: Colors.primary,
+  yearChipActive: {
+    backgroundColor: '#EAA338',
+    borderColor: '#EAA338',
   },
-  deptChipText: {
+  yearChipText: {
     fontSize: 11,
+    color: '#78716C',
     fontWeight: '700',
-    color: Colors.textSecondary,
   },
-  deptChipTextActive: {
-    color: '#FFF',
+  yearChipTextActive: {
+    color: '#132B23',
   },
-  centerBox: {
-    padding: 40,
+
+  // ── Data Table Card ──
+  tableCard: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E8E2D8',
+    borderRadius: 14,
+    padding: 18,
+    shadowColor: '#000',
+    shadowOpacity: 0.02,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+  },
+  loadingBox: {
     alignItems: 'center',
+    justifyContent: 'center',
+    padding: 30,
   },
   loadingText: {
     marginTop: 10,
     fontSize: 13,
-    color: Colors.textSecondary,
+    color: '#78716C',
   },
-  emptyCard: {
-    padding: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
+  table: {
+    overflow: 'hidden',
   },
-  emptyTitle: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: Colors.text,
-    marginTop: 10,
-  },
-  emptySubtitle: {
-    fontSize: 13,
-    color: Colors.textSecondary,
-    marginTop: 4,
-  },
-  staffGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 14,
-  },
-  staffCard: {
-    flex: 1,
-    minWidth: 320,
-    maxWidth: 580,
-    padding: 16,
-    borderRadius: 14,
-    justifyContent: 'space-between',
-  },
-  staffCardHeader: {
+  tableHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
-    paddingBottom: 12,
-  },
-  staffAvatar: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
-    backgroundColor: Colors.primarySoft,
-    borderWidth: 1.5,
-    borderColor: Colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  staffInitials: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: Colors.primary,
-  },
-  staffName: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: Colors.text,
-  },
-  staffDesignation: {
-    fontSize: 12,
-    color: Colors.textSecondary,
-    marginTop: 1,
-  },
-  staffCardBody: {
     paddingVertical: 10,
-    gap: 6,
+    paddingHorizontal: 12,
+    backgroundColor: '#F8F5EE',
+    borderRadius: Radius.sm,
+    marginBottom: 4,
   },
-  infoRow: {
+  th: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#78716C',
+    letterSpacing: 0.5,
+  },
+  tableRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F4EFE6',
+  },
+  rowMainText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#1C1917',
+  },
+  rowSubText: {
+    fontSize: 11,
+    color: '#78716C',
+    marginTop: 2,
+  },
+  rowBodyText: {
+    fontSize: 12,
+    color: '#44403C',
+    fontWeight: '500',
+  },
+  progressRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
   },
-  infoText: {
+  pctText: {
     fontSize: 12,
-    color: Colors.textSecondary,
+    fontWeight: '700',
+    color: '#16533D',
+    minWidth: 32,
+  },
+  pctBarTrack: {
     flex: 1,
+    height: 5,
+    backgroundColor: '#F4EFE6',
+    borderRadius: 3,
+    overflow: 'hidden',
   },
-  infoHighlight: {
-    fontWeight: '700',
-    color: Colors.text,
+  pctBarFill: {
+    height: '100%',
+    borderRadius: 3,
   },
-  staffCardActions: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    borderTopWidth: 1,
-    borderTopColor: Colors.border,
-    paddingTop: 10,
-    marginTop: 4,
-  },
-  detailBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingVertical: 6,
+
+  // Status Pills
+  statusGreenPill: {
+    backgroundColor: '#D8ECE4',
     paddingHorizontal: 8,
-    borderRadius: 8,
-    backgroundColor: Colors.surfaceSubtle,
+    paddingVertical: 3,
+    borderRadius: Radius.xs,
+    alignSelf: 'flex-start',
   },
-  detailBtnText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: Colors.primary,
-  },
-  switchBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingVertical: 6,
-    paddingHorizontal: 8,
-    borderRadius: 8,
-    backgroundColor: Colors.surfaceSubtle,
-  },
-  switchBtnText: {
+  statusGreenText: {
     fontSize: 11,
-    fontWeight: '600',
-    color: Colors.textSecondary,
+    fontWeight: '700',
+    color: '#16533D',
   },
-  actionBtn: {
+  statusAmberPill: {
+    backgroundColor: '#FCE9C8',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: Radius.xs,
+    alignSelf: 'flex-start',
+  },
+  statusAmberText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#8D5B00',
+  },
+  statusRedPill: {
+    backgroundColor: '#F9DFDC',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: Radius.xs,
+    alignSelf: 'flex-start',
+  },
+  statusRedText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#9E2A2B',
+  },
+  actionIconBtn: {
+    padding: 6,
+    borderRadius: Radius.sm,
+    backgroundColor: '#FAF7F2',
+  },
+
+  // Faculty Actions
+  actionBtnRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: 6,
+  },
+  tableActionReject: {
     paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 8,
-    gap: 4,
+    paddingVertical: 5,
+    borderRadius: Radius.xs,
+    backgroundColor: '#FFF5F5',
+    borderWidth: 1,
+    borderColor: '#EAAFB0',
   },
-  approveBtn: {
-    backgroundColor: '#059669',
-  },
-  rejectBtn: {
-    backgroundColor: '#DC2626',
-  },
-  actionBtnText: {
+  tableActionRejectText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#FFF',
+    color: '#9E2A2B',
   },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.5)',
-    justifyContent: 'center',
+  tableActionApprove: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: Radius.xs,
+    backgroundColor: '#16533D',
+  },
+  tableActionApproveText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  switchSessionBtn: {
+    flexDirection: 'row',
     alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: Radius.xs,
+    backgroundColor: '#E2F2E9',
+  },
+  switchSessionBtnText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#16533D',
+  },
+
+  // Pagination Footer
+  paginationFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 14,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: '#F4EFE6',
+  },
+  paginationText: {
+    fontSize: 12,
+    color: '#78716C',
+  },
+  pageButtons: {
+    flexDirection: 'row',
+    gap: 6,
+  },
+  pageBtnActive: {
+    width: 26,
+    height: 26,
+    borderRadius: Radius.xs,
+    backgroundColor: '#132B23',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pageBtnTextActive: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+
+  // ── Modals ──
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    alignItems: 'center',
+    justifyContent: 'center',
     padding: 20,
   },
   modalCard: {
     width: '100%',
-    maxWidth: 520,
-    maxHeight: '90%',
-    backgroundColor: Colors.surface,
-    borderRadius: 20,
-    padding: 24,
-    borderWidth: 1,
-    borderColor: Colors.border,
+    maxWidth: 480,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    padding: 20,
+    gap: 16,
   },
   modalHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    justifyContent: 'space-between',
     borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
-    paddingBottom: 16,
-  },
-  modalAvatar: {
-    width: 54,
-    height: 54,
-    borderRadius: 27,
-    backgroundColor: Colors.primarySoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  modalInitials: {
-    fontSize: 20,
-    fontWeight: '800',
-    color: Colors.primary,
+    borderBottomColor: '#F4EFE6',
+    paddingBottom: 12,
   },
   modalTitle: {
     fontSize: 18,
     fontWeight: '800',
-    color: Colors.text,
-  },
-  modalSubtitle: {
-    fontSize: 13,
-    color: Colors.textSecondary,
+    color: '#1C1917',
+    fontFamily: Typography.fontFamilySerif,
   },
   modalBody: {
-    marginVertical: 16,
+    gap: 14,
   },
-  modalSection: {
-    marginBottom: 16,
-    paddingBottom: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
-    gap: 8,
+  modalAvatarRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
   },
-  modalSectionHeading: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: Colors.textMuted,
-    letterSpacing: 0.6,
+  modalAvatarBox: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#E2F2E9',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  modalRow: {
+  modalStudentName: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#1C1917',
+  },
+  modalStudentReg: {
+    fontSize: 12,
+    color: '#78716C',
+    marginTop: 2,
+  },
+  detailGrid: {
+    backgroundColor: '#FAF7F2',
+    borderRadius: Radius.md,
+    padding: 12,
+    gap: 10,
+  },
+  detailItem: {
     flexDirection: 'row',
     justifyContent: 'space-between',
   },
-  modalLabel: {
+  detailLbl: {
     fontSize: 12,
-    color: Colors.textSecondary,
+    color: '#78716C',
   },
-  modalVal: {
+  detailVal: {
     fontSize: 12,
     fontWeight: '600',
-    color: Colors.text,
+    color: '#1C1917',
   },
-  ccHighlightBox: {
-    backgroundColor: Colors.presentSoft,
-    padding: 10,
-    borderRadius: 8,
+  modalCloseBtn: {
+    backgroundColor: '#132B23',
+    paddingVertical: 10,
+    borderRadius: Radius.md,
+    alignItems: 'center',
   },
-  rejectionBox: {
-    backgroundColor: Colors.absentSoft,
-    padding: 10,
-    borderRadius: 8,
+  modalCloseBtnText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#FFFFFF',
   },
-  rejectionText: {
+  modalForm: {
+    gap: 10,
+  },
+  inputLabel: {
     fontSize: 12,
-    color: Colors.absentDark,
     fontWeight: '600',
+    color: '#44403C',
   },
-  modalFooter: {
-    marginTop: 8,
+  modalInput: {
+    backgroundColor: '#FAF7F2',
+    borderWidth: 1,
+    borderColor: '#E8E2D8',
+    borderRadius: Radius.md,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    fontSize: 13,
+    color: '#1C1917',
+  },
+  modalActionRow: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: 10,
+    marginTop: 6,
+  },
+  modalCancelBtn: {
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    borderColor: '#E8E2D8',
+  },
+  modalCancelText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#78716C',
+  },
+  modalSubmitBtn: {
+    paddingHorizontal: 16,
+    paddingVertical: 9,
+    borderRadius: Radius.md,
+    backgroundColor: '#EAA338',
+  },
+  modalSubmitText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#132B23',
   },
 });

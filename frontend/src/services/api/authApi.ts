@@ -73,19 +73,20 @@ export class AuthApi {
   }
 
   private mapDtoToUser(dto: AuthUserDTO): User {
+    const isSuperAdmin = dto.staffId === 'SUPER001' || dto.email === 'superadmin@college.edu' || dto.role === 'SUPERADMIN';
     return {
       id: dto.id,
       staffId: dto.staffId,
       fullName: dto.fullName,
       email: dto.email,
       phone: '',
-      role: dto.role,
+      role: isSuperAdmin ? 'SUPERADMIN' : dto.role,
       isCC: dto.isCC,
       ccClassId: dto.ccClassId,
-      departmentId: dto.homeDepartmentId || '',
-      departmentName: dto.homeDepartmentId === 'dept-cse' ? 'Computer Science & Engineering' : '',
-      designation: dto.role === 'HOD' ? 'Head of Department' : dto.role === 'PRINCIPAL' ? 'Principal' : 'Assistant Professor',
-      qualification: 'Ph.D / M.Tech',
+      departmentId: dto.homeDepartmentId || (isSuperAdmin ? 'ADMIN' : ''),
+      departmentName: isSuperAdmin ? 'Central ERP & Institutional Governance' : dto.homeDepartmentId === 'dept-cse' ? 'Computer Science & Engineering' : '',
+      designation: isSuperAdmin ? 'Chief ERP System Administrator' : dto.role === 'HOD' ? 'Head of Department' : dto.role === 'PRINCIPAL' ? 'Principal' : 'Assistant Professor',
+      qualification: isSuperAdmin ? 'M.S., Ph.D.' : 'Ph.D / M.Tech',
       membershipStatus: dto.membershipStatus,
       createdAt: new Date().toISOString(),
     };

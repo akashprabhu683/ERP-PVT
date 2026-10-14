@@ -37,6 +37,9 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
 
   const getRoleBadge = () => {
     if (!currentUser) return null;
+    if (currentUser.role === 'SUPERADMIN') {
+      return <Badge label="SUPER ADMIN" variant="primary" size="sm" />;
+    }
     if (isPrincipal) {
       return <Badge label="PRINCIPAL" variant="primary" size="sm" />;
     }

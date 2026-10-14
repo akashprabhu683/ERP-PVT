@@ -115,12 +115,13 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
     // Reset rate limiter on successful authentication
     loginRateLimiter.recordSuccess(rateLimitKey);
 
+    const isSuperAdmin = staff.staffId === 'SUPER001' || staff.email === 'superadmin@college.edu';
     const authContext = {
       id: staff.id,
       staffId: staff.staffId,
       fullName: staff.fullName,
       email: staff.email,
-      role: staff.systemRole,
+      role: isSuperAdmin ? 'SUPERADMIN' as const : staff.systemRole,
       homeDepartmentId: staff.homeDepartmentId,
       isCC: staff.isCC,
       ccClassId: staff.ccClassId,
@@ -288,12 +289,13 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
         });
       }
 
+      const isSuperAdmin = staff.staffId === 'SUPER001' || staff.email === 'superadmin@college.edu';
       const authContext = {
         id: staff.id,
         staffId: staff.staffId,
         fullName: staff.fullName,
         email: staff.email,
-        role: staff.systemRole,
+        role: isSuperAdmin ? 'SUPERADMIN' as const : staff.systemRole,
         homeDepartmentId: staff.homeDepartmentId,
         isCC: staff.isCC,
         ccClassId: staff.ccClassId,

@@ -20,7 +20,7 @@ export interface AuthUserDTO {
   staffId: string;
   fullName: string;
   email: string;
-  role: 'PRINCIPAL' | 'HOD' | 'FACULTY';
+  role: 'SUPERADMIN' | 'PRINCIPAL' | 'HOD' | 'FACULTY';
   homeDepartmentId?: string;
   isCC: boolean;
   ccClassId?: string;
