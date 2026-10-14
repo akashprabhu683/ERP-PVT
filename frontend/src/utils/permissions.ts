@@ -56,49 +56,49 @@ export interface NavItemConfig {
 export const SUPERADMIN_NAV_ITEMS: NavItemConfig[] = [
   {
     id: 'SuperAdminDashboard',
-    label: 'Command Center',
+    label: 'Dashboard',
     iconName: 'grid-outline',
     activeIconName: 'grid',
   },
   {
+    id: 'SuperAdminStudents',
+    label: 'Live Attendance',
+    iconName: 'pulse-outline',
+    activeIconName: 'pulse',
+  },
+  {
+    id: 'SuperAdminClasses',
+    label: 'Timetable & Classes',
+    iconName: 'calendar-outline',
+    activeIconName: 'calendar',
+  },
+  {
     id: 'SuperAdminStaff',
-    label: 'Staff & Roles',
+    label: 'Students & Faculty',
     iconName: 'people-outline',
     activeIconName: 'people',
   },
   {
+    id: 'SuperAdminAttendance',
+    label: 'Holidays & Saturdays',
+    iconName: 'sunny-outline',
+    activeIconName: 'sunny',
+  },
+  {
+    id: 'SuperAdminStorage',
+    label: 'Audit Log',
+    iconName: 'shield-checkmark-outline',
+    activeIconName: 'shield-checkmark',
+  },
+  {
     id: 'SuperAdminDepartments',
-    label: '21 Depts',
+    label: 'Department Settings',
     iconName: 'business-outline',
     activeIconName: 'business',
   },
   {
-    id: 'SuperAdminClasses',
-    label: 'Classes & Sec',
-    iconName: 'school-outline',
-    activeIconName: 'school',
-  },
-  {
-    id: 'SuperAdminStudents',
-    label: 'Dept Attendance',
-    iconName: 'analytics-outline',
-    activeIconName: 'analytics',
-  },
-  {
-    id: 'SuperAdminAttendance',
-    label: 'Attendance Logs',
-    iconName: 'checkbox-outline',
-    activeIconName: 'checkbox',
-  },
-  {
-    id: 'SuperAdminStorage',
-    label: 'Storage Engines',
-    iconName: 'server-outline',
-    activeIconName: 'server',
-  },
-  {
     id: 'Profile',
-    label: 'Profile',
+    label: 'Admin Profile',
     iconName: 'person-outline',
     activeIconName: 'person',
   },
@@ -381,38 +381,38 @@ export const getScreenTitle = (screenId: ScreenId, user: User | null): { title: 
     // Super Admin Screens
     case 'SuperAdminDashboard':
       return {
-        title: 'Super Admin Command Center',
-        subtitle: 'College-Wide ERP 2.0 Central Command & Metrics',
+        title: 'Good morning.',
+        subtitle: 'Tuesday, 13 Oct 2026 · All departments',
       };
     case 'SuperAdminStaff':
       return {
-        title: 'Staff & Faculty Master',
-        subtitle: 'Principal, HODs, Coordinators, and Faculty Directory',
+        title: 'Students & Faculty',
+        subtitle: 'Manage rosters, enrollments, and teaching assignments',
       };
     case 'SuperAdminDepartments':
       return {
-        title: '21 Academic Departments',
-        subtitle: 'UG & PG Engineering & Management Branches',
+        title: 'Department Settings',
+        subtitle: 'All 21 Academic Engineering & Management departments',
       };
     case 'SuperAdminClasses':
       return {
-        title: 'Classes & Sections Master',
-        subtitle: 'Academic Batches, Sections A–E, and Coordinators',
+        title: 'Timetable & Classes',
+        subtitle: 'Import timetable CSV, manage class sections, and assign coordinators',
       };
     case 'SuperAdminStudents':
       return {
-        title: 'Dept ➔ Class ➔ Section Attendance Inspector',
-        subtitle: 'Inspect Roll Call Percentages by Department, Year Class, and Section',
+        title: 'Live Attendance',
+        subtitle: 'Real-time department, year, and section attendance tracking',
       };
     case 'SuperAdminAttendance':
       return {
-        title: 'Global Attendance Logs',
-        subtitle: 'Live Roll Call Sessions, Daily Records, and Approval Logs',
+        title: 'Holidays & Working Saturdays',
+        subtitle: 'Academic calendar, institutional non-working days, and compensatory shifts',
       };
     case 'SuperAdminStorage':
       return {
-        title: 'Storage Engines & Inspector',
-        subtitle: 'AsyncStorage, Google Sheet Sync, and Cloud State',
+        title: 'Audit Log & Storage',
+        subtitle: 'Immutable trace of attendance modifications, approvals, and system state',
       };
 
     // CC Screens

@@ -374,6 +374,20 @@ class SuperAdminService {
     return sessions;
   }
 
+  async updateSessionStatus(
+    sessionId: string,
+    status: 'APPROVED' | 'REJECTED' | 'ACCEPTED'
+  ): Promise<void> {
+    const sessions = await AttendanceStorage.getSessions();
+    const target = sessions.find((s) => s.id === sessionId);
+    if (target) {
+      target.status = status;
+      target.academicStatus = (status === 'APPROVED' ? 'ACCEPTED' : status) as any;
+      target.updatedAt = new Date().toISOString();
+      await AttendanceStorage.saveSession(target);
+    }
+  }
+
   async getStorageInspectorDetails(): Promise<StorageKeyInfo[]> {
     const list: StorageKeyInfo[] = [];
 
