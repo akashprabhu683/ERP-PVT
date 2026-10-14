@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -32,14 +32,41 @@ export const SuperAdminLoginScreen: React.FC<SuperAdminLoginScreenProps> = ({
   const bottomInset = getMobileBottomInset(insets.bottom);
   const isDesktop = width >= 860;
 
-  // Form State — prefilled with standard test credentials
-  const [adminId, setAdminId] = useState('SUPER001');
-  const [password, setPassword] = useState('SuperAdmin@123');
+  // Form State — initialize without prefilled plain password
+  const [adminId, setAdminId] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [adminIdFocused, setAdminIdFocused] = useState(false);
   const [passwordFocused, setPasswordFocused] = useState(false);
+
+  // Mobile chalkboard collapse state (prevents keyboard from pushing password field off-screen)
+  const [manualChalkboardCollapsed, setManualChalkboardCollapsed] = useState(false);
+  const isInputFocused = adminIdFocused || passwordFocused;
+  const isChalkboardCollapsed = !isDesktop && (manualChalkboardCollapsed || isInputFocused);
+
+  // Refs for keyboard navigation & auto-scrolling
+  const passwordInputRef = useRef<TextInput>(null);
+  const scrollViewRef = useRef<ScrollView>(null);
+
+  const handleAdminIdFocus = () => {
+    setAdminIdFocused(true);
+    if (!isDesktop) {
+      setTimeout(() => {
+        scrollViewRef.current?.scrollTo({ y: 0, animated: true });
+      }, 60);
+    }
+  };
+
+  const handlePasswordFocus = () => {
+    setPasswordFocused(true);
+    if (!isDesktop) {
+      setTimeout(() => {
+        scrollViewRef.current?.scrollTo({ y: 0, animated: true });
+      }, 60);
+    }
+  };
 
   // Load Google Fonts for handwriting chalkboard and editorial serif on Web
   useEffect(() => {
@@ -74,7 +101,10 @@ export const SuperAdminLoginScreen: React.FC<SuperAdminLoginScreenProps> = ({
       setFormError(null);
       clearError();
       const user = await login(id, pass);
-      const isSuperAdmin = user.role === 'SUPERADMIN' || user.staffId === 'SUPER001' || user.email === 'superadmin@college.edu';
+      const isSuperAdmin =
+        user.role === 'SUPERADMIN' ||
+        user.staffId === 'SUPER001' ||
+        user.email === 'superadmin@college.edu';
       if (!isSuperAdmin) {
         setFormError(
           `Account "${user.staffId}" is a ${user.role} role. This portal URL is strictly reserved for Super Administrators.`
@@ -104,78 +134,112 @@ export const SuperAdminLoginScreen: React.FC<SuperAdminLoginScreenProps> = ({
   };
 
   // Chalkboard Showcase
-  const renderChalkboard = () => (
-    <View style={[styles.chalkboardFrame, !isDesktop && styles.chalkboardFrameMobile]}>
-      <View style={[styles.chalkboardSurface, !isDesktop && styles.chalkboardSurfaceMobile]}>
-        <Text style={[styles.chalkTitle, !isDesktop && styles.chalkTitleMobile]}>
-          Admin & Principal Desk
-        </Text>
+  const renderChalkboard = () => {
+    if (!isDesktop && isChalkboardCollapsed) {
+      return (
+        <TouchableOpacity
+          style={styles.chalkboardCollapsedBar}
+          onPress={() => setManualChalkboardCollapsed(!manualChalkboardCollapsed)}
+          activeOpacity={0.8}
+        >
+          <View style={styles.collapsedLeft}>
+            <Ionicons name="shield-checkmark" size={16} color="#FCE794" />
+            <Text style={styles.collapsedTitle}>Admin & Principal Desk</Text>
+          </View>
+          <View style={styles.collapsedBadge}>
+            <Text style={styles.collapsedBadgeText}>
+              {isInputFocused ? 'Tap to view ▼' : manualChalkboardCollapsed ? 'View list ▼' : 'Tap to expand ▼'}
+            </Text>
+          </View>
+        </TouchableOpacity>
+      );
+    }
 
-        {/* Chalk squiggly underline */}
-        {Platform.OS === 'web' ? (
-          <svg
-            width="145"
-            height="8"
-            viewBox="0 0 145 8"
-            fill="none"
-            style={{ marginTop: 2, marginBottom: 14 }}
-          >
-            <path
-              d="M2 5 Q 12 1, 22 5 T 42 5 T 62 5 T 82 5 T 102 5 T 122 5 T 142 5"
-              stroke="#FCE794"
-              strokeWidth="2.4"
-              strokeLinecap="round"
+    return (
+      <View style={[styles.chalkboardFrame, !isDesktop && styles.chalkboardFrameMobile]}>
+        <View style={[styles.chalkboardSurface, !isDesktop && styles.chalkboardSurfaceMobile]}>
+          <View style={styles.chalkHeaderRow}>
+            <Text style={[styles.chalkTitle, !isDesktop && styles.chalkTitleMobile]}>
+              Admin & Principal Desk
+            </Text>
+            {!isDesktop && (
+              <TouchableOpacity
+                style={styles.collapseToggleBtn}
+                onPress={() => setManualChalkboardCollapsed(true)}
+                activeOpacity={0.7}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              >
+                <Text style={styles.collapseToggleText}>Minimize ▲</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+
+          {/* Chalk squiggly underline */}
+          {Platform.OS === 'web' ? (
+            <svg
+              width="145"
+              height="8"
+              viewBox="0 0 145 8"
               fill="none"
-              opacity="0.9"
-            />
-          </svg>
-        ) : (
-          <View style={styles.nativeSquiggle} />
-        )}
+              style={{ marginTop: 2, marginBottom: 14 }}
+            >
+              <path
+                d="M2 5 Q 12 1, 22 5 T 42 5 T 62 5 T 82 5 T 102 5 T 122 5 T 142 5"
+                stroke="#FCE794"
+                strokeWidth="2.4"
+                strokeLinecap="round"
+                fill="none"
+                opacity="0.9"
+              />
+            </svg>
+          ) : (
+            <View style={styles.nativeSquiggle} />
+          )}
 
-        <Text style={[styles.chalkSectionHeader, !isDesktop && styles.chalkSectionHeaderMobile]}>
-          Central Governance Checklist:
-        </Text>
+          <Text style={[styles.chalkSectionHeader, !isDesktop && styles.chalkSectionHeaderMobile]}>
+            Central Governance Checklist:
+          </Text>
 
-        <View style={styles.checkRow}>
-          <View style={styles.chalkCheckbox}>
-            <Ionicons name="shield-checkmark" size={13} color="#FCE794" />
+          <View style={styles.checkRow}>
+            <View style={styles.chalkCheckbox}>
+              <Ionicons name="shield-checkmark" size={13} color="#FCE794" />
+            </View>
+            <Text style={[styles.checkText, !isDesktop && styles.checkTextMobile]}>
+              College-wide attendance audits
+            </Text>
           </View>
-          <Text style={[styles.checkText, !isDesktop && styles.checkTextMobile]}>
-            College-wide attendance audits
+
+          <View style={styles.checkRow}>
+            <View style={styles.chalkCheckbox}>
+              <Ionicons name="people" size={13} color="#FCE794" />
+            </View>
+            <Text style={[styles.checkText, !isDesktop && styles.checkTextMobile]}>
+              Department delegation & HOD rules
+            </Text>
+          </View>
+
+          <View style={styles.checkRow}>
+            <View style={styles.chalkCheckbox}>
+              <Ionicons name="server" size={13} color="#FCE794" />
+            </View>
+            <Text style={[styles.checkText, !isDesktop && styles.checkTextMobile]}>
+              Offline database sync & health
+            </Text>
+          </View>
+
+          <Text style={[styles.chalkFooterNote, !isDesktop && styles.chalkFooterNoteMobile]}>
+            Master governance credentials required.
           </Text>
         </View>
 
-        <View style={styles.checkRow}>
-          <View style={styles.chalkCheckbox}>
-            <Ionicons name="people" size={13} color="#FCE794" />
-          </View>
-          <Text style={[styles.checkText, !isDesktop && styles.checkTextMobile]}>
-            Department delegation & HOD rules
-          </Text>
+        {/* Wooden Chalk Ledge */}
+        <View style={styles.chalkLedge}>
+          <View style={styles.chalkPieceSmall} />
+          <View style={styles.chalkPieceMedium} />
         </View>
-
-        <View style={styles.checkRow}>
-          <View style={styles.chalkCheckbox}>
-            <Ionicons name="server" size={13} color="#FCE794" />
-          </View>
-          <Text style={[styles.checkText, !isDesktop && styles.checkTextMobile]}>
-            Offline database sync & health
-          </Text>
-        </View>
-
-        <Text style={[styles.chalkFooterNote, !isDesktop && styles.chalkFooterNoteMobile]}>
-          Master governance credentials required.
-        </Text>
       </View>
-
-      {/* Wooden Chalk Ledge */}
-      <View style={styles.chalkLedge}>
-        <View style={styles.chalkPieceSmall} />
-        <View style={styles.chalkPieceMedium} />
-      </View>
-    </View>
-  );
+    );
+  };
 
   // Login Form
   const renderLoginForm = () => (
@@ -220,10 +284,15 @@ export const SuperAdminLoginScreen: React.FC<SuperAdminLoginScreenProps> = ({
             setAdminId(val);
             if (formError) setFormError(null);
           }}
-          onFocus={() => setAdminIdFocused(true)}
+          onFocus={handleAdminIdFocus}
           onBlur={() => setAdminIdFocused(false)}
           autoCapitalize="none"
           autoCorrect={false}
+          returnKeyType="next"
+          onSubmitEditing={() => passwordInputRef.current?.focus()}
+          blurOnSubmit={false}
+          autoComplete="username"
+          textContentType="username"
         />
       </View>
 
@@ -232,6 +301,7 @@ export const SuperAdminLoginScreen: React.FC<SuperAdminLoginScreenProps> = ({
         <Text style={styles.inputLabel}>Master Administrator Password</Text>
         <View style={styles.passwordWrapper}>
           <TextInput
+            ref={passwordInputRef}
             style={[
               styles.textInput,
               styles.passwordInput,
@@ -244,11 +314,15 @@ export const SuperAdminLoginScreen: React.FC<SuperAdminLoginScreenProps> = ({
               setPassword(val);
               if (formError) setFormError(null);
             }}
-            onFocus={() => setPasswordFocused(true)}
+            onFocus={handlePasswordFocus}
             onBlur={() => setPasswordFocused(false)}
             secureTextEntry={!showPassword}
             autoCapitalize="none"
             autoCorrect={false}
+            autoComplete="password"
+            textContentType="password"
+            returnKeyType="go"
+            onSubmitEditing={() => handleSuperAdminLogin()}
           />
           <TouchableOpacity
             style={styles.eyeToggleBtn}
@@ -264,7 +338,7 @@ export const SuperAdminLoginScreen: React.FC<SuperAdminLoginScreenProps> = ({
         </View>
       </View>
 
-      {/* 1-Click Instant Demo Login */}
+      {/* 1-Click Instant Demo Login (without leaking plain password on screen) */}
       <TouchableOpacity
         style={styles.quickFillBtn}
         onPress={handleInstantDemoLogin}
@@ -272,7 +346,7 @@ export const SuperAdminLoginScreen: React.FC<SuperAdminLoginScreenProps> = ({
       >
         <Ionicons name="flash" size={15} color="#B45309" />
         <Text style={styles.quickFillText}>
-          Instant 1-Click Login (SUPER001 / SuperAdmin@123)
+          Instant 1-Click Login (Super Admin Demo)
         </Text>
       </TouchableOpacity>
 
@@ -319,7 +393,7 @@ export const SuperAdminLoginScreen: React.FC<SuperAdminLoginScreenProps> = ({
 
   return (
     <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior={Platform.OS === 'ios' ? 'padding' : Platform.OS === 'android' ? 'height' : undefined}
       style={styles.root}
     >
       {isDesktop ? (
@@ -331,11 +405,14 @@ export const SuperAdminLoginScreen: React.FC<SuperAdminLoginScreenProps> = ({
       ) : (
         /* Mobile Vertical Responsive Layout */
         <ScrollView
+          ref={scrollViewRef}
           style={styles.mobileContainer}
           contentContainerStyle={[
             styles.mobileScrollContent,
             { paddingBottom: 32 + bottomInset },
           ]}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
           showsVerticalScrollIndicator={false}
         >
           {renderChalkboard()}
@@ -385,6 +462,52 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
 
+  /* Chalkboard Collapsed Mobile Bar */
+  chalkboardCollapsedBar: {
+    width: '100%',
+    maxWidth: 440,
+    backgroundColor: '#8B5A33', // Rich warm wood frame
+    borderRadius: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    marginBottom: 14,
+    borderWidth: 1.5,
+    borderColor: '#734622',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    shadowColor: '#1E293B',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.12,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  collapsedLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  collapsedTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#FCE794',
+    fontFamily: Platform.select({ web: "'Caveat', 'Patrick Hand', cursive", default: 'cursive' }),
+    letterSpacing: 0.2,
+  },
+  collapsedBadge: {
+    backgroundColor: 'rgba(0, 0, 0, 0.28)',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: 'rgba(252, 231, 148, 0.3)',
+  },
+  collapsedBadgeText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#FCE794',
+  },
+
   /* Chalkboard Wooden Frame */
   chalkboardFrame: {
     width: '100%',
@@ -405,6 +528,22 @@ const styles = StyleSheet.create({
     padding: 6,
     marginBottom: 16,
     borderRadius: 10,
+  },
+  chalkHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  collapseToggleBtn: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 4,
+    backgroundColor: 'rgba(0, 0, 0, 0.2)',
+  },
+  collapseToggleText: {
+    fontSize: 11,
+    color: '#FCE794',
+    fontWeight: '600',
   },
 
   /* Chalkboard Dark Green Slate Surface */
@@ -472,30 +611,27 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 10,
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    backgroundColor: 'rgba(252, 231, 148, 0.08)',
   },
   checkText: {
-    fontSize: 18.5,
-    fontWeight: '600',
-    color: '#F1F5F9', // Chalk off-white
+    fontSize: 15,
+    color: '#FFFFFF',
     fontFamily: Platform.select({ web: "'Caveat', 'Patrick Hand', cursive", default: 'cursive' }),
     letterSpacing: 0.2,
   },
   checkTextMobile: {
-    fontSize: 15,
+    fontSize: 13.5,
   },
   chalkFooterNote: {
     fontSize: 15.5,
-    fontWeight: '500',
-    color: '#E2E8F0',
+    color: '#FCE794',
     fontFamily: Platform.select({ web: "'Caveat', 'Patrick Hand', cursive", default: 'cursive' }),
+    marginTop: 22,
     fontStyle: 'italic',
-    marginTop: 'auto',
-    paddingTop: 36,
   },
   chalkFooterNoteMobile: {
-    fontSize: 13,
-    paddingTop: 16,
+    fontSize: 13.5,
+    marginTop: 14,
   },
 
   /* Wooden Chalk Ledge at Bottom */
@@ -601,80 +737,78 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#FCA5A5',
     borderRadius: 8,
+    paddingHorizontal: 14,
     paddingVertical: 10,
-    paddingHorizontal: 12,
-    marginBottom: 16,
+    marginBottom: 18,
     gap: 8,
   },
   errorText: {
-    flex: 1,
     fontSize: 12.5,
     color: '#B91C1C',
     fontWeight: '600',
+    flex: 1,
   },
 
-  /* Form Fields */
+  /* Input Fields */
   inputGroup: {
-    marginBottom: 14,
+    marginBottom: 18,
   },
   inputLabel: {
     fontSize: 12.5,
-    fontWeight: '700',
-    color: '#3F3F46',
+    fontWeight: '600',
+    color: '#27272A',
     marginBottom: 6,
-    letterSpacing: -0.1,
   },
   textInput: {
+    width: '100%',
+    height: 48,
     backgroundColor: '#FFFFFF',
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: '#E4E4E7',
-    borderRadius: 8,
-    paddingVertical: 11,
+    borderRadius: 9,
     paddingHorizontal: 14,
     fontSize: 14,
     color: '#18181B',
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.02,
-    shadowRadius: 2,
-    elevation: 1,
+    fontWeight: '500',
   },
   textInputFocused: {
-    borderColor: '#E5A23C',
+    borderColor: '#E5A23C', // Warm golden focus highlight
+    backgroundColor: '#FFFFFF',
     shadowColor: '#E5A23C',
-    shadowOpacity: 0.15,
-    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.18,
+    shadowRadius: 6,
+    elevation: 2,
   },
   passwordWrapper: {
     position: 'relative',
+    width: '100%',
     justifyContent: 'center',
   },
   passwordInput: {
-    paddingRight: 42,
+    paddingRight: 46,
   },
   eyeToggleBtn: {
     position: 'absolute',
-    right: 12,
-    height: 36,
+    right: 14,
+    height: 48,
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: 4,
   },
 
-  /* 1-Click Demo Login */
+  /* Quick Demo Login Button */
   quickFillBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: '#FEF3C7',
     borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: '#F59E0B',
+    borderColor: '#FDE68A',
     borderRadius: 8,
-    paddingVertical: 9,
-    paddingHorizontal: 12,
-    marginTop: 4,
-    marginBottom: 14,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    marginBottom: 16,
     gap: 6,
   },
   quickFillText: {
@@ -683,21 +817,23 @@ const styles = StyleSheet.create({
     color: '#92400E',
   },
 
-  /* Primary Button */
+  /* Submit Button */
   signInBtn: {
-    backgroundColor: '#E5A23C', // Warm golden amber button
-    borderRadius: 8,
-    paddingVertical: 13,
+    width: '100%',
+    height: 50,
+    backgroundColor: '#0D5C52', // Dark pine forest green button
+    borderRadius: 9,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#E5A23C',
-    shadowOffset: { width: 0, height: 3 },
+    shadowColor: '#0D5C52',
+    shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.22,
-    shadowRadius: 6,
-    elevation: 3,
+    shadowRadius: 8,
+    elevation: 4,
+    marginBottom: 18,
   },
   signInBtnDisabled: {
-    opacity: 0.75,
+    opacity: 0.65,
   },
   signInBtnContent: {
     flexDirection: 'row',
@@ -708,39 +844,35 @@ const styles = StyleSheet.create({
     fontSize: 14.5,
     fontWeight: '700',
     color: '#FFFFFF',
-    letterSpacing: -0.1,
+    letterSpacing: 0.2,
   },
 
-  /* Back Link */
+  /* Navigation Footer */
   backRow: {
-    marginTop: 18,
     alignItems: 'center',
-    justifyContent: 'center',
+    marginBottom: 14,
   },
   backLinkBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingVertical: 6,
+    paddingVertical: 4,
   },
   backLinkText: {
     fontSize: 13,
-    fontWeight: '700',
     color: '#0D5C52',
-    textDecorationLine: 'underline',
+    fontWeight: '600',
   },
-
-  /* Security Watermark */
   securityNotice: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 5,
-    marginTop: 18,
+    gap: 6,
+    marginTop: 8,
   },
   securityNoticeText: {
     fontSize: 11,
-    color: '#71717A',
-    textAlign: 'center',
+    color: '#A1A1AA',
+    fontWeight: '500',
   },
 });
