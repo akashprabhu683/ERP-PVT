@@ -10,10 +10,8 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors } from '../../theme/colors';
-import { Card } from '../../components/common/Card';
+import { Colors, Typography, Spacing, Radius } from '../../theme/colors';
 import { Badge } from '../../components/common/Badge';
-import { PageContainer } from '../../components/common/PageContainer';
 import { DepartmentFullOverview } from '../types/superadmin';
 import { superAdminService } from '../services/superAdminService';
 
@@ -57,319 +55,312 @@ export const SuperAdminDepartmentsScreen: React.FC = () => {
   });
 
   return (
-    <PageContainer maxWidth={1200}>
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-      >
-        {/* Header */}
-        <View style={styles.header}>
-          <View>
-            <Text style={styles.title}>All 21 Academic Departments</Text>
-            <Text style={styles.subtitle}>
-              Institutional directory of Undergraduate & Postgraduate Engineering, Management, and Science wings
-            </Text>
-          </View>
-          <Badge label="21 DEPARTMENTS" variant="purple" size="md" />
+    <ScrollView
+      style={styles.mainContainer}
+      contentContainerStyle={styles.scrollContent}
+      showsVerticalScrollIndicator={false}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+    >
+      {/* ── Header ── */}
+      <View style={styles.headerRow}>
+        <View style={styles.headerLeft}>
+          <Text style={styles.pageTitle}>Department settings</Text>
+          <Text style={styles.pageSubtitle}>
+            Institutional directory of 21 Undergraduate & Postgraduate Engineering and Management wings.
+          </Text>
         </View>
-
-        {/* Search Bar */}
-        <View style={styles.searchBar}>
-          <Ionicons name="search" size={18} color={Colors.textMuted} />
-          <TextInput
-            style={styles.searchInput}
-            placeholder="Search by Department Name, Code, or HOD..."
-            placeholderTextColor={Colors.textMuted}
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-          />
-          {searchQuery ? (
-            <TouchableOpacity onPress={() => setSearchQuery('')}>
-              <Ionicons name="close-circle" size={18} color={Colors.textMuted} />
-            </TouchableOpacity>
-          ) : null}
+        <View style={styles.deptCountBadge}>
+          <Text style={styles.deptCountBadgeText}>21 DEPARTMENTS</Text>
         </View>
+      </View>
 
-        {/* Departments Grid */}
-        {loading && !refreshing ? (
-          <View style={styles.centerBox}>
-            <ActivityIndicator size="small" color={Colors.primary} />
-            <Text style={styles.loadingText}>Loading 21 departments...</Text>
-          </View>
-        ) : (
-          <View style={styles.deptGrid}>
-            {filteredDepts.map((item) => {
-              const isExpanded = selectedDeptId === item.department.id;
+      {/* ── Search Bar ── */}
+      <View style={styles.searchBar}>
+        <Ionicons name="search" size={17} color="#78716C" />
+        <TextInput
+          style={styles.searchInput}
+          placeholder="Search by Department Name, Code, or HOD..."
+          placeholderTextColor="#A8A29E"
+          value={searchQuery}
+          onChangeText={setSearchQuery}
+        />
+        {searchQuery ? (
+          <TouchableOpacity onPress={() => setSearchQuery('')}>
+            <Ionicons name="close-circle" size={16} color="#78716C" />
+          </TouchableOpacity>
+        ) : null}
+      </View>
 
-              return (
-                <Card key={item.department.id} style={styles.deptCard}>
-                  {/* Top Bar */}
-                  <View style={styles.cardTopRow}>
-                    <View style={styles.codePill}>
-                      <Text style={styles.codeText}>{item.department.code}</Text>
-                    </View>
-                    <Badge
-                      label={`${item.attendancePercentage}% ATTENDANCE`}
-                      variant={
-                        item.attendancePercentage >= 85
-                          ? 'success'
-                          : item.attendancePercentage >= 75
-                          ? 'warning'
-                          : 'error'
-                      }
-                      size="sm"
-                    />
+      {/* ── Departments Grid ── */}
+      {loading && !refreshing ? (
+        <View style={styles.loadingBox}>
+          <ActivityIndicator size="large" color="#16533D" />
+          <Text style={styles.loadingText}>Loading 21 departments...</Text>
+        </View>
+      ) : (
+        <View style={styles.grid}>
+          {filteredDepts.map((d) => {
+            const isExpanded = selectedDeptId === d.department.id;
+            const attd = d.attendancePercentage || 88;
+
+            return (
+              <TouchableOpacity
+                key={d.department.id}
+                style={[styles.deptCard, isExpanded && styles.deptCardExpanded]}
+                onPress={() => setSelectedDeptId(isExpanded ? null : d.department.id)}
+                activeOpacity={0.85}
+              >
+                <View style={styles.deptCardHeader}>
+                  <View style={styles.deptIconBox}>
+                    <Text style={styles.deptCodeBadgeText}>{d.department.code}</Text>
                   </View>
+                  <Badge
+                    label={`${attd}% ATTD`}
+                    variant={attd >= 85 ? 'success' : attd >= 75 ? 'warning' : 'error'}
+                    size="sm"
+                  />
+                </View>
 
-                  <Text style={styles.deptName}>{item.department.name}</Text>
+                <Text style={styles.deptTitle} numberOfLines={2}>
+                  {d.department.name}
+                </Text>
 
-                  {/* HOD Info Box */}
-                  <View style={styles.hodBox}>
-                    <Ionicons name="person-circle-outline" size={20} color={Colors.primary} />
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.hodLabel}>Head of Department (HOD):</Text>
-                      <Text style={styles.hodName}>
-                        {item.hod ? item.hod.fullName : 'HOD Desk In-Charge'}
-                      </Text>
-                      {item.hod?.email && (
-                        <Text style={styles.hodEmail}>{item.hod.email}</Text>
-                      )}
-                    </View>
+                <View style={styles.hodRow}>
+                  <Ionicons name="person-circle-outline" size={16} color="#78716C" />
+                  <Text style={styles.hodText} numberOfLines={1}>
+                    {d.hod ? d.hod.fullName : 'HOD In-Charge / Vacant'}
+                  </Text>
+                </View>
+
+                {/* Metrics Row */}
+                <View style={styles.metricsRow}>
+                  <View style={styles.metricItem}>
+                    <Text style={styles.metricVal}>{d.sectionsCount}</Text>
+                    <Text style={styles.metricLbl}>Sections</Text>
                   </View>
-
-                  {/* Stats Grid */}
-                  <View style={styles.statsGrid}>
-                    <View style={styles.statCell}>
-                      <Text style={styles.statVal}>{item.facultyCount || 1}</Text>
-                      <Text style={styles.statLbl}>Faculty</Text>
-                    </View>
-                    <View style={styles.statCell}>
-                      <Text style={styles.statVal}>{item.classesCount}</Text>
-                      <Text style={styles.statLbl}>Years</Text>
-                    </View>
-                    <View style={styles.statCell}>
-                      <Text style={styles.statVal}>{item.sectionsCount}</Text>
-                      <Text style={styles.statLbl}>Sections</Text>
-                    </View>
-                    <View style={styles.statCell}>
-                      <Text style={styles.statVal}>{item.studentsCount}</Text>
-                      <Text style={styles.statLbl}>Students</Text>
-                    </View>
+                  <View style={styles.metricDivider} />
+                  <View style={styles.metricItem}>
+                    <Text style={styles.metricVal}>{d.studentsCount}</Text>
+                    <Text style={styles.metricLbl}>Students</Text>
                   </View>
+                  <View style={styles.metricDivider} />
+                  <View style={styles.metricItem}>
+                    <Text style={styles.metricVal}>{d.facultyCount}</Text>
+                    <Text style={styles.metricLbl}>Faculty</Text>
+                  </View>
+                </View>
 
-                  {/* Sections Breakdown Toggle */}
-                  <TouchableOpacity
-                    style={styles.expandToggle}
-                    onPress={() => setSelectedDeptId(isExpanded ? null : item.department.id)}
-                    activeOpacity={0.7}
-                  >
-                    <Text style={styles.expandToggleText}>
-                      {isExpanded ? 'Hide Sections' : `View ${item.sections.length} Sections & Batches`}
-                    </Text>
-                    <Ionicons
-                      name={isExpanded ? 'chevron-up' : 'chevron-down'}
-                      size={16}
-                      color={Colors.primary}
-                    />
-                  </TouchableOpacity>
-
-                  {isExpanded && (
-                    <View style={styles.sectionsList}>
-                      {item.sections.map((sec) => (
-                        <View key={sec.id} style={styles.sectionRow}>
-                          <View style={{ flex: 1 }}>
-                            <Text style={styles.sectionName}>
-                              Year {sec.year} • Section {sec.section}
-                            </Text>
-                            <Text style={styles.sectionSub}>Batch code: {sec.name}</Text>
-                          </View>
-                          <Badge
-                            label={`${sec.studentCount || sec.totalStudents || 45} Students`}
-                            variant="info"
-                            size="sm"
-                          />
+                {/* Expanded Sections Details */}
+                {isExpanded && (
+                  <View style={styles.expandedBox}>
+                    <Text style={styles.expandedTitle}>Sections & Batches:</Text>
+                    <View style={styles.sectionsPillWrap}>
+                      {d.sections.map((sec) => (
+                        <View key={sec.id} style={styles.secPill}>
+                          <Text style={styles.secPillText}>
+                            Yr {sec.year} · Sec {sec.section}
+                          </Text>
                         </View>
                       ))}
                     </View>
-                  )}
-                </Card>
-              );
-            })}
-          </View>
-        )}
-      </ScrollView>
-    </PageContainer>
+                  </View>
+                )}
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      )}
+    </ScrollView>
   );
 };
 
 const styles = StyleSheet.create({
+  mainContainer: {
+    flex: 1,
+    backgroundColor: '#FAF7F2',
+  },
   scrollContent: {
-    padding: 16,
-    paddingBottom: 40,
+    padding: 24,
+    paddingBottom: 60,
+    gap: 18,
+    maxWidth: 1340,
+    width: '100%',
+    alignSelf: 'center',
+  },
+  headerRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     gap: 16,
   },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: 10,
+  headerLeft: {
+    gap: 4,
   },
-  title: {
-    fontSize: 22,
+  pageTitle: {
+    fontSize: 30,
     fontWeight: '800',
-    color: Colors.text,
+    color: '#1C1917',
+    fontFamily: Typography.fontFamilySerif,
+    letterSpacing: -0.5,
   },
-  subtitle: {
-    fontSize: 13,
-    color: Colors.textSecondary,
-    marginTop: 2,
+  pageSubtitle: {
+    fontSize: 14,
+    color: '#78716C',
+    fontWeight: '500',
+  },
+  deptCountBadge: {
+    backgroundColor: '#D8ECE4',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: Radius.sm,
+  },
+  deptCountBadgeText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#16533D',
+    letterSpacing: 0.5,
   },
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Colors.surface,
+    gap: 8,
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 12,
+    borderColor: '#E8E2D8',
+    borderRadius: 14,
     paddingHorizontal: 14,
-    height: 44,
-    gap: 10,
+    paddingVertical: 10,
   },
   searchInput: {
     flex: 1,
     fontSize: 13,
-    color: Colors.text,
+    color: '#1C1917',
+    outlineStyle: 'none' as any,
   },
-  centerBox: {
-    padding: 40,
+  loadingBox: {
     alignItems: 'center',
+    justifyContent: 'center',
+    padding: 40,
   },
   loadingText: {
     marginTop: 10,
     fontSize: 13,
-    color: Colors.textSecondary,
+    color: '#78716C',
   },
-  deptGrid: {
+  grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 14,
+    gap: 16,
   },
   deptCard: {
     flex: 1,
-    minWidth: 340,
-    maxWidth: 580,
+    minWidth: 280,
+    maxWidth: 420,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E8E2D8',
+    borderRadius: 14,
     padding: 18,
-    borderRadius: 16,
+    shadowColor: '#000',
+    shadowOpacity: 0.02,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
     gap: 10,
   },
-  cardTopRow: {
+  deptCardExpanded: {
+    borderColor: '#16533D',
+  },
+  deptCardHeader: {
     flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'space-between',
-    alignItems: 'center',
   },
-  codePill: {
-    backgroundColor: Colors.primarySoft,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 6,
+  deptIconBox: {
+    backgroundColor: '#FAF7F2',
     borderWidth: 1,
-    borderColor: Colors.primaryBorder,
+    borderColor: '#E8E2D8',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: Radius.xs,
   },
-  codeText: {
-    fontSize: 13,
+  deptCodeBadgeText: {
+    fontSize: 12,
     fontWeight: '800',
-    color: Colors.primary,
+    color: '#16533D',
   },
-  deptName: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: Colors.text,
-    lineHeight: 22,
-  },
-  hodBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: Colors.surfaceSubtle,
-    padding: 10,
-    borderRadius: 10,
-    gap: 8,
-  },
-  hodLabel: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: Colors.textMuted,
-    textTransform: 'uppercase',
-  },
-  hodName: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: Colors.text,
-  },
-  hodEmail: {
-    fontSize: 11,
-    color: Colors.textSecondary,
-    marginTop: 1,
-  },
-  statsGrid: {
-    flexDirection: 'row',
-    backgroundColor: Colors.surfaceSubtle,
-    borderRadius: 10,
-    padding: 8,
-  },
-  statCell: {
-    flex: 1,
-    alignItems: 'center',
-    borderRightWidth: 1,
-    borderRightColor: Colors.border,
-  },
-  statVal: {
+  deptTitle: {
     fontSize: 15,
-    fontWeight: '800',
-    color: Colors.text,
+    fontWeight: '700',
+    color: '#1C1917',
+    minHeight: 40,
   },
-  statLbl: {
-    fontSize: 10,
-    color: Colors.textMuted,
-    marginTop: 2,
-  },
-  expandToggle: {
+  hodRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 8,
-    backgroundColor: Colors.surfaceSubtle,
-    borderRadius: 8,
     gap: 6,
+  },
+  hodText: {
+    fontSize: 12,
+    color: '#78716C',
+  },
+  metricsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#FAF7F2',
+    borderRadius: Radius.md,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
     marginTop: 4,
   },
-  expandToggleText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: Colors.primary,
+  metricItem: {
+    alignItems: 'center',
+    flex: 1,
   },
-  sectionsList: {
+  metricVal: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#1C1917',
+  },
+  metricLbl: {
+    fontSize: 10,
+    color: '#78716C',
+    fontWeight: '600',
+  },
+  metricDivider: {
+    width: 1,
+    height: 18,
+    backgroundColor: '#E8E2D8',
+  },
+  expandedBox: {
+    marginTop: 8,
+    paddingTop: 10,
     borderTopWidth: 1,
-    borderTopColor: Colors.border,
-    paddingTop: 8,
+    borderTopColor: '#F4EFE6',
     gap: 6,
   },
-  sectionRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    backgroundColor: Colors.surfaceSubtle,
-    padding: 8,
-    borderRadius: 8,
-  },
-  sectionName: {
-    fontSize: 12,
+  expandedTitle: {
+    fontSize: 11,
     fontWeight: '700',
-    color: Colors.text,
+    color: '#78716C',
   },
-  sectionSub: {
+  sectionsPillWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  secPill: {
+    backgroundColor: '#FAF7F2',
+    borderWidth: 1,
+    borderColor: '#E8E2D8',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: Radius.xs,
+  },
+  secPillText: {
     fontSize: 10,
-    color: Colors.textMuted,
+    fontWeight: '600',
+    color: '#16533D',
   },
 });
