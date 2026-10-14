@@ -61,7 +61,25 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       setError(null);
       let user: User;
       if (isBackendEnabled()) {
-        user = await authApi.login(staffId, password);
+        try {
+          user = await authApi.login(staffId, password);
+        } catch (backendErr: any) {
+          // If network connection to backend fails (e.g. mobile device unable to reach laptop localhost),
+          // fallback to local mock authentication store so testing on phone works smoothly.
+          const isNetErr =
+            backendErr.code === 'NETWORK_ERROR' ||
+            backendErr.status === 0 ||
+            backendErr.message?.toLowerCase().includes('network') ||
+            backendErr.message?.toLowerCase().includes('connect') ||
+            backendErr.message?.toLowerCase().includes('fetch');
+
+          if (isNetErr) {
+            console.warn('Backend unreachable from device, falling back to local credentials store:', backendErr.message);
+            user = await mockAuthService.login(staffId, password);
+          } else {
+            throw backendErr;
+          }
+        }
       } else {
         user = await mockAuthService.login(staffId, password);
       }
@@ -69,9 +87,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       return user;
     } catch (e: any) {
       setError(e.message || 'Login failed');
-      if (isBackendEnabled()) {
-        setCurrentUser(null);
-      }
+      setCurrentUser(null);
       throw e;
     } finally {
       setIsLoading(false);
