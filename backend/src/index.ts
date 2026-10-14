@@ -21,8 +21,9 @@ import { transferRoutes } from './routes/transfers';
 import { substitutionRoutes } from './routes/substitutions';
 import { auditRoutes } from './routes/audit';
 
-// Repository (in-memory seed data for development)
-import { repository } from './storage/dbRepository';
+// Repository (with automatic in-memory fallback if PostgreSQL is unavailable)
+import { repository, isUsingInMemoryFallback, activateInMemoryFallback } from './storage/dbRepository';
+import { prisma } from './db/prisma';
 
 const buildServer = async () => {
   const fastify = Fastify({

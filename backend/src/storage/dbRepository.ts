@@ -9,6 +9,62 @@
 import { prisma } from '../db/prisma';
 import type { RollCallStatus } from '../domain/calculations';
 import type { AcademicStatus } from '../domain/lifecycle';
+import { repository as inMemoryRepo, AppRepository } from './repository';
+
+export { inMemoryRepo };
+
+let useInMemoryFallback = false;
+let fallbackReason = '';
+
+export function isUsingInMemoryFallback(): boolean {
+  return useInMemoryFallback;
+}
+
+export function activateInMemoryFallback(reason?: string): void {
+  useInMemoryFallback = true;
+  if (reason) fallbackReason = reason;
+  console.warn('\n' + '═'.repeat(64));
+  console.warn('⚠️  [DATABASE FALLBACK ACTIVE]');
+  if (reason) console.warn(`   Reason: ${reason}`);
+  console.warn('   PostgreSQL connection failed or credentials invalid.');
+  console.warn('   Automatically using In-Memory Repository with full seed data.');
+  console.warn('   All API endpoints and auth will function smoothly.');
+  console.warn('═'.repeat(64) + '\n');
+}
+
+export async function runWithFallback<T>(
+  dbAction: () => Promise<T>,
+  fallbackAction: () => Promise<T>
+): Promise<T> {
+  if (useInMemoryFallback) {
+    return fallbackAction();
+  }
+  try {
+    return await dbAction();
+  } catch (err: any) {
+    const isDbConnError =
+      err?.name === 'PrismaClientInitializationError' ||
+      err?.name === 'PrismaClientRustPanicError' ||
+      err?.code === 'P1000' ||
+      err?.code === 'P1001' ||
+      err?.code === 'P1002' ||
+      err?.code === 'P1003' ||
+      err?.code === 'P1017' ||
+      (typeof err?.message === 'string' && (
+        err.message.includes('Authentication failed') ||
+        err.message.includes('credentials') ||
+        err.message.includes("Can't reach database server") ||
+        err.message.includes('does not exist') ||
+        err.message.includes('connect ECONNREFUSED')
+      ));
+
+    if (isDbConnError) {
+      activateInMemoryFallback(err.message?.split('\n')[0]);
+      return fallbackAction();
+    }
+    throw err;
+  }
+}
 
 // ---------------------------------------------------------------------------
 // Re-export the shared DB shape types (same interface as repository.ts)
@@ -968,4 +1024,54 @@ export class DbAppRepository {
   }
 }
 
-export const repository = new DbAppRepository();
+export function createResilientRepository(
+  dbRepo: DbAppRepository,
+  inMemRepo: AppRepository
+): DbAppRepository {
+  return new Proxy(dbRepo as any, {
+    get(target, prop, receiver) {
+      const orig = target[prop];
+      if (typeof orig !== 'function') {
+        return Reflect.get(target, prop, receiver);
+      }
+      return async function (...args: any[]) {
+        if (useInMemoryFallback) {
+          const fallbackFn = (inMemRepo as any)[prop];
+          if (typeof fallbackFn === 'function') {
+            return fallbackFn.apply(inMemRepo, args);
+          }
+        }
+        try {
+          return await orig.apply(target, args);
+        } catch (err: any) {
+          const isDbConnError =
+            err?.name === 'PrismaClientInitializationError' ||
+            err?.name === 'PrismaClientRustPanicError' ||
+            err?.code === 'P1000' ||
+            err?.code === 'P1001' ||
+            err?.code === 'P1002' ||
+            err?.code === 'P1003' ||
+            err?.code === 'P1017' ||
+            (typeof err?.message === 'string' && (
+              err.message.includes('Authentication failed') ||
+              err.message.includes('credentials') ||
+              err.message.includes("Can't reach database server") ||
+              err.message.includes('does not exist') ||
+              err.message.includes('connect ECONNREFUSED')
+            ));
+
+          if (isDbConnError) {
+            activateInMemoryFallback(err.message?.split('\n')[0]);
+            const fallbackFn = (inMemRepo as any)[prop];
+            if (typeof fallbackFn === 'function') {
+              return fallbackFn.apply(inMemRepo, args);
+            }
+          }
+          throw err;
+        }
+      };
+    },
+  });
+}
+
+export const repository = createResilientRepository(new DbAppRepository(), inMemoryRepo);
