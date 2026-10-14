@@ -171,9 +171,20 @@ const buildServer = async () => {
 // ---------------------------------------------------------------------------
 const start = async () => {
   try {
+    // Upfront DB connectivity check: detect invalid credentials/missing DB and activate in-memory fallback
+    try {
+      await prisma.$queryRaw`SELECT 1`;
+    } catch (dbErr: any) {
+      activateInMemoryFallback(dbErr?.message?.split('\n')[0]);
+    }
+
     const server = await buildServer();
 
     await server.listen({ port: env.PORT, host: env.HOST });
+
+    const seedLabel = isUsingInMemoryFallback()
+      ? 'Loaded (In-Memory Fallback)'
+      : 'Loaded (PostgreSQL)';
 
     server.log.info(`
 ╔═══════════════════════════════════════════════════════════╗
@@ -182,7 +193,7 @@ const start = async () => {
 ║  Environment: ${env.NODE_ENV.padEnd(42)}║
 ║  Listening:   http://${env.HOST}:${env.PORT}${' '.repeat(Math.max(0, 36 - `http://${env.HOST}:${env.PORT}`.length))}║
 ║  Timezone:    ${env.TIMEZONE.padEnd(42)}║
-║  Seed Data:   ${(repository ? 'Loaded' : 'None').padEnd(42)}║
+║  Seed Data:   ${seedLabel.padEnd(42)}║
 ╚═══════════════════════════════════════════════════════════╝
     `);
   } catch (err) {

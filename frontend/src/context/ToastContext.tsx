@@ -246,10 +246,10 @@ export const ToastProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       {children}
       {toast && currentVariant && (
         <View
-          pointerEvents="box-none"
           style={[
             styles.overlayContainer,
             {
+              pointerEvents: 'box-none' as any,
               bottom: bottomInset,
               alignItems: isDesktopWeb ? 'flex-end' : 'center',
               paddingRight: isDesktopWeb ? 28 : 16,
