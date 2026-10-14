@@ -526,7 +526,7 @@ export const SuperAdminStaffScreen: React.FC = () => {
                   {/* Assigned Classes */}
                   <View style={{ flex: 1.2 }}>
                     <Text style={styles.rowBodyText}>
-                      {user.ccClassId || (user.teachingAssignments ? `${user.teachingAssignments.length} Classes` : '1 Class')}
+                      {user.ccClassId || (user.designation ? `${user.designation}` : '1 Class')}
                     </Text>
                   </View>
 
