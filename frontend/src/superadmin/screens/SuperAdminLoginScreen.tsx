@@ -10,6 +10,7 @@ import {
   Platform,
   ActivityIndicator,
   useWindowDimensions,
+  Keyboard,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
@@ -40,11 +41,30 @@ export const SuperAdminLoginScreen: React.FC<SuperAdminLoginScreenProps> = ({
   const [formError, setFormError] = useState<string | null>(null);
   const [adminIdFocused, setAdminIdFocused] = useState(false);
   const [passwordFocused, setPasswordFocused] = useState(false);
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
 
   // Mobile chalkboard collapse state (prevents keyboard from pushing password field off-screen)
-  const [manualChalkboardCollapsed, setManualChalkboardCollapsed] = useState(false);
+  // On mobile (<860px), start collapsed by default so the login form is immediately visible
+  const [manualChalkboardCollapsed, setManualChalkboardCollapsed] = useState(true);
   const isInputFocused = adminIdFocused || passwordFocused;
-  const isChalkboardCollapsed = !isDesktop && (manualChalkboardCollapsed || isInputFocused);
+  const isChalkboardCollapsed =
+    !isDesktop && (manualChalkboardCollapsed || isInputFocused || keyboardVisible);
+
+  // Keyboard listener to dynamically collapse chalkboard and adjust bottom padding
+  useEffect(() => {
+    const showSub = Keyboard.addListener(
+      Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow',
+      () => setKeyboardVisible(true)
+    );
+    const hideSub = Keyboard.addListener(
+      Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide',
+      () => setKeyboardVisible(false)
+    );
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
 
   // Refs for keyboard navigation & auto-scrolling
   const passwordInputRef = useRef<TextInput>(null);
@@ -54,8 +74,8 @@ export const SuperAdminLoginScreen: React.FC<SuperAdminLoginScreenProps> = ({
     setAdminIdFocused(true);
     if (!isDesktop) {
       setTimeout(() => {
-        scrollViewRef.current?.scrollTo({ y: 0, animated: true });
-      }, 60);
+        scrollViewRef.current?.scrollTo({ y: 50, animated: true });
+      }, 100);
     }
   };
 
@@ -63,8 +83,8 @@ export const SuperAdminLoginScreen: React.FC<SuperAdminLoginScreenProps> = ({
     setPasswordFocused(true);
     if (!isDesktop) {
       setTimeout(() => {
-        scrollViewRef.current?.scrollTo({ y: 0, animated: true });
-      }, 60);
+        scrollViewRef.current?.scrollTo({ y: 140, animated: true });
+      }, 100);
     }
   };
 
@@ -393,7 +413,7 @@ export const SuperAdminLoginScreen: React.FC<SuperAdminLoginScreenProps> = ({
 
   return (
     <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : Platform.OS === 'android' ? 'height' : undefined}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       style={styles.root}
     >
       {isDesktop ? (
@@ -409,7 +429,7 @@ export const SuperAdminLoginScreen: React.FC<SuperAdminLoginScreenProps> = ({
           style={styles.mobileContainer}
           contentContainerStyle={[
             styles.mobileScrollContent,
-            { paddingBottom: 32 + bottomInset },
+            { paddingBottom: (keyboardVisible ? 260 : 36) + bottomInset },
           ]}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
