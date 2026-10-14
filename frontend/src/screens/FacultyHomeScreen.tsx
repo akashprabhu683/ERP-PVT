@@ -266,46 +266,10 @@ const styles = StyleSheet.create({
     letterSpacing: -0.2,
     marginBottom: 9,
   },
-  designationText: {
-    fontSize: 12,
-    color: Colors.textSecondary,
-  },
-  deptText: {
-    fontSize: 11,
-    color: Colors.textMuted,
-    marginTop: 2,
-  },
-  dateAvailabilityRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingTop: 10,
-    borderTopWidth: 1,
-    borderTopColor: Colors.surfaceSubtle,
-  },
-  dateLabel: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: Colors.textSecondary,
-  },
-  ccCard: {
-    backgroundColor: Colors.presentSoft,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: Colors.presentBorder,
-    padding: 12,
-    marginBottom: 14,
-  },
-  ccCardHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  ccIconBox: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: Colors.presentSoft,
+  heroButton: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 8,
+    paddingVertical: 8,
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: '#000000',
@@ -373,53 +337,13 @@ const styles = StyleSheet.create({
   periodRight: {
     alignItems: 'flex-end',
   },
-  freePeriodTitle: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: Colors.text,
-  },
-  freePeriodDesc: {
-    fontSize: 12,
-    color: Colors.textSecondary,
-    textAlign: 'center',
-    marginTop: 4,
-    lineHeight: 18,
-  },
-  unavailableHeroCard: {
-    backgroundColor: Colors.absentSoft,
+
+  /* Badges */
+  acceptedBadge: {
+    backgroundColor: '#DCFCE7', // soft emerald
+    paddingHorizontal: 8,
+    paddingVertical: 3,
     borderRadius: 14,
-    borderWidth: 1,
-    borderColor: Colors.absentBorder,
-    padding: 20,
-    alignItems: 'center',
-  },
-  unavailIconCircle: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: Colors.absentSoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 10,
-  },
-  unavailTitle: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: Colors.absentDark,
-  },
-  unavailDesc: {
-    fontSize: 12,
-    color: Colors.textSecondary,
-    textAlign: 'center',
-    marginTop: 4,
-    lineHeight: 18,
-  },
-  editAvailBtn: {
-    marginTop: 12,
-    backgroundColor: Colors.absentDark,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 8,
   },
   acceptedBadgeText: {
     fontSize: 10.5,

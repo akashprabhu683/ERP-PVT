@@ -9,6 +9,7 @@ import {
   Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Colors, Typography, Spacing, Radius, RowHeight } from '../../theme/colors';
 import { NavItemConfig, ScreenId } from '../../utils/permissions';
 import { NotificationBadge } from './NotificationBadge';
@@ -54,6 +55,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
                 activeOpacity={0.7}
               >
                 <View style={styles.iconContainer}>
+                  {isActive && <View style={styles.activeDot} />}
                   <Ionicons
                     name={icon as any}
                     size={20}
@@ -79,16 +81,15 @@ export const BottomNav: React.FC<BottomNavProps> = ({
           {hasMore && (
             <TouchableOpacity
               style={styles.tab}
-              onPress={() => onSelectScreen(item.id)}
+              onPress={() => setMoreModalVisible(true)}
               activeOpacity={0.75}
             >
-              {/* Active indicator dot above icon */}
               <View style={styles.iconContainer}>
-                {isActive && <View style={styles.activeDot} />}
+                {isOverflowActive && <View style={styles.activeDot} />}
                 <Ionicons
-                  name={icon as any}
+                  name={isOverflowActive ? 'grid' : 'grid-outline'}
                   size={21}
-                  color={isActive ? Colors.primary : Colors.textMuted}
+                  color={isOverflowActive ? Colors.primary : Colors.textMuted}
                 />
                 {overflowItems.some((i) => (i.badgeCount || 0) > 0) && (
                   <View style={styles.badgeWrapper}>
@@ -103,37 +104,8 @@ export const BottomNav: React.FC<BottomNavProps> = ({
                 More
               </Text>
             </TouchableOpacity>
-          );
-        })}
-
-        {/* 'More' tab for roles with > 5 destinations (e.g. HOD) */}
-        {hasMore && (
-          <TouchableOpacity
-            style={styles.tab}
-            onPress={() => setMoreModalVisible(true)}
-            activeOpacity={0.75}
-          >
-            <View style={styles.iconContainer}>
-              {isOverflowActive && <View style={styles.activeDot} />}
-              <Ionicons
-                name={isOverflowActive ? 'grid' : 'grid-outline'}
-                size={21}
-                color={isOverflowActive ? Colors.primary : Colors.textMuted}
-              />
-              {overflowItems.some((i) => (i.badgeCount || 0) > 0) && (
-                <View style={styles.badgeWrapper}>
-                  <NotificationBadge dotOnly size="sm" />
-                </View>
-              )}
-            </View>
-            <Text
-              style={[styles.label, isOverflowActive && styles.labelActive]}
-              numberOfLines={1}
-            >
-              More
-            </Text>
-          </TouchableOpacity>
-        )}
+          )}
+        </View>
       </View>
 
       {/* Overflow Bottom Sheet Modal for Mobile */}
@@ -230,15 +202,17 @@ export const BottomNav: React.FC<BottomNavProps> = ({
 
 const styles = StyleSheet.create({
   bar: {
-    height: RowHeight.bottomNav,
     backgroundColor: Colors.surface,
     borderTopWidth: 1,
     borderTopColor: Colors.border,
+    justifyContent: 'flex-start',
+  },
+  tabsRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-around',
-    paddingBottom: 4,
-    // No shadow — hairline only
+    height: 48,
+    width: '100%',
   },
   tab: {
     flex: 1,

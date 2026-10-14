@@ -10,7 +10,8 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors, Typography, Spacing, Radius, RowHeight } from '../theme/colors';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Colors } from '../theme/colors';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { mockTeachingService } from '../services/mock/mockTeachingService';
@@ -413,76 +414,57 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    padding: Spacing.xxxl,
+    paddingHorizontal: 14,
+    paddingTop: Platform.OS === 'web' ? 10 : 8,
+    paddingBottom: 8,
+    backgroundColor: '#F8FAFC',
   },
-  loadingText: {
-    marginTop: Spacing.md,
-    fontSize: Typography.sm,
-    color: Colors.textMuted,
-    fontWeight: Typography.medium,
-  },
-
-  // Period Selector Bar
-  periodSelectorBar: {
-    backgroundColor: Colors.surface,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
-    paddingVertical: 5,
-  },
-  periodScrollContent: {
-    paddingHorizontal: Spacing.md,
-    gap: Spacing.xs,
-  },
-  periodChip: {
+  backButton: {
+    width: 34,
+    height: 34,
+    borderRadius: 8,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 5,
-    paddingHorizontal: Spacing.md,
-    borderRadius: Radius.sm,
-    backgroundColor: Colors.background,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    minWidth: 52,
+    marginRight: 10,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04,
+    shadowRadius: 2,
+    elevation: 1,
   },
-  periodChipActive: {
-    backgroundColor: Colors.primarySoft,
-    borderColor: Colors.primaryBorder,
+  headerTextWrap: {
+    flex: 1,
   },
-  periodChipLabel: {
-    fontSize: Typography.xs,
-    fontWeight: Typography.bold,
-    color: Colors.textSecondary,
+  headerTitle: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: '#0F172A',
+    letterSpacing: -0.3,
   },
-  periodChipLabelActive: {
-    color: Colors.primary,
-  },
-  periodChipTime: {
-    fontSize: 9,
-    fontWeight: Typography.medium,
-    color: Colors.textMuted,
+  headerSubtitle: {
+    fontSize: 11,
+    fontWeight: '500',
+    color: '#64748B',
     marginTop: 1,
   },
-  periodChipTimeActive: {
-    color: Colors.primary,
-  },
 
-  // Top Info Panel
-  topInfoPanel: {
-    backgroundColor: Colors.surface,
-    paddingHorizontal: Spacing.lg,
-    paddingTop: Spacing.sm,
-    paddingBottom: Spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
+  scrollArea: {
+    flex: 1,
+  },
+  scrollContent: {
+    paddingHorizontal: 14,
+    paddingBottom: 16,
   },
 
   /* Stats Row */
   statsRow: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    marginBottom: Spacing.sm,
+    gap: 6,
+    marginBottom: 8,
+    marginTop: 2,
   },
   statCardPresent: {
     flex: 1,
@@ -490,233 +472,133 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     paddingVertical: 6,
     alignItems: 'center',
-    gap: Spacing.xs,
+    justifyContent: 'center',
   },
-  classTitle: {
-    fontSize: Typography.lg,
-    fontWeight: Typography.bold,
-    color: Colors.text,
-    letterSpacing: -0.4,
-  },
-  subjectTitle: {
-    fontSize: Typography.xs,
-    fontWeight: Typography.semibold,
-    color: Colors.textSecondary,
-    marginTop: 1,
+  statNumberPresent: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#166534',
   },
   statLabelPresent: {
     fontSize: 10,
     fontWeight: '600',
     color: '#166534',
     marginTop: 1,
-    fontWeight: Typography.medium,
-  },
-  rejectionBanner: {
-    backgroundColor: Colors.absentSoft,
-    borderWidth: 1,
-    borderColor: Colors.absentBorder,
-    borderRadius: Radius.sm,
-    padding: Spacing.sm,
-    marginBottom: Spacing.sm,
-  },
-  rejectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.xs,
-    marginBottom: 2,
-  },
-  rejectionHeaderText: {
-    fontSize: Typography.xs,
-    fontWeight: Typography.semibold,
-    color: Colors.absent,
-  },
-  rejectionBodyText: {
-    fontSize: Typography.xs,
-    color: Colors.textSecondary,
-    lineHeight: 16,
-  },
-  feedbackBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: Colors.presentSoft,
-    borderWidth: 1,
-    borderColor: Colors.presentBorder,
-    borderRadius: Radius.sm,
-    padding: Spacing.sm,
-    gap: Spacing.sm,
-    marginBottom: Spacing.sm,
-  },
-  feedbackText: {
-    fontSize: Typography.xs,
-    fontWeight: Typography.medium,
-    color: Colors.present,
-    flex: 1,
   },
 
-  // Counters Strip
-  counterStrip: {
-    flexDirection: 'row',
-    backgroundColor: Colors.background,
-    borderRadius: Radius.sm,
-    paddingVertical: Spacing.xs,
-    paddingHorizontal: Spacing.xs,
-    justifyContent: 'space-around',
+  statCardAbsent: {
+    flex: 1,
+    backgroundColor: '#FEE2E2', // light red
+    borderRadius: 8,
+    paddingVertical: 6,
     alignItems: 'center',
-    marginBottom: Spacing.sm,
-    borderWidth: 1,
-    borderColor: Colors.border,
+    justifyContent: 'center',
   },
-  statPill: {
-    alignItems: 'center',
-    paddingHorizontal: Spacing.xs,
+  statNumberAbsent: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#991B1B',
   },
-  unmarkedHighlight: {
-    backgroundColor: Colors.pendingSoft,
-    borderRadius: Radius.xs,
-    paddingHorizontal: Spacing.xs,
-  },
-  statNum: {
-    fontSize: Typography.md,
-    fontWeight: Typography.bold,
-    letterSpacing: -0.3,
-  },
-  statTag: {
-    fontSize: 9,
-    fontWeight: Typography.medium,
-    color: Colors.textMuted,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  statDivider: {
-    width: 1,
-    height: 14,
-    backgroundColor: Colors.border,
+  statLabelAbsent: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: '#991B1B',
+    marginTop: 1,
   },
 
-  // Actions Bar
-  actionsBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.xs,
-  },
-  searchBox: {
+  statCardOD: {
     flex: 1,
-    flexDirection: 'row',
+    backgroundColor: '#FEF3C7', // light amber
+    borderRadius: 8,
+    paddingVertical: 6,
     alignItems: 'center',
-    backgroundColor: Colors.background,
-    borderRadius: Radius.sm,
-    paddingHorizontal: Spacing.sm,
-    height: 34,
-    borderWidth: 1,
-    borderColor: Colors.border,
+    justifyContent: 'center',
+  },
+  statNumberOD: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#92400E',
+  },
+  statLabelOD: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: '#92400E',
+    marginTop: 1,
+  },
+
+  statCardUnmarked: {
+    flex: 1,
+    backgroundColor: '#E2E8F0', // light slate/blue
+    borderRadius: 8,
+    paddingVertical: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  statNumberUnmarked: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#334155',
+  },
+  statLabelUnmarked: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: '#334155',
+    marginTop: 1,
+  },
+
+  /* Search Bar */
+  searchContainer: {
+    marginBottom: 8,
   },
   searchInput: {
-    flex: 1,
-    fontSize: Typography.xs,
-    color: Colors.text,
-    marginLeft: Spacing.xs,
-    paddingVertical: 0,
-  },
-  batchBtn: {
-    paddingHorizontal: Spacing.sm,
-    height: 34,
-    borderRadius: Radius.sm,
-    backgroundColor: Colors.presentSoft,
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: Colors.presentBorder,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  batchBtnAbsent: {
-    backgroundColor: Colors.absentSoft,
-    borderColor: Colors.absentBorder,
-  },
-  batchBtnText: {
-    fontSize: Typography.xs,
-    fontWeight: Typography.semibold,
-    color: Colors.present,
+    borderColor: '#E2E8F0',
+    borderRadius: 8,
+    paddingVertical: 6.5,
+    paddingHorizontal: 12,
+    fontSize: 12.5,
+    color: '#0F172A',
   },
 
-  // Empty Session Box
-  emptySessionBox: {
-    backgroundColor: Colors.surface,
-    padding: Spacing.xxl,
-    margin: Spacing.lg,
-    borderRadius: Radius.lg,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: Colors.border,
+  /* Warning Banner */
+  warningBanner: {
+    backgroundColor: '#FEF3C7',
+    borderRadius: 8,
+    paddingVertical: 7,
+    paddingHorizontal: 10,
+    marginBottom: 8,
   },
-  emptySessionTitle: {
-    fontSize: Typography.base,
-    fontWeight: Typography.semibold,
-    color: Colors.text,
-    marginTop: Spacing.sm,
-    letterSpacing: -0.2,
-  },
-  emptySessionSub: {
-    fontSize: Typography.xs,
-    color: Colors.textMuted,
-    marginTop: 2,
-    textAlign: 'center',
+  warningBannerText: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: '#92400E',
+    lineHeight: 15,
   },
 
-  // Roster Content — Quiet Ledger flat ledger rows
-  rosterScroll: {
-    flex: 1,
+  /* Student List */
+  studentList: {
+    gap: 5,
   },
-  rosterContent: {
-    paddingVertical: Spacing.sm,
-    paddingHorizontal: Spacing.md,
-    paddingBottom: Spacing.xxl,
-    maxWidth: 800,
-    alignSelf: 'center',
-    width: '100%',
-    gap: 1,
-  },
-  emptyRoster: {
-    padding: Spacing.xxxl,
-    alignItems: 'center',
-  },
-  emptyRosterText: {
-    fontSize: Typography.sm,
-    color: Colors.textMuted,
-    textAlign: 'center',
-  },
-  // Flat ledger row — no card radius/shadow; hairline separator between rows
-  studentRow: {
+  studentCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Colors.surface,
-    paddingVertical: 9,
-    paddingHorizontal: Spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
-    // Left stripe applied via borderLeftWidth in active variants
-    borderLeftWidth: 3,
-    borderLeftColor: 'transparent',
-    gap: Spacing.sm,
-    minHeight: RowHeight.compact,
+    justifyContent: 'space-between',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    paddingVertical: 6.5,
+    paddingHorizontal: 10,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.02,
+    shadowRadius: 2,
+    elevation: 1,
   },
-  rowPresent: {
-    borderLeftColor: Colors.present,
-  },
-  rowAbsent: {
-    borderLeftColor: Colors.absent,
-  },
-  rowOD: {
-    borderLeftColor: Colors.od,
-  },
-  rollBadge: {
-    width: 26,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  rollText: {
-    fontSize: 10,
-    fontWeight: Typography.medium,
-    color: Colors.textMuted,
-    letterSpacing: 0.2,
+  studentCardUnmarked: {
+    borderWidth: 1.5,
+    borderColor: '#F59E0B', // Amber outline for unmarked students!
   },
   studentInfo: {
     flex: 1,
@@ -730,191 +612,69 @@ const styles = StyleSheet.create({
     letterSpacing: 0.2,
   },
   studentName: {
-    fontSize: Typography.sm,
-    fontWeight: Typography.semibold,
-    color: Colors.text,
-  },
-  regNoText: {
-    fontSize: 10,
-    color: Colors.textMuted,
-    fontWeight: Typography.medium,
-    marginTop: 1,
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#0F172A',
   },
 
   /* Toggle Buttons */
   toggleGroup: {
     flexDirection: 'row',
-    gap: 3,
+    gap: 4,
   },
   toggleBtn: {
-    width: 32,
-    height: 30,
-    borderRadius: Radius.xs,
-    backgroundColor: Colors.background,
+    width: 36,
+    height: 29,
+    borderRadius: 6,
     borderWidth: 1,
     borderColor: '#CBD5E1',
     backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  toggleText: {
-    fontSize: 10,
-    fontWeight: Typography.semibold,
-    color: Colors.textMuted,
-  },
-  btnActiveP: {
-    backgroundColor: Colors.present,
-    borderColor: Colors.presentDark,
-  },
-  textActiveP: {
-    color: Colors.textInverse,
-  },
-  btnActiveA: {
-    backgroundColor: Colors.absent,
-    borderColor: Colors.absentDark,
-  },
-  textActiveA: {
-    color: Colors.textInverse,
-  },
-  btnActiveOD: {
-    backgroundColor: Colors.od,
-    borderColor: Colors.odDark,
-  },
-  textActiveOD: {
-    color: Colors.textInverse,
+  toggleBtnText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: '#475569',
   },
 
-  // Bottom Submission Bar
+  /* Active Button States */
+  toggleBtnPresentActive: {
+    backgroundColor: '#15803D', // Dark green
+    borderColor: '#15803D',
+  },
+  toggleBtnAbsentActive: {
+    backgroundColor: '#B91C1C', // Dark red
+    borderColor: '#B91C1C',
+  },
+  toggleBtnODActive: {
+    backgroundColor: '#B45309', // Dark amber
+    borderColor: '#B45309',
+  },
+  toggleBtnTextActive: {
+    color: '#FFFFFF',
+    fontWeight: '800',
+  },
+
+  /* Loading */
+  loadingBox: {
+    paddingVertical: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  loadingText: {
+    fontSize: 12.5,
+    color: '#64748B',
+  },
+
+  /* Bottom Fixed Bar */
   bottomBar: {
-    backgroundColor: Colors.surface,
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.sm,
+    paddingHorizontal: 14,
+    paddingTop: 8,
+    backgroundColor: '#FFFFFF',
     borderTopWidth: 1,
-    borderTopColor: Colors.border,
-  },
-  readOnlyNoteBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: Spacing.xs,
-    paddingVertical: Spacing.xs,
-  },
-  readOnlyNoteText: {
-    fontSize: Typography.xs,
-    fontWeight: Typography.medium,
-    color: Colors.textMuted,
-  },
-  submitBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: Colors.primary,
-    paddingVertical: 11,
-    borderRadius: Radius.md,
-  },
-  submitBtnDisabled: {
-    backgroundColor: Colors.textDisabled,
-    opacity: 0.7,
-  },
-  submitBtnCorrection: {
-    backgroundColor: Colors.absentDark,
-  },
-  submitBtnText: {
-    fontSize: Typography.sm,
-    fontWeight: Typography.semibold,
-    color: Colors.textInverse,
-    letterSpacing: 0.1,
-  },
-
-  // Confirmation Modal
-  confirmOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(18, 20, 23, 0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: Spacing.lg,
-  },
-  confirmCard: {
-    width: '100%',
-    maxWidth: 400,
-    backgroundColor: Colors.surface,
-    borderRadius: Radius.lg,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    padding: Spacing.lg,
-  },
-  confirmHeader: {
-    alignItems: 'center',
-    marginBottom: Spacing.md,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
-    paddingBottom: Spacing.md,
-  },
-  confirmTitle: {
-    fontSize: Typography.md,
-    fontWeight: Typography.semibold,
-    color: Colors.text,
-    marginTop: Spacing.sm,
-    letterSpacing: -0.2,
-  },
-  confirmSubtitle: {
-    fontSize: Typography.xs,
-    color: Colors.textMuted,
-    textAlign: 'center',
-    marginTop: 2,
-  },
-  summaryTable: {
-    backgroundColor: Colors.background,
-    borderRadius: Radius.sm,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    padding: Spacing.sm,
-    marginBottom: Spacing.md,
-    gap: Spacing.xs,
-  },
-  tableRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingVertical: 2,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
-  },
-  tableLabel: {
-    fontSize: Typography.xs,
-    color: Colors.textMuted,
-    fontWeight: Typography.medium,
-  },
-  tableVal: {
-    fontSize: Typography.xs,
-    fontWeight: Typography.semibold,
-    color: Colors.text,
-    flex: 1,
-    textAlign: 'right',
-  },
-  tallyBox: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    marginTop: Spacing.sm,
-    paddingTop: Spacing.sm,
-  },
-  tallyPill: {
-    alignItems: 'center',
-  },
-  tallyNum: {
-    fontSize: Typography.xl,
-    fontWeight: Typography.bold,
-    letterSpacing: -0.5,
-  },
-  tallyTag: {
-    fontSize: 9,
-    color: Colors.textMuted,
-    fontWeight: Typography.medium,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  confirmActions: {
-    flexDirection: 'row',
-    gap: Spacing.sm,
+    borderTopColor: '#E2E8F0',
   },
   disabledSubmitBtn: {
     backgroundColor: '#CBD5E1',
@@ -922,16 +682,11 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 10,
-    borderRadius: Radius.md,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    backgroundColor: Colors.background,
   },
-  cancelBtnText: {
-    fontSize: Typography.sm,
-    fontWeight: Typography.medium,
-    color: Colors.textSecondary,
+  disabledSubmitBtnText: {
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: '#475569',
   },
   activeSubmitBtn: {
     backgroundColor: '#15803D',
@@ -939,13 +694,16 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 10,
-    borderRadius: Radius.md,
-    backgroundColor: Colors.primary,
+    shadowColor: '#15803D',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.16,
+    shadowRadius: 4,
+    elevation: 2,
   },
-  confirmSubmitBtnText: {
-    fontSize: Typography.sm,
-    fontWeight: Typography.semibold,
-    color: Colors.textInverse,
+  activeSubmitBtnText: {
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: '#FFFFFF',
+    letterSpacing: -0.2,
   },
 });
