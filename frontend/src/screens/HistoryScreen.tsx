@@ -7,9 +7,11 @@ import {
   TouchableOpacity,
   TextInput,
   Modal,
+  Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors } from '../theme/colors';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Colors, Typography } from '../theme/colors';
 import { useAuth } from '../context/AuthContext';
 import { mockTeachingService } from '../services/mock/mockTeachingService';
 import { AttendanceSession, TeachingAssignment } from '../types/attendance';
@@ -19,6 +21,7 @@ import {
   getSyncStatusConfig,
 } from '../utils/attendanceCalculations';
 import { EmptyState } from '../components/shell/EmptyState';
+import { getMobileBottomInset } from '../utils/safeArea';
 
 interface HistoryScreenProps {
   onNavigateToCorrection?: (session: AttendanceSession, assignment?: TeachingAssignment) => void;
@@ -27,6 +30,8 @@ interface HistoryScreenProps {
 export const HistoryScreen: React.FC<HistoryScreenProps> = ({ onNavigateToCorrection }) => {
   const { currentUser } = useAuth();
   const staffId = currentUser?.staffId || 'FAC001';
+  const insets = useSafeAreaInsets();
+  const bottomInset = getMobileBottomInset(insets.bottom);
 
   const [sessions, setSessions] = useState<AttendanceSession[]>([]);
   const [assignments, setAssignments] = useState<TeachingAssignment[]>([]);
@@ -34,9 +39,8 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({ onNavigateToCorrec
 
   // Filters
   const [searchQuery, setSearchQuery] = useState('');
-  const [dateFilter, setDateFilter] = useState<'ALL' | 'TODAY' | 'WEEK'>('ALL');
+  const [yearFilter, setYearFilter] = useState<'ALL' | '1' | '2' | '3' | '4'>('ALL');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
-  const [periodFilter, setPeriodFilter] = useState<string>('ALL');
 
   useEffect(() => {
     loadSessions();
@@ -55,8 +59,6 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({ onNavigateToCorrec
     setAssignments(asgs);
   };
 
-  const todayStr = new Date().toISOString().split('T')[0];
-
   // Multi-criteria filtering
   const filteredSessions = useMemo(() => {
     return sessions.filter((s) => {
@@ -69,42 +71,60 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({ onNavigateToCorrec
         if (!matchesClass && !matchesSubject && !matchesDept) return false;
       }
 
-      // Date Filter
-      if (dateFilter === 'TODAY' && s.sessionDate !== todayStr) return false;
-      if (dateFilter === 'WEEK') {
-        const sDate = new Date(s.sessionDate);
-        const diffDays = (Date.now() - sDate.getTime()) / (1000 * 3600 * 24);
-        if (diffDays > 7) return false;
-      }
+      // Year Filter
+      if (yearFilter !== 'ALL' && String(s.year) !== yearFilter) return false;
 
       // Status Filter
       if (statusFilter !== 'ALL' && s.academicStatus !== statusFilter) return false;
 
-      // Period Filter
-      if (periodFilter !== 'ALL' && s.periodId !== periodFilter) return false;
-
       return true;
     });
-  }, [sessions, searchQuery, dateFilter, statusFilter, periodFilter, todayStr]);
+  }, [sessions, searchQuery, yearFilter, statusFilter]);
 
-  const STATUS_OPTIONS = ['ALL', 'SUBMITTED', 'REJECTED', 'RESUBMITTED', 'ACCEPTED', 'FINAL'];
-  const PERIOD_OPTIONS = ['ALL', 'P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8'];
+  const YEAR_OPTIONS: Array<{ key: 'ALL' | '1' | '2' | '3' | '4'; label: string }> = [
+    { key: 'ALL', label: 'All' },
+    { key: '1', label: '1st' },
+    { key: '2', label: '2nd' },
+    { key: '3', label: '3rd' },
+    { key: '4', label: '4th' },
+  ];
+
+  const STATUS_OPTIONS = ['ALL', 'SUBMITTED', 'REJECTED', 'ACCEPTED', 'FINAL'];
 
   return (
     <View style={styles.container}>
-      {/* Top Filter Header */}
-      <View style={styles.filterSection}>
+      {/* 1. Header with Editorial Serif Title & Filter Row (Matches 08-History.png) */}
+      <View style={styles.headerSection}>
         <View style={styles.titleRow}>
-          <Text style={styles.screenTitle}>Attendance History</Text>
+          <Text style={styles.screenTitle}>History</Text>
           <Text style={styles.countText}>{filteredSessions.length} recorded session(s)</Text>
         </View>
 
-        {/* Search Input */}
+        {/* Year Filter Pills: All, 1st, 2nd, 3rd, 4th */}
+        <View style={styles.yearPillsRow}>
+          {YEAR_OPTIONS.map((opt) => {
+            const isActive = yearFilter === opt.key;
+            return (
+              <TouchableOpacity
+                key={opt.key}
+                style={[styles.yearPill, isActive && styles.yearPillActive]}
+                onPress={() => setYearFilter(opt.key)}
+                activeOpacity={0.8}
+              >
+                <Text style={[styles.yearPillText, isActive && styles.yearPillTextActive]}>
+                  {opt.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+
+        {/* Search Bar */}
         <View style={styles.searchBar}>
           <Ionicons name="search" size={16} color={Colors.textMuted} />
           <TextInput
             style={styles.searchInput}
-            placeholder="Search class, subject or department..."
+            placeholder="Search class, subject or period..."
             value={searchQuery}
             onChangeText={setSearchQuery}
             placeholderTextColor={Colors.textMuted}
@@ -116,69 +136,29 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({ onNavigateToCorrec
           )}
         </View>
 
-        {/* Date Filter Pills */}
-        <View style={styles.filterRow}>
-          <TouchableOpacity
-            style={[styles.filterChip, dateFilter === 'ALL' && styles.filterChipActive]}
-            onPress={() => setDateFilter('ALL')}
-          >
-            <Text style={[styles.filterChipText, dateFilter === 'ALL' && styles.filterChipTextActive]}>
-              All Dates
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.filterChip, dateFilter === 'TODAY' && styles.filterChipActive]}
-            onPress={() => setDateFilter('TODAY')}
-          >
-            <Text style={[styles.filterChipText, dateFilter === 'TODAY' && styles.filterChipTextActive]}>
-              Today
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.filterChip, dateFilter === 'WEEK' && styles.filterChipActive]}
-            onPress={() => setDateFilter('WEEK')}
-          >
-            <Text style={[styles.filterChipText, dateFilter === 'WEEK' && styles.filterChipTextActive]}>
-              Past 7 Days
-            </Text>
-          </TouchableOpacity>
-        </View>
-
         {/* Status Scroll */}
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.horizontalScroll}>
-          <Text style={styles.scrollLabel}>Status:</Text>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.statusScroll}>
           {STATUS_OPTIONS.map((st) => (
             <TouchableOpacity
               key={st}
-              style={[styles.miniChip, statusFilter === st && styles.miniChipActive]}
+              style={[styles.statusChip, statusFilter === st && styles.statusChipActive]}
               onPress={() => setStatusFilter(st)}
+              activeOpacity={0.8}
             >
-              <Text style={[styles.miniChipText, statusFilter === st && styles.miniChipTextActive]}>
+              <Text style={[styles.statusChipText, statusFilter === st && styles.statusChipTextActive]}>
                 {st === 'ALL' ? 'All Status' : st}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </ScrollView>
-
-        {/* Period Scroll */}
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.horizontalScroll}>
-          <Text style={styles.scrollLabel}>Period:</Text>
-          {PERIOD_OPTIONS.map((p) => (
-            <TouchableOpacity
-              key={p}
-              style={[styles.miniChip, periodFilter === p && styles.miniChipActive]}
-              onPress={() => setPeriodFilter(p)}
-            >
-              <Text style={[styles.miniChipText, periodFilter === p && styles.miniChipTextActive]}>
-                {p === 'ALL' ? 'All Periods' : p}
               </Text>
             </TouchableOpacity>
           ))}
         </ScrollView>
       </View>
 
-      {/* Sessions Feed */}
-      <ScrollView style={styles.feedScroll} contentContainerStyle={styles.feedContent}>
+      {/* 2. Sessions Feed */}
+      <ScrollView
+        style={styles.feedScroll}
+        contentContainerStyle={[styles.feedContent, { paddingBottom: 24 + bottomInset }]}
+        showsVerticalScrollIndicator={false}
+      >
         {filteredSessions.length === 0 ? (
           <EmptyState
             icon="file-tray-outline"
@@ -187,9 +167,8 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({ onNavigateToCorrec
             actionLabel="Reset Filters"
             onAction={() => {
               setSearchQuery('');
-              setDateFilter('ALL');
+              setYearFilter('ALL');
               setStatusFilter('ALL');
-              setPeriodFilter('ALL');
             }}
           />
         ) : (
@@ -214,7 +193,9 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({ onNavigateToCorrec
                 <View style={styles.cardHeader}>
                   <View style={styles.cardHeaderLeft}>
                     <View style={styles.classTitleRow}>
-                      <Text style={styles.classTitle}>{session.className || `Year ${session.year} Sec ${session.section}`}</Text>
+                      <Text style={styles.classTitle}>
+                        {session.className || `Year ${session.year} Sec ${session.section}`}
+                      </Text>
                       {session.periodId && <Badge label={session.periodId} variant="primary" size="sm" />}
                     </View>
                     <Text style={styles.subjectText}>
@@ -237,7 +218,7 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({ onNavigateToCorrec
                 {/* If Rejected: Callout Banner */}
                 {session.academicStatus === 'REJECTED' && (
                   <View style={styles.cardRejectionCallout}>
-                    <Ionicons name="alert-circle" size={14} color={Colors.absentDark} />
+                    <Ionicons name="alert-circle" size={15} color={Colors.rejected} />
                     <Text style={styles.cardRejectionText} numberOfLines={2}>
                       HOD: {session.rejectionReason}
                     </Text>
@@ -247,15 +228,19 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({ onNavigateToCorrec
                 {/* Bottom Tally */}
                 <View style={styles.cardFooter}>
                   <View style={styles.tallyNumbers}>
-                    <Text style={[styles.tallyText, { color: Colors.presentDark }]}>{session.presentCount} P</Text>
-                    <Text style={styles.tallyDot}>•</Text>
-                    <Text style={[styles.tallyText, { color: Colors.absentDark }]}>{session.absentCount} A</Text>
-                    <Text style={styles.tallyDot}>•</Text>
-                    <Text style={[styles.tallyText, { color: Colors.odDark }]}>{session.odCount} OD</Text>
+                    <View style={styles.miniPillPresent}>
+                      <Text style={styles.miniPillTextPresent}>{session.presentCount} P</Text>
+                    </View>
+                    <View style={styles.miniPillAbsent}>
+                      <Text style={styles.miniPillTextAbsent}>{session.absentCount} A</Text>
+                    </View>
+                    <View style={styles.miniPillOD}>
+                      <Text style={styles.miniPillTextOD}>{session.odCount} OD</Text>
+                    </View>
                   </View>
 
                   <View style={styles.footerRight}>
-                    <Text style={styles.rateHighlight}>{effectiveRate}% Attendance</Text>
+                    <Text style={styles.rateHighlight}>{effectiveRate}%</Text>
                     <Ionicons name="chevron-forward" size={16} color={Colors.textMuted} />
                   </View>
                 </View>
@@ -265,7 +250,7 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({ onNavigateToCorrec
         )}
       </ScrollView>
 
-      {/* Session Details Modal */}
+      {/* 3. Session Details Modal (Matches 09-Session-detail-final.png) */}
       {selectedSession && (
         <Modal
           visible={!!selectedSession}
@@ -276,9 +261,9 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({ onNavigateToCorrec
           <View style={styles.modalOverlay}>
             <View style={styles.modalCard}>
               <View style={styles.modalHeader}>
-                <View>
+                <View style={{ flex: 1 }}>
                   <Text style={styles.modalClassTitle}>
-                    {selectedSession.className} • {selectedSession.periodId}
+                    {selectedSession.className} · {selectedSession.periodId}
                   </Text>
                   <Text style={styles.modalSubjectTitle}>
                     {selectedSession.subjectName} ({selectedSession.subjectCode})
@@ -315,10 +300,10 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({ onNavigateToCorrec
                           onNavigateToCorrection(selectedSession, asg);
                           setSelectedSession(null);
                         }}
-                        activeOpacity={0.8}
+                        activeOpacity={0.88}
                       >
-                        <Ionicons name="create-outline" size={16} color={Colors.textInverse} style={{ marginRight: 6 }} />
-                        <Text style={styles.modalCorrectionBtnText}>Correct & Resubmit Roster</Text>
+                        <Ionicons name="create-outline" size={16} color={Colors.ctaText} style={{ marginRight: 6 }} />
+                        <Text style={styles.modalCorrectionBtnText}>Fix & Resubmit Roster</Text>
                       </TouchableOpacity>
                     )}
                   </View>
@@ -333,23 +318,23 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({ onNavigateToCorrec
 
               {/* Roster Counts Breakdown */}
               <View style={styles.breakdownRow}>
-                <View style={styles.breakdownItem}>
-                  <Text style={[styles.bdNum, { color: Colors.presentDark }]}>{selectedSession.presentCount}</Text>
-                  <Text style={styles.bdTag}>Present</Text>
+                <View style={[styles.breakdownItem, { backgroundColor: Colors.presentSoft }]}>
+                  <Text style={[styles.bdNum, { color: Colors.presentText }]}>{selectedSession.presentCount}</Text>
+                  <Text style={[styles.bdTag, { color: Colors.presentText }]}>Present</Text>
                 </View>
-                <View style={styles.breakdownItem}>
-                  <Text style={[styles.bdNum, { color: Colors.absentDark }]}>{selectedSession.absentCount}</Text>
-                  <Text style={styles.bdTag}>Absent</Text>
+                <View style={[styles.breakdownItem, { backgroundColor: Colors.absentSoft }]}>
+                  <Text style={[styles.bdNum, { color: Colors.absentText }]}>{selectedSession.absentCount}</Text>
+                  <Text style={[styles.bdTag, { color: Colors.absentText }]}>Absent</Text>
                 </View>
-                <View style={styles.breakdownItem}>
-                  <Text style={[styles.bdNum, { color: Colors.odDark }]}>{selectedSession.odCount}</Text>
-                  <Text style={styles.bdTag}>On Duty (OD)</Text>
+                <View style={[styles.breakdownItem, { backgroundColor: Colors.odSoft }]}>
+                  <Text style={[styles.bdNum, { color: Colors.odText }]}>{selectedSession.odCount}</Text>
+                  <Text style={[styles.bdTag, { color: Colors.odText }]}>On Duty</Text>
                 </View>
-                <View style={styles.breakdownItem}>
-                  <Text style={[styles.bdNum, { color: Colors.primary }]}>
+                <View style={[styles.breakdownItem, { backgroundColor: Colors.surfaceSubtle }]}>
+                  <Text style={[styles.bdNum, { color: Colors.text }]}>
                     {Math.round(((selectedSession.presentCount + selectedSession.odCount) / (selectedSession.totalStudents || 1)) * 100)}%
                   </Text>
-                  <Text style={styles.bdTag}>Effective Rate</Text>
+                  <Text style={[styles.bdTag, { color: Colors.textMuted }]}>Rate</Text>
                 </View>
               </View>
 
@@ -378,110 +363,114 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Colors.background,
   },
-  filterSection: {
-    backgroundColor: Colors.surface,
+  headerSection: {
+    backgroundColor: Colors.background,
     paddingHorizontal: 16,
-    paddingTop: 14,
+    paddingTop: Platform.OS === 'web' ? 14 : 10,
     paddingBottom: 10,
     borderBottomWidth: 1,
     borderBottomColor: Colors.border,
-    gap: 8,
+    gap: 10,
   },
   titleRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'baseline',
     justifyContent: 'space-between',
   },
   screenTitle: {
-    fontSize: 20,
-    fontWeight: '800',
+    fontFamily: Typography.fontFamilySerif,
+    fontSize: 24,
+    fontWeight: '700',
     color: Colors.text,
-    letterSpacing: -0.4,
+    letterSpacing: -0.3,
   },
   countText: {
-    fontSize: 12,
+    fontSize: 11.5,
     color: Colors.textMuted,
-    fontWeight: '600',
+    fontWeight: '500',
   },
-  searchBar: {
+
+  /* Year Filter Pills (Matches 08-History.png) */
+  yearPillsRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: Colors.surfaceSubtle,
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    height: 36,
-    gap: 6,
+    gap: 8,
   },
-  searchInput: {
+  yearPill: {
     flex: 1,
-    fontSize: 12,
-    color: Colors.text,
-    paddingVertical: 0,
-  },
-  filterRow: {
-    flexDirection: 'row',
-    gap: 6,
-  },
-  filterChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 6,
-    backgroundColor: Colors.surfaceSubtle,
+    backgroundColor: Colors.surface,
     borderWidth: 1,
     borderColor: Colors.border,
+    borderRadius: 8,
+    paddingVertical: 7,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  filterChipActive: {
+  yearPillActive: {
     backgroundColor: Colors.primary,
     borderColor: Colors.primary,
   },
-  filterChipText: {
+  yearPillText: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: Colors.text,
+  },
+  yearPillTextActive: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+  },
+
+  /* Search Bar */
+  searchBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    height: 38,
+    gap: 8,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 12.5,
+    color: Colors.text,
+    paddingVertical: 0,
+  },
+
+  /* Status Chips */
+  statusScroll: {
+    flexDirection: 'row',
+  },
+  statusChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 14,
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    marginRight: 6,
+  },
+  statusChipActive: {
+    backgroundColor: Colors.primary,
+    borderColor: Colors.primary,
+  },
+  statusChipText: {
     fontSize: 11,
     fontWeight: '600',
     color: Colors.textSecondary,
   },
-  filterChipTextActive: {
-    color: Colors.textInverse,
+  statusChipTextActive: {
+    color: '#FFFFFF',
     fontWeight: '700',
   },
-  horizontalScroll: {
-    flexDirection: 'row',
-  },
-  scrollLabel: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: Colors.textMuted,
-    marginRight: 6,
-    alignSelf: 'center',
-  },
-  miniChip: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-    backgroundColor: Colors.surfaceSubtle,
-    marginRight: 6,
-  },
-  miniChipActive: {
-    backgroundColor: Colors.primarySoft,
-    borderColor: Colors.border,
-    borderWidth: 1,
-  },
-  miniChipText: {
-    fontSize: 11,
-    color: Colors.textSecondary,
-  },
-  miniChipTextActive: {
-    color: Colors.primary,
-    fontWeight: '700',
-  },
+
+  /* Feed Content */
   feedScroll: {
     flex: 1,
   },
   feedContent: {
-    padding: 14,
-    paddingBottom: 40,
-    maxWidth: 900,
-    alignSelf: 'center',
-    width: '100%',
+    padding: 16,
     gap: 10,
   },
   sessionCard: {
@@ -490,10 +479,15 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.border,
     padding: 14,
+    shadowColor: Colors.shadowColor,
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.03,
+    shadowRadius: 2,
+    elevation: 1,
   },
   cardRejected: {
-    borderColor: Colors.absentBorder,
-    backgroundColor: Colors.absentSoft,
+    borderColor: Colors.rejectedBorder,
+    backgroundColor: '#FCFAF8',
   },
   cardHeader: {
     flexDirection: 'row',
@@ -511,20 +505,21 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   classTitle: {
-    fontSize: 16,
-    fontWeight: '800',
+    fontFamily: Typography.fontFamilySerif,
+    fontSize: 15.5,
+    fontWeight: '700',
     color: Colors.text,
   },
   subjectText: {
-    fontSize: 13,
-    fontWeight: '700',
+    fontSize: 12.5,
+    fontWeight: '600',
     color: Colors.primary,
     marginTop: 2,
   },
   deptText: {
     fontSize: 11,
     color: Colors.textMuted,
-    marginTop: 1,
+    marginTop: 2,
   },
   badgesCol: {
     alignItems: 'flex-end',
@@ -542,7 +537,7 @@ const styles = StyleSheet.create({
   cardRejectionCallout: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Colors.absentSoft,
+    backgroundColor: Colors.rejectedSoft,
     padding: 8,
     borderRadius: 8,
     marginBottom: 8,
@@ -550,7 +545,7 @@ const styles = StyleSheet.create({
   },
   cardRejectionText: {
     fontSize: 11,
-    color: Colors.absentDark,
+    color: Colors.rejected,
     flex: 1,
     lineHeight: 15,
   },
@@ -558,22 +553,47 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingTop: 8,
+    paddingTop: 10,
     borderTopWidth: 1,
-    borderTopColor: Colors.surfaceSubtle,
+    borderTopColor: Colors.border,
   },
   tallyNumbers: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
   },
-  tallyText: {
-    fontSize: 12,
-    fontWeight: '800',
+  miniPillPresent: {
+    backgroundColor: Colors.presentSoft,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
   },
-  tallyDot: {
-    color: Colors.textMuted,
-    fontSize: 10,
+  miniPillTextPresent: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: Colors.presentText,
+  },
+  miniPillAbsent: {
+    backgroundColor: Colors.absentSoft,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  miniPillTextAbsent: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: Colors.absentText,
+  },
+  miniPillOD: {
+    backgroundColor: Colors.odSoft,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  miniPillTextOD: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: Colors.odText,
   },
   footerRight: {
     flexDirection: 'row',
@@ -581,147 +601,151 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   rateHighlight: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '700',
     color: Colors.text,
   },
+
+  /* Modal Details */
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.55)',
+    backgroundColor: 'rgba(28, 25, 23, 0.45)',
     justifyContent: 'center',
     alignItems: 'center',
-    padding: 20,
+    padding: 16,
   },
   modalCard: {
     width: '100%',
-    maxWidth: 460,
-    backgroundColor: Colors.surface,
+    maxWidth: 440,
+    backgroundColor: Colors.background,
     borderRadius: 18,
-    padding: 20,
+    padding: 18,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    shadowColor: Colors.shadowColor,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.12,
+    shadowRadius: 10,
+    elevation: 4,
   },
   modalHeader: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
     justifyContent: 'space-between',
-    paddingBottom: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
-    marginBottom: 12,
+    alignItems: 'flex-start',
+    marginBottom: 14,
   },
   modalClassTitle: {
+    fontFamily: Typography.fontFamilySerif,
     fontSize: 18,
-    fontWeight: '900',
+    fontWeight: '700',
     color: Colors.text,
   },
   modalSubjectTitle: {
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: '600',
     color: Colors.primary,
     marginTop: 2,
   },
   modalDateText: {
     fontSize: 11,
     color: Colors.textMuted,
-    marginTop: 1,
+    marginTop: 2,
   },
   closeBtn: {
-    padding: 6,
-    borderRadius: 16,
-    backgroundColor: Colors.surfaceSubtle,
+    padding: 4,
   },
   modalStatusBox: {
-    backgroundColor: Colors.surfaceSubtle,
-    padding: 12,
-    borderRadius: 10,
-    marginBottom: 12,
-    gap: 6,
+    marginBottom: 14,
   },
   modalStatusRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 8,
   },
   statusLabel: {
-    fontSize: 12,
+    fontSize: 12.5,
     fontWeight: '600',
     color: Colors.textSecondary,
   },
   modalRejectionBox: {
-    backgroundColor: Colors.absentSoft,
-    borderWidth: 1,
-    borderColor: Colors.absentBorder,
-    borderRadius: 8,
+    backgroundColor: Colors.rejectedSoft,
+    borderRadius: 10,
     padding: 10,
-    marginTop: 4,
-    gap: 6,
+    marginBottom: 8,
   },
   modalRejectionHead: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: Colors.absentDark,
+    fontSize: 12,
+    fontWeight: '700',
+    color: Colors.rejected,
+    marginBottom: 2,
   },
   modalRejectionDesc: {
-    fontSize: 12,
-    color: Colors.text,
+    fontSize: 11.5,
+    color: Colors.rejected,
     lineHeight: 16,
+    marginBottom: 8,
   },
   modalCorrectionBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: Colors.absentDark,
+    backgroundColor: Colors.amber,
+    borderRadius: 8,
     paddingVertical: 8,
-    borderRadius: 6,
-    marginTop: 4,
   },
   modalCorrectionBtnText: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: Colors.textInverse,
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: Colors.ctaText,
   },
   reviewedMeta: {
-    fontSize: 10,
+    fontSize: 10.5,
     color: Colors.textMuted,
     fontStyle: 'italic',
   },
   breakdownRow: {
     flexDirection: 'row',
-    justifyContent: 'space-around',
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
-    marginBottom: 12,
+    gap: 8,
+    marginBottom: 14,
   },
   breakdownItem: {
+    flex: 1,
+    borderRadius: 10,
+    paddingVertical: 10,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   bdNum: {
     fontSize: 16,
-    fontWeight: '900',
+    fontWeight: '800',
   },
   bdTag: {
-    fontSize: 10,
-    color: Colors.textMuted,
+    fontSize: 10.5,
     fontWeight: '600',
-    marginTop: 1,
+    marginTop: 2,
   },
   auditInfo: {
+    borderTopWidth: 1,
+    borderTopColor: Colors.border,
+    paddingTop: 10,
+    marginBottom: 14,
     gap: 2,
-    marginBottom: 16,
   },
   auditText: {
-    fontSize: 10,
+    fontSize: 10.5,
     color: Colors.textMuted,
   },
   closeModalBtn: {
-    paddingVertical: 12,
+    backgroundColor: Colors.primary,
     borderRadius: 10,
-    backgroundColor: Colors.surfaceSubtle,
+    paddingVertical: 11,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   closeModalBtnText: {
-    fontSize: 13,
+    fontSize: 13.5,
     fontWeight: '700',
-    color: Colors.textSecondary,
+    color: '#FFFFFF',
   },
 });

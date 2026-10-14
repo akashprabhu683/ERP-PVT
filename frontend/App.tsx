@@ -58,13 +58,27 @@ const MainAppContent: React.FC = () => {
 };
 
 export default function App() {
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      const fontId = 'campus-erp-global-fonts';
+      if (!document.getElementById(fontId)) {
+        const link = document.createElement('link');
+        link.id = fontId;
+        link.rel = 'stylesheet';
+        link.href =
+          'https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&family=Inter:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,600;1,700&display=swap';
+        document.head.appendChild(link);
+      }
+    }
+  }, []);
+
   return (
     <SafeAreaProvider>
       <ToastProvider>
         <AuthProvider>
           <AttendanceProvider>
             <SafeAreaView style={styles.safeArea} edges={['top']}>
-              <StatusBar barStyle="dark-content" backgroundColor={Colors.surface} />
+              <StatusBar barStyle="dark-content" backgroundColor={Colors.background} />
               <UpdateBanner />
               <MainAppContent />
             </SafeAreaView>
@@ -78,6 +92,6 @@ export default function App() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: Colors.surface,
+    backgroundColor: Colors.background,
   },
 });

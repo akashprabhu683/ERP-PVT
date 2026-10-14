@@ -1,93 +1,150 @@
 // =============================================================================
-// QUIET LEDGER — Design Token System
-// Paper-like, typography-led, number-first, calm and precise.
+// CAMPUS ERP — Design System Tokens (APP UI Spec)
+// Warm ecru paper canvas, editorial Playfair serif headings, deep pine green
+// and golden amber accents, soft muted semantic badges.
 // =============================================================================
 
+import { Platform } from 'react-native';
+
 export const Colors = {
-  // ── Core Backgrounds ────────────────────────────────────────────────────────
-  background: '#F5F6F4',      // Paper ground — every screen's canvas
-  surface: '#FFFFFF',         // Card / panel surface
-  surfaceSubtle: '#F0F1EF',   // Inset / table-zebra stripe
-  surfaceHover: '#E8EAE6',    // Hover state for rows / list items
-  surfaceRaised: '#FFFFFF',   // Elevated surface (modal, popover)
+  // ── Core Canvas & Surfaces ───────────────────────────────────────────────────
+  background: '#FAF7F2',      // Warm vintage ecru / cream paper canvas
+  surface: '#FFFFFF',         // Crisp white card & panel surface
+  surfaceSubtle: '#F4EFE6',   // Inset container / soft row highlight
+  surfaceHover: '#EFE8DC',    // Hover & pressed state
+  surfaceRaised: '#FFFFFF',   // Modal, sheet, popover
 
   // ── Hairlines & Borders ─────────────────────────────────────────────────────
-  border: '#DFE2DD',          // Default hairline separator
-  borderDark: '#C8CCC6',      // Stronger divider for section breaks
-  borderFocus: '#2A44D8',     // Input focus ring colour
+  border: '#E8E2D8',          // Soft warm hairline border
+  borderDark: '#D4CDC1',      // Medium divider & frame border
+  borderFocus: '#1B4D3E',     // Deep pine green focus border
 
   // ── Typography ───────────────────────────────────────────────────────────────
-  text: '#121417',            // Primary — headings, key numbers, labels
-  textSecondary: '#3A3F45',   // Body text, descriptions
-  textMuted: '#5F666D',       // Captions, placeholders, secondary metadata
-  textDisabled: '#9BA3AB',    // Disabled fields
-  textInverse: '#FFFFFF',     // On dark / coloured surfaces
+  text: '#1C1917',            // Deep warm ink charcoal — headings, primary labels
+  textSecondary: '#5C564E',   // Warm slate body text & descriptions
+  textMuted: '#78716C',       // Captions, subtitles, inactive elements
+  textDisabled: '#A8A29E',    // Disabled controls & placeholders
+  textInverse: '#FFFFFF',     // Pure white on dark / coloured buttons
 
-  // ── Accent (Accent Blue — use sparingly) ────────────────────────────────────
-  primary: '#2A44D8',         // Active nav, CTAs, links, focus rings
-  primaryLight: '#4B63E6',    // Hover tint for primary
-  primaryDark: '#1A2FA0',     // Pressed / active primary
-  primarySoft: '#EEF1FD',     // Tinted background under accent elements
-  primaryBorder: '#C2CAEE',   // Border for accent-tinted regions
+  // ── Primary Brand Accent (Deep Pine Forest Green) ───────────────────────────
+  primary: '#1B4D3E',         // Active tabs, step indicators, confirm actions
+  primaryLight: '#2D6B58',    // Hover / highlight tint
+  primaryDark: '#133A2E',     // Pressed active state
+  primarySoft: '#E2F2E9',     // Soft mint background under active elements
+  primaryBorder: '#1B4D3E',   // Active selection border
+
+  // ── Hero CTA Button Accent (Warm Golden Amber / Ochre) ───────────────────────
+  amber: '#EAA338',           // Primary action buttons: "Take attendance", "Start roll call"
+  amberLight: '#F3B556',      // Button hover tint
+  amberDark: '#C98520',       // Button pressed state
+  amberSoft: '#FCE9C8',       // Soft golden peach pill
+  amberBorder: '#EAA338',     // Highlight ring
+
+  cta: '#EAA338',             // Direct alias for main CTA buttons
+  ctaText: '#1C1917',         // Dark ink text on amber buttons
 
   // ── Semantic Status — Attendance ─────────────────────────────────────────────
-  present: '#1E7B4F',         // Present — measured green
-  presentDark: '#155A39',
-  presentSoft: '#EAF4EE',
-  presentBorder: '#B0D9C1',
+  present: '#16533D',         // Present solid button
+  presentDark: '#0E3A2A',
+  presentSoft: '#D8ECE4',     // Present soft mint pill
+  presentBorder: '#B2D8C7',
+  presentText: '#0D5C52',     // Green text on soft pill
 
-  absent: '#C0392B',          // Absent — muted crimson
-  absentDark: '#922B21',
-  absentSoft: '#FAEAE8',
-  absentBorder: '#E8B4AE',
+  absent: '#9E2A2B',          // Absent solid brick red button
+  absentDark: '#781E20',
+  absentSoft: '#F9DFDC',      // Absent soft blush pink pill
+  absentBorder: '#EAAFB0',
+  absentText: '#9E2A2B',      // Crimson text on soft pill
 
-  od: '#1A6EA8',              // On Duty — institutional blue
-  odDark: '#134F7A',
-  odSoft: '#E6F2FA',
-  odBorder: '#A8CEEA',
+  od: '#8D5B00',              // On Duty solid ochre button
+  odDark: '#664200',
+  odSoft: '#FCE9C8',          // On Duty soft golden peach pill
+  odBorder: '#E6C68A',
+  odText: '#8D5B00',          // Amber text on soft pill
+
+  unmarked: '#EBE5D9',        // Unmarked soft sand pill
+  unmarkedSoft: '#EBE5D9',
+  unmarkedBorder: '#EAA338',  // Golden border highlight for unmarked student cards
+  unmarkedText: '#4A453E',
+
+  warningBanner: '#FDE8C7',   // Golden alert banner fill
+  warningBannerText: '#7D4E00', // Deep ochre warning text
 
   // ── Semantic Status — Workflow ───────────────────────────────────────────────
-  pending: '#9A5B00',         // Pending/Late — amber-brown, readable
-  pendingSoft: '#FBF3E6',
-  pendingBorder: '#DEBB85',
+  pending: '#8D5B00',
+  pendingDark: '#664200',
+  pendingSoft: '#FCE9C8',
+  pendingBorder: '#E6C68A',
 
-  submitted: '#2A44D8',       // Submitted = accent
-  submittedSoft: '#EEF1FD',
-  submittedBorder: '#C2CAEE',
+  submitted: '#8D5B00',
+  submittedSoft: '#FCE9C8',
+  submittedBorder: '#E6C68A',
 
-  rejected: '#C0392B',        // Rejected = absent crimson
-  rejectedSoft: '#FAEAE8',
-  rejectedBorder: '#E8B4AE',
+  accepted: '#0D5C52',
+  acceptedSoft: '#D8ECE4',
+  acceptedBorder: '#B2D8C7',
 
-  accepted: '#1E7B4F',        // Accepted = present green
-  acceptedSoft: '#EAF4EE',
-  acceptedBorder: '#B0D9C1',
+  rejected: '#9E2A2B',
+  rejectedSoft: '#FCE8E2',
+  rejectedBorder: '#EAAFB0',
 
-  finalStatus: '#3A3F45',     // Finalized / locked — secondary text
-  finalSoft: '#F0F1EF',
-  finalBorder: '#C8CCC6',
+  finalStatus: '#1F4A42',
+  finalSoft: '#D4E4E1',
+  finalBorder: '#A6C5BD',
 
-  // ── Utility Semantic ─────────────────────────────────────────────────────────
-  amber: '#9A5B00',           // Alias for pending
-  amberSoft: '#FBF3E6',
-  amberBorder: '#DEBB85',
+  notTakenSoft: '#EFEBE3',
+  notTakenText: '#6B655B',
 
-  purple: '#5A3EA6',          // HOD / advanced role indicator
-  purpleSoft: '#F0ECF9',
+  // ── Chalkboard Decorative Palette ────────────────────────────────────────────
+  chalkboardWood: '#8B5A33',
+  chalkboardWoodBorder: '#734622',
+  chalkboardWoodLedge: '#734622',
+  chalkboardSurface: '#1E3A2F',
+  chalkboardSurfaceBorder: '#172E25',
+  chalkYellow: '#FCE794',
+  chalkWhite: '#F1F5F9',
 
-  // ── Shadows ──────────────────────────────────────────────────────────────────
-  shadowColor: '#121417',
+  // ── Module Hub Card Icons ────────────────────────────────────────────────────
+  moduleAttendanceBg: '#D8ECE4',
+  moduleAttendanceIcon: '#0D5C52',
+  moduleCCBg: '#FCE9C8',
+  moduleCCIcon: '#8D5B00',
+  moduleQPBg: '#EDE6F6',
+  moduleQPIcon: '#5B3B8C',
+
+  // ── Utility Roles & Shadows ──────────────────────────────────────────────────
+  purple: '#5B3B8C',
+  purpleSoft: '#EDE6F6',
+  shadowColor: '#1C1917',
 };
 
 // =============================================================================
-// TYPOGRAPHY tokens — font families with system fallbacks
-// Geist is used when loaded via Expo Google Fonts; falls back to system-ui
+// TYPOGRAPHY tokens — Editorial Serif Headings + Modern UI Sans + Chalk Script
 // =============================================================================
 export const Typography = {
-  // Body / UI text — Geist or clean system sans
-  fontFamily: 'System',
-  // Tabular numbers, code, IDs — Geist Mono or system monospace
-  fontFamilyMono: 'System',
+  // Body / UI text — Modern sans
+  fontFamily: Platform.select({
+    web: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+    default: 'System',
+  }),
+
+  // Headings & Editorial Titles — Playfair Display Serif
+  fontFamilySerif: Platform.select({
+    web: "'Playfair Display', Georgia, serif",
+    default: 'serif',
+  }),
+
+  // Chalkboard handwriting script — Caveat
+  fontFamilyCursive: Platform.select({
+    web: "'Caveat', 'Patrick Hand', cursive",
+    default: 'cursive',
+  }),
+
+  // Tabular numbers & codes
+  fontFamilyMono: Platform.select({
+    web: "ui-monospace, 'SF Mono', Menlo, monospace",
+    default: 'monospace',
+  }),
 
   // Type Scale (sp)
   xs: 10,
@@ -106,7 +163,7 @@ export const Typography = {
   bold: '700' as const,
   extrabold: '800' as const,
 
-  // Line heights (multiplier × fontSize)
+  // Line heights
   lineHeightTight: 1.2,
   lineHeightBase: 1.4,
   lineHeightRelaxed: 1.6,
@@ -131,22 +188,22 @@ export const Spacing = {
 // RADIUS tokens
 // =============================================================================
 export const Radius = {
-  xs: 4,
-  sm: 6,
-  md: 8,
-  lg: 12,
-  xl: 16,
+  xs: 6,
+  sm: 8,
+  md: 12,
+  lg: 16,
+  xl: 20,
   full: 999,
 };
 
 // =============================================================================
-// ROW HEIGHT tokens — consistent ledger row sizing
+// ROW HEIGHT tokens
 // =============================================================================
 export const RowHeight = {
-  compact: 44,    // Dense table rows (student list)
-  base: 52,       // Standard list items
-  comfortable: 60, // Cards / rich list items
-  header: 56,     // App header
-  bottomNav: 58,  // Mobile bottom tab bar
-  sidebar: 250,   // Sidebar width
+  compact: 48,
+  base: 56,
+  comfortable: 64,
+  header: 56,
+  bottomNav: 60,
+  sidebar: 250,
 };

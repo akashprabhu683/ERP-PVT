@@ -7,7 +7,7 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors } from '../theme/colors';
+import { Colors, Typography } from '../theme/colors';
 import { useAttendance } from '../context/AttendanceContext';
 import { useAuth } from '../context/AuthContext';
 import { SessionDetailModal } from './SessionDetailModal';
@@ -215,8 +215,9 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
   },
   facultyName: {
+    fontFamily: Typography.fontFamilySerif,
     fontSize: 26,
-    fontWeight: '800',
+    fontWeight: '700',
     color: Colors.text,
     letterSpacing: -0.4,
     marginTop: 2,
@@ -233,10 +234,12 @@ const styles = StyleSheet.create({
     marginTop: 6,
   },
   heroCard: {
-    backgroundColor: Colors.primaryDark,
+    backgroundColor: Colors.primary,
     borderRadius: 16,
     padding: 20,
     marginBottom: 24,
+    borderWidth: 1,
+    borderColor: Colors.border,
   },
   heroContent: {
     position: 'relative',
@@ -251,30 +254,31 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   heroTitle: {
-    fontSize: 20,
-    fontWeight: '800',
-    color: Colors.surface,
+    fontFamily: Typography.fontFamilySerif,
+    fontSize: 22,
+    fontWeight: '700',
+    color: '#FFFFFF',
     letterSpacing: -0.2,
   },
   heroSubtitle: {
     fontSize: 13,
-    color: 'rgba(255, 255, 255, 0.75)',
+    color: 'rgba(255, 255, 255, 0.85)',
     marginTop: 4,
     lineHeight: 18,
     marginBottom: 18,
   },
   heroBtn: {
-    backgroundColor: Colors.surface,
-    borderRadius: 14,
+    backgroundColor: Colors.amber,
+    borderRadius: 12,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 14,
+    paddingVertical: 13,
   },
   heroBtnText: {
-    fontSize: 15,
+    fontSize: 14.5,
     fontWeight: '700',
-    color: Colors.primaryDark,
+    color: Colors.ctaText,
   },
   section: {
     marginBottom: 20,
@@ -297,7 +301,8 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
   sectionTitle: {
-    fontSize: 18,
+    fontFamily: Typography.fontFamilySerif,
+    fontSize: 19,
     fontWeight: '700',
     color: Colors.text,
   },
