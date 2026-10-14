@@ -48,12 +48,31 @@ export interface SeedStaff {
 // Default development password for all seed accounts: "Password@123"
 export const DEFAULT_SEED_PASSWORD = 'Password@123';
 const DEFAULT_PASSWORD_HASH = bcrypt.hashSync(DEFAULT_SEED_PASSWORD, 8);
+const CC_PASSWORD_HASH = bcrypt.hashSync('Cc@123', 8);
+const FACULTY_PASSWORD_HASH = bcrypt.hashSync('Faculty@123', 8);
+const HOD_PASSWORD_HASH = bcrypt.hashSync('Hod@123', 8);
+const PRINCIPAL_PASSWORD_HASH = bcrypt.hashSync('Principal@123', 8);
+const SUPERADMIN_PASSWORD_HASH = bcrypt.hashSync('SuperAdmin@123', 8);
 
 export const SEED_STAFF_ACCOUNTS: SeedStaff[] = [
   // 1. Principal / Admin (Institution-wide Read-Only Oversight)
   {
     id: 'user-principal-001',
     staffId: 'ADM001',
+    fullName: 'Dr. S. Rajendra Prasad',
+    email: 'principal@college.edu',
+    phone: '+91 94440 12345',
+    passwordHash: PRINCIPAL_PASSWORD_HASH,
+    systemRole: 'PRINCIPAL',
+    homeDepartmentId: undefined,
+    designation: 'Principal & Chief Academic Officer',
+    qualification: 'Ph.D in Systems Engineering',
+    isCC: false,
+    membershipStatus: 'APPROVED',
+  },
+  {
+    id: 'user-principal-alias-001',
+    staffId: 'ADM001_UNI',
     fullName: 'Dr. S. Rajendra Prasad',
     email: 'principal@university.edu',
     phone: '+91 94440 12345',
@@ -70,6 +89,20 @@ export const SEED_STAFF_ACCOUNTS: SeedStaff[] = [
     id: 'user-hod-cse-001',
     staffId: 'HOD001',
     fullName: 'Dr. K. Meenakshi',
+    email: 'hod.cse@college.edu',
+    phone: '+91 98401 23456',
+    passwordHash: HOD_PASSWORD_HASH,
+    systemRole: 'HOD',
+    homeDepartmentId: 'dept-cse',
+    designation: 'Professor & Head of Department',
+    qualification: 'Ph.D in Computer Science & Engineering',
+    isCC: false,
+    membershipStatus: 'APPROVED',
+  },
+  {
+    id: 'user-hod-cse-alias-001',
+    staffId: 'HOD001_UNI',
+    fullName: 'Dr. K. Meenakshi',
     email: 'hod.cse@university.edu',
     phone: '+91 98401 23456',
     passwordHash: DEFAULT_PASSWORD_HASH,
@@ -85,6 +118,20 @@ export const SEED_STAFF_ACCOUNTS: SeedStaff[] = [
     id: 'user-faculty-001',
     staffId: 'FAC001',
     fullName: 'Prof. S. Arun Kumar',
+    email: 'arun.cse@college.edu',
+    phone: '+91 97890 34567',
+    passwordHash: FACULTY_PASSWORD_HASH,
+    systemRole: 'FACULTY',
+    homeDepartmentId: 'dept-cse',
+    designation: 'Assistant Professor (Senior Grade)',
+    qualification: 'M.E., Ph.D (Pursuing)',
+    isCC: false,
+    membershipStatus: 'APPROVED',
+  },
+  {
+    id: 'user-faculty-alias-001',
+    staffId: 'FAC001_UNI',
+    fullName: 'Prof. S. Arun Kumar',
     email: 'arun.kumar@university.edu',
     phone: '+91 97890 34567',
     passwordHash: DEFAULT_PASSWORD_HASH,
@@ -95,10 +142,25 @@ export const SEED_STAFF_ACCOUNTS: SeedStaff[] = [
     isCC: false,
     membershipStatus: 'APPROVED',
   },
-  // 4. Class Coordinator - Prof. T. Priya (CC for CSE III-A)
+  // 4. Class Coordinator - Prof. Punitha (CC for CSE III-A)
   {
     id: 'user-cc-001',
     staffId: 'CC001',
+    fullName: 'Prof. Punitha',
+    email: 'punitha.cse@college.edu',
+    phone: '+91 98765 43210',
+    passwordHash: CC_PASSWORD_HASH,
+    systemRole: 'FACULTY',
+    homeDepartmentId: 'dept-cse',
+    designation: 'Assistant Professor & Class Coordinator',
+    qualification: 'M.Tech, Ph.D in Computer Science',
+    isCC: true,
+    ccClassId: 'class-cse-3-a',
+    membershipStatus: 'APPROVED',
+  },
+  {
+    id: 'user-cc-alias-001',
+    staffId: 'CC001_UNI',
     fullName: 'Prof. T. Priya',
     email: 'priya.t@university.edu',
     phone: '+91 98765 43210',
@@ -111,7 +173,22 @@ export const SEED_STAFF_ACCOUNTS: SeedStaff[] = [
     ccClassId: 'class-cse-3-a',
     membershipStatus: 'APPROVED',
   },
-  // 5. Pending Membership Faculty (Awaiting HOD approval)
+  // 5. Super Administrator
+  {
+    id: 'user-superadmin-001',
+    staffId: 'SUPER001',
+    fullName: 'Super Administrator',
+    email: 'superadmin@college.edu',
+    phone: '+91 99999 00000',
+    passwordHash: SUPERADMIN_PASSWORD_HASH,
+    systemRole: 'PRINCIPAL',
+    homeDepartmentId: undefined,
+    designation: 'Chief ERP System Administrator',
+    qualification: 'M.S., Ph.D.',
+    isCC: false,
+    membershipStatus: 'APPROVED',
+  },
+  // 6. Pending Membership Faculty (Awaiting HOD approval)
   {
     id: 'user-pending-001',
     staffId: 'PENDING001',
