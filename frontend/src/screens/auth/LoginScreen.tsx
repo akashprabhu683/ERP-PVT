@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -44,6 +44,33 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   const [loading, setLoading] = useState(false);
   const [staffIdFocused, setStaffIdFocused] = useState(false);
   const [passwordFocused, setPasswordFocused] = useState(false);
+
+  // Mobile chalkboard collapse state
+  const [manualChalkboardCollapsed, setManualChalkboardCollapsed] = useState(false);
+  const isInputFocused = staffIdFocused || passwordFocused;
+  const isChalkboardCollapsed = !isDesktop && (manualChalkboardCollapsed || isInputFocused);
+
+  // Refs for keyboard navigation & auto-scrolling
+  const passwordInputRef = useRef<TextInput>(null);
+  const scrollViewRef = useRef<ScrollView>(null);
+
+  const handleStaffIdFocus = () => {
+    setStaffIdFocused(true);
+    if (!isDesktop) {
+      setTimeout(() => {
+        scrollViewRef.current?.scrollTo({ y: 0, animated: true });
+      }, 60);
+    }
+  };
+
+  const handlePasswordFocus = () => {
+    setPasswordFocused(true);
+    if (!isDesktop) {
+      setTimeout(() => {
+        scrollViewRef.current?.scrollTo({ y: 0, animated: true });
+      }, 60);
+    }
+  };
 
   // Forgot Password Modal State
   const [resetModalVisible, setResetModalVisible] = useState(false);
@@ -119,85 +146,119 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   };
 
   // Chalkboard component
-  const renderChalkboard = () => (
-    <View style={[styles.chalkboardFrame, !isDesktop && styles.chalkboardFrameMobile]}>
-      {/* Wooden Frame Border Wrapping Dark Slate Surface */}
-      <View style={[styles.chalkboardSurface, !isDesktop && styles.chalkboardSurfaceMobile]}>
-        {/* Title in yellow chalk */}
-        <Text style={[styles.chalkTitle, !isDesktop && styles.chalkTitleMobile]}>
-          Morning, staff room!
-        </Text>
+  const renderChalkboard = () => {
+    if (!isDesktop && isChalkboardCollapsed) {
+      return (
+        <TouchableOpacity
+          style={styles.chalkboardCollapsedBar}
+          onPress={() => setManualChalkboardCollapsed(!manualChalkboardCollapsed)}
+          activeOpacity={0.8}
+        >
+          <View style={styles.collapsedLeft}>
+            <Ionicons name="clipboard-outline" size={16} color="#FCE794" />
+            <Text style={styles.collapsedTitle}>Today on the list: 3 tasks</Text>
+          </View>
+          <View style={styles.collapsedBadge}>
+            <Text style={styles.collapsedBadgeText}>
+              {isInputFocused ? 'Tap to view ▼' : manualChalkboardCollapsed ? 'View list ▼' : 'Tap to expand ▼'}
+            </Text>
+          </View>
+        </TouchableOpacity>
+      );
+    }
 
-        {/* Chalk squiggly underline */}
-        {Platform.OS === 'web' ? (
-          <svg
-            width="145"
-            height="8"
-            viewBox="0 0 145 8"
-            fill="none"
-            style={{ marginTop: 2, marginBottom: 14 }}
-          >
-            <path
-              d="M2 5 Q 12 1, 22 5 T 42 5 T 62 5 T 82 5 T 102 5 T 122 5 T 142 5"
-              stroke="#FCE794"
-              strokeWidth="2.4"
-              strokeLinecap="round"
+    return (
+      <View style={[styles.chalkboardFrame, !isDesktop && styles.chalkboardFrameMobile]}>
+        {/* Wooden Frame Border Wrapping Dark Slate Surface */}
+        <View style={[styles.chalkboardSurface, !isDesktop && styles.chalkboardSurfaceMobile]}>
+          {/* Title row with mobile collapse button */}
+          <View style={styles.chalkHeaderRow}>
+            <Text style={[styles.chalkTitle, !isDesktop && styles.chalkTitleMobile]}>
+              Morning, staff room!
+            </Text>
+            {!isDesktop && (
+              <TouchableOpacity
+                style={styles.collapseToggleBtn}
+                onPress={() => setManualChalkboardCollapsed(true)}
+                activeOpacity={0.7}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              >
+                <Text style={styles.collapseToggleText}>Minimize ▲</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+
+          {/* Chalk squiggly underline */}
+          {Platform.OS === 'web' ? (
+            <svg
+              width="145"
+              height="8"
+              viewBox="0 0 145 8"
               fill="none"
-              opacity="0.9"
-            />
-          </svg>
-        ) : (
-          <View style={styles.nativeSquiggle} />
-        )}
+              style={{ marginTop: 2, marginBottom: 14 }}
+            >
+              <path
+                d="M2 5 Q 12 1, 22 5 T 42 5 T 62 5 T 82 5 T 102 5 T 122 5 T 142 5"
+                stroke="#FCE794"
+                strokeWidth="2.4"
+                strokeLinecap="round"
+                fill="none"
+                opacity="0.9"
+              />
+            </svg>
+          ) : (
+            <View style={styles.nativeSquiggle} />
+          )}
 
-        {/* Section Header */}
-        <Text style={[styles.chalkSectionHeader, !isDesktop && styles.chalkSectionHeaderMobile]}>
-          Today on the list:
-        </Text>
+          {/* Section Header */}
+          <Text style={[styles.chalkSectionHeader, !isDesktop && styles.chalkSectionHeaderMobile]}>
+            Today on the list:
+          </Text>
 
-        {/* Checklist item 1 */}
-        <View style={styles.checkRow}>
-          <View style={styles.chalkCheckbox}>
-            <Ionicons name="checkmark" size={13} color="#F1F5F9" />
+          {/* Checklist item 1 */}
+          <View style={styles.checkRow}>
+            <View style={styles.chalkCheckbox}>
+              <Ionicons name="checkmark" size={13} color="#F1F5F9" />
+            </View>
+            <Text style={[styles.checkText, !isDesktop && styles.checkTextMobile]}>
+              Take today’s attendance
+            </Text>
           </View>
-          <Text style={[styles.checkText, !isDesktop && styles.checkTextMobile]}>
-            Take today’s attendance
+
+          {/* Checklist item 2 */}
+          <View style={styles.checkRow}>
+            <View style={styles.chalkCheckbox}>
+              <Ionicons name="checkmark" size={13} color="#F1F5F9" />
+            </View>
+            <Text style={[styles.checkText, !isDesktop && styles.checkTextMobile]}>
+              Fill in the course coverage report
+            </Text>
+          </View>
+
+          {/* Checklist item 3 */}
+          <View style={styles.checkRow}>
+            <View style={styles.chalkCheckbox}>
+              <Ionicons name="checkmark" size={13} color="#F1F5F9" />
+            </View>
+            <Text style={[styles.checkText, !isDesktop && styles.checkTextMobile]}>
+              Set the question paper
+            </Text>
+          </View>
+
+          {/* Footer note in chalk cursive */}
+          <Text style={[styles.chalkFooterNote, !isDesktop && styles.chalkFooterNoteMobile]}>
+            {isDesktop ? 'Sign in on the right to get started.' : 'Sign in below to get started.'}
           </Text>
         </View>
 
-        {/* Checklist item 2 */}
-        <View style={styles.checkRow}>
-          <View style={styles.chalkCheckbox}>
-            <Ionicons name="checkmark" size={13} color="#F1F5F9" />
-          </View>
-          <Text style={[styles.checkText, !isDesktop && styles.checkTextMobile]}>
-            Fill in the course coverage report
-          </Text>
+        {/* Wooden Chalk Ledge at Bottom with Chalk Pieces */}
+        <View style={styles.chalkLedge}>
+          <View style={styles.chalkPieceSmall} />
+          <View style={styles.chalkPieceMedium} />
         </View>
-
-        {/* Checklist item 3 */}
-        <View style={styles.checkRow}>
-          <View style={styles.chalkCheckbox}>
-            <Ionicons name="checkmark" size={13} color="#F1F5F9" />
-          </View>
-          <Text style={[styles.checkText, !isDesktop && styles.checkTextMobile]}>
-            Set the question paper
-          </Text>
-        </View>
-
-        {/* Footer note in chalk cursive */}
-        <Text style={[styles.chalkFooterNote, !isDesktop && styles.chalkFooterNoteMobile]}>
-          {isDesktop ? 'Sign in on the right to get started.' : 'Sign in below to get started.'}
-        </Text>
       </View>
-
-      {/* Wooden Chalk Ledge at Bottom with Chalk Pieces */}
-      <View style={styles.chalkLedge}>
-        <View style={styles.chalkPieceSmall} />
-        <View style={styles.chalkPieceMedium} />
-      </View>
-    </View>
-  );
+    );
+  };
 
   // Login Form component
   const renderLoginForm = () => (
@@ -228,10 +289,13 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
           placeholderTextColor="#A1A1AA"
           value={staffId}
           onChangeText={setStaffId}
-          onFocus={() => setStaffIdFocused(true)}
+          onFocus={handleStaffIdFocus}
           onBlur={() => setStaffIdFocused(false)}
           autoCapitalize="none"
           autoCorrect={false}
+          returnKeyType="next"
+          onSubmitEditing={() => passwordInputRef.current?.focus()}
+          blurOnSubmit={false}
         />
       </View>
 
@@ -240,6 +304,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
         <Text style={styles.inputLabel}>Password</Text>
         <View style={styles.passwordWrapper}>
           <TextInput
+            ref={passwordInputRef}
             style={[
               styles.textInput,
               styles.passwordInput,
@@ -249,20 +314,24 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
             placeholderTextColor="#A1A1AA"
             value={password}
             onChangeText={setPassword}
-            onFocus={() => setPasswordFocused(true)}
+            onFocus={handlePasswordFocus}
             onBlur={() => setPasswordFocused(false)}
             secureTextEntry={!showPassword}
             autoCapitalize="none"
             autoCorrect={false}
+            returnKeyType="go"
+            onSubmitEditing={handleLogin}
           />
           <TouchableOpacity
             style={styles.eyeToggleBtn}
             onPress={() => setShowPassword(!showPassword)}
             activeOpacity={0.7}
+            accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
+            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
           >
             <Ionicons
               name={showPassword ? 'eye-off-outline' : 'eye-outline'}
-              size={18}
+              size={20}
               color="#71717A"
             />
           </TouchableOpacity>
@@ -323,7 +392,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
 
   return (
     <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior={Platform.OS === 'ios' ? 'padding' : Platform.OS === 'android' ? 'height' : undefined}
       style={styles.root}
     >
       {isDesktop ? (
@@ -335,11 +404,14 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
       ) : (
         /* Mobile Vertical Responsive Layout */
         <ScrollView
+          ref={scrollViewRef}
           style={styles.mobileContainer}
           contentContainerStyle={[
             styles.mobileScrollContent,
             { paddingBottom: 32 + bottomInset },
           ]}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
           showsVerticalScrollIndicator={false}
         >
           {renderChalkboard()}
@@ -450,6 +522,52 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
 
+  /* Chalkboard Collapsed Mobile Bar */
+  chalkboardCollapsedBar: {
+    width: '100%',
+    maxWidth: 440,
+    backgroundColor: '#8B5A33', // Rich warm wood frame
+    borderRadius: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    marginBottom: 14,
+    borderWidth: 1.5,
+    borderColor: '#734622',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    shadowColor: '#1E293B',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.12,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  collapsedLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  collapsedTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#FCE794',
+    fontFamily: Platform.select({ web: "'Caveat', 'Patrick Hand', cursive", default: 'cursive' }),
+    letterSpacing: 0.2,
+  },
+  collapsedBadge: {
+    backgroundColor: 'rgba(0, 0, 0, 0.28)',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: 'rgba(252, 231, 148, 0.3)',
+  },
+  collapsedBadgeText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#FCE794',
+  },
+
   /* Chalkboard Wooden Frame */
   chalkboardFrame: {
     width: '100%',
@@ -484,10 +602,30 @@ const styles = StyleSheet.create({
     minHeight: 460,
   },
   chalkboardSurfaceMobile: {
-    paddingHorizontal: 18,
-    paddingTop: 18,
-    paddingBottom: 22,
-    minHeight: 280,
+    paddingHorizontal: 16,
+    paddingTop: 16,
+    paddingBottom: 20,
+    minHeight: 220,
+  },
+
+  chalkHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    width: '100%',
+  },
+  collapseToggleBtn: {
+    backgroundColor: 'rgba(0, 0, 0, 0.25)',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: 'rgba(252, 231, 148, 0.3)',
+  },
+  collapseToggleText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#FCE794',
   },
 
   /* Chalkboard Handwriting Text Styles */
