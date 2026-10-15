@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
-import { View, StyleSheet } from 'react-native';
-import { SplashScreen } from '../screens/auth/SplashScreen';
+import { StyleSheet, Platform } from 'react-native';
+import { SplashScreen } from '../screens/landing/SplashScreen';
+import { LandingScreen } from '../screens/landing/LandingScreen';
 import { LoginScreen } from '../screens/auth/LoginScreen';
 import { RegisterScreen } from '../screens/auth/RegisterScreen';
 import { PendingApprovalScreen } from '../screens/auth/PendingApprovalScreen';
 import { useAuth } from '../context/AuthContext';
 
-type AuthScreenState = 'splash' | 'login' | 'register' | 'pending';
+type AuthScreenState = 'splash' | 'landing' | 'login' | 'register' | 'pending';
 
 interface AuthNavigatorProps {
   onAuthenticated: () => void;
@@ -18,14 +19,19 @@ export const AuthNavigator: React.FC<AuthNavigatorProps> = ({
   onOpenSuperAdminPortal,
 }) => {
   const { currentUser } = useAuth();
-  const [currentScreen, setCurrentScreen] = useState<AuthScreenState>('splash');
+
+  // Web starts directly on the web landing (split-screen login).
+  // Native Android/iOS starts on the full-bleed Splash screen.
+  const [currentScreen, setCurrentScreen] = useState<AuthScreenState>(
+    Platform.OS === 'web' ? 'landing' : 'splash'
+  );
 
   // If currentUser is already pending, go to pending screen
   if (currentUser && currentUser.membershipStatus !== 'APPROVED') {
     return (
       <PendingApprovalScreen
         onApprovalCompleted={onAuthenticated}
-        onLogout={() => setCurrentScreen('login')}
+        onLogout={() => setCurrentScreen(Platform.OS === 'web' ? 'landing' : 'login')}
       />
     );
   }
@@ -34,17 +40,24 @@ export const AuthNavigator: React.FC<AuthNavigatorProps> = ({
     case 'splash':
       return (
         <SplashScreen
-          onContinue={() => {
-            if (currentUser && currentUser.membershipStatus === 'APPROVED') {
-              onAuthenticated();
-            } else if (currentUser && currentUser.membershipStatus !== 'APPROVED') {
-              setCurrentScreen('pending');
-            } else {
-              setCurrentScreen('login');
-            }
-          }}
+          onFinish={() => setCurrentScreen('landing')}
+          onSkipToHome={onAuthenticated}
+        />
+      );
+
+    case 'landing':
+      return (
+        <LandingScreen
           onGoToLogin={() => setCurrentScreen('login')}
           onGoToRegister={() => setCurrentScreen('register')}
+          onLoginSuccess={() => {
+            if (currentUser && currentUser.membershipStatus !== 'APPROVED') {
+              setCurrentScreen('pending');
+            } else {
+              onAuthenticated();
+            }
+          }}
+          onOpenSuperAdmin={onOpenSuperAdminPortal}
         />
       );
 
@@ -63,7 +76,7 @@ export const AuthNavigator: React.FC<AuthNavigatorProps> = ({
       return (
         <PendingApprovalScreen
           onApprovalCompleted={onAuthenticated}
-          onLogout={() => setCurrentScreen('login')}
+          onLogout={() => setCurrentScreen(Platform.OS === 'web' ? 'landing' : 'login')}
         />
       );
 
@@ -73,6 +86,7 @@ export const AuthNavigator: React.FC<AuthNavigatorProps> = ({
         <LoginScreen
           onNavigateToRegister={() => setCurrentScreen('register')}
           onOpenSuperAdmin={onOpenSuperAdminPortal}
+          onNavigateBack={() => setCurrentScreen('landing')}
           onLoginSuccess={() => {
             if (currentUser && currentUser.membershipStatus !== 'APPROVED') {
               setCurrentScreen('pending');

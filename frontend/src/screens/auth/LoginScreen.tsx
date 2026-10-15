@@ -289,6 +289,18 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
     <View style={[styles.formContainer, !isDesktop && styles.formContainerMobile]}>
       {/* Brand Indicator */}
       <View style={styles.brandRow}>
+        {onNavigateBack && (
+          <TouchableOpacity
+            style={styles.backBtn}
+            onPress={onNavigateBack}
+            activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityLabel="Go back"
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          >
+            <Ionicons name="arrow-back" size={20} color="#1C1917" />
+          </TouchableOpacity>
+        )}
         <View style={styles.brandDot} />
         <Text style={styles.brandName}>Campus ERP</Text>
       </View>
@@ -424,13 +436,13 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
       style={styles.root}
     >
       {isDesktop ? (
-        /* Desktop Two-Column Split Layout */
+        /* Desktop Two-Column Split Layout (>=900px) */
         <View style={styles.desktopContainer}>
           <View style={styles.desktopLeftCol}>{renderChalkboard()}</View>
           <View style={styles.desktopRightCol}>{renderLoginForm()}</View>
         </View>
       ) : (
-        /* Mobile Vertical Responsive Layout */
+        /* Narrow Layout (<900px): only hide left chalkboard panel, keep form */
         <ScrollView
           ref={scrollViewRef}
           style={styles.mobileContainer}
@@ -442,7 +454,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
           keyboardDismissMode="on-drag"
           showsVerticalScrollIndicator={false}
         >
-          {renderChalkboard()}
           {renderLoginForm()}
         </ScrollView>
       )}
@@ -772,6 +783,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     marginBottom: 20,
+  },
+  backBtn: {
+    marginRight: 10,
+    padding: 4,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   brandDot: {
     width: 9,
