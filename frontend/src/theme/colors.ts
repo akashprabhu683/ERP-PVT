@@ -162,6 +162,26 @@ export const Typography = {
     default: 'monospace',
   }),
 
+  // Landing & Spec Font Families (Fraunces, DM Sans, Caveat)
+  fontFamilyHeading: Platform.select({
+    web: "'Fraunces', 'Playfair Display', Georgia, serif",
+    ios: 'Fraunces',
+    android: 'Fraunces',
+    default: 'serif',
+  }),
+  fontFamilyBody: Platform.select({
+    web: "'DM Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+    ios: 'DM Sans',
+    android: 'DM Sans',
+    default: 'System',
+  }),
+  fontFamilyChalk: Platform.select({
+    web: "'Caveat', cursive",
+    ios: 'Caveat',
+    android: 'Caveat',
+    default: 'cursive',
+  }),
+
   // Type Scale (sp)
   xs: 10,
   sm: 12,
@@ -171,6 +191,8 @@ export const Typography = {
   xl: 20,
   xxl: 24,
   xxxl: 30,
+  headline: 32,
+  display: 34,
 
   // Weight scale
   regular: '400' as const,
@@ -178,6 +200,15 @@ export const Typography = {
   semibold: '600' as const,
   bold: '700' as const,
   extrabold: '800' as const,
+
+  // Specific font weight aliases for landing design
+  headingSemiBold: '600' as const,
+  headingBold: '700' as const,
+  bodyRegular: '400' as const,
+  bodyMedium: '500' as const,
+  bodyBold: '700' as const,
+  chalkMedium: '500' as const,
+  chalkBold: '700' as const,
 
   // Line heights
   lineHeightTight: 1.2,
@@ -198,6 +229,14 @@ export const Spacing = {
   xxl: 24,
   xxxl: 32,
   section: 40,
+
+  // Landing layout specific spacing
+  mobileTopPad: 52,
+  cardBorderWidth: 9.5,
+  shelfHeight: 8,
+  btnHeight: 54,
+  btnRadius: 10,
+  btnGap: 10,
 };
 
 // =============================================================================
