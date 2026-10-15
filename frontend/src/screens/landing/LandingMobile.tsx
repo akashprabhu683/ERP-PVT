@@ -241,6 +241,9 @@ const styles = StyleSheet.create({
   },
   animContainer: {
     flex: 1,
+    width: '100%',
+    maxWidth: 520,
+    alignSelf: 'center',
   },
   scrollArea: {
     flex: 1,

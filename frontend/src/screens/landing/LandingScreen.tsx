@@ -28,18 +28,9 @@ export const LandingScreen: React.FC<LandingScreenProps> = ({
   onLoginSuccess,
   onOpenSuperAdmin,
 }) => {
-  // Web Landing: Existing split-screen login reused as web landing
-  if (Platform.OS === 'web') {
-    return (
-      <LoginScreen
-        onNavigateToRegister={onGoToRegister}
-        onLoginSuccess={onLoginSuccess}
-        onOpenSuperAdmin={onOpenSuperAdmin}
-      />
-    );
-  }
-
-  // Native Android/iOS Landing: Mobile landing screen
+  // Display the dedicated Landing page with chalkboard showcase and action buttons for both Web and Mobile.
+  // Clicking "Sign in" navigates to <LoginScreen />.
+  // Note: Platform.OS === 'web' previously bypassed to <LoginScreen directly.
   return (
     <LandingMobile
       onGoToLogin={onGoToLogin}
