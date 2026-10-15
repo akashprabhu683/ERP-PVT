@@ -116,6 +116,22 @@ export const Colors = {
   purple: '#5B3B8C',
   purpleSoft: '#EDE6F6',
   shadowColor: '#1C1917',
+
+  // ── Landing & Mobile Spec Tokens ──────────────────────────────────────────
+  paper: '#FAF6EE',            // Primary paper canvas (#FAF6EE)
+  sand: '#EFE7D6',             // Warm sand secondary tone (#EFE7D6)
+  chalkboardGreen: '#1E3A34',  // Deep chalkboard green (#1E3A34)
+  chalkboard: '#1E3A34',       // Alias for chalkboard green
+  wood: '#8A5D3B',             // Framed chalkboard wood border (#8A5D3B)
+  woodDark: '#7A5232',         // Wood shelf ledge & dark trim (#7A5232)
+  marigold: '#E9A93B',         // Primary action buttons (#E9A93B)
+  ink: '#1F2A27',              // Primary dark typography (#1F2A27)
+  muted: '#5B6660',            // Secondary muted body & notes (#5B6660)
+  landingBorder: '#CFC8B8',    // Border for landing cards & outline buttons (#CFC8B8)
+  linkGreen: '#1E5E4F',        // High-contrast green links (#1E5E4F)
+  brick: '#A63A2B',            // Semantic brick red accent (#A63A2B)
+  chalkboardText: '#F2EFE6',   // Chalk text color on dark green board (#F2EFE6)
+  chalkboardMuted: '#C9D8D0',  // Chalk subtitle & list headers (#C9D8D0)
 };
 
 // =============================================================================
@@ -146,6 +162,26 @@ export const Typography = {
     default: 'monospace',
   }),
 
+  // Landing & Spec Font Families (Fraunces, DM Sans, Caveat)
+  fontFamilyHeading: Platform.select({
+    web: "'Fraunces', 'Playfair Display', Georgia, serif",
+    ios: 'Fraunces',
+    android: 'Fraunces',
+    default: 'serif',
+  }),
+  fontFamilyBody: Platform.select({
+    web: "'DM Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+    ios: 'DM Sans',
+    android: 'DM Sans',
+    default: 'System',
+  }),
+  fontFamilyChalk: Platform.select({
+    web: "'Caveat', cursive",
+    ios: 'Caveat',
+    android: 'Caveat',
+    default: 'cursive',
+  }),
+
   // Type Scale (sp)
   xs: 10,
   sm: 12,
@@ -155,6 +191,8 @@ export const Typography = {
   xl: 20,
   xxl: 24,
   xxxl: 30,
+  headline: 32,
+  display: 34,
 
   // Weight scale
   regular: '400' as const,
@@ -162,6 +200,15 @@ export const Typography = {
   semibold: '600' as const,
   bold: '700' as const,
   extrabold: '800' as const,
+
+  // Specific font weight aliases for landing design
+  headingSemiBold: '600' as const,
+  headingBold: '700' as const,
+  bodyRegular: '400' as const,
+  bodyMedium: '500' as const,
+  bodyBold: '700' as const,
+  chalkMedium: '500' as const,
+  chalkBold: '700' as const,
 
   // Line heights
   lineHeightTight: 1.2,
@@ -182,6 +229,14 @@ export const Spacing = {
   xxl: 24,
   xxxl: 32,
   section: 40,
+
+  // Landing layout specific spacing
+  mobileTopPad: 52,
+  cardBorderWidth: 9.5,
+  shelfHeight: 8,
+  btnHeight: 54,
+  btnRadius: 10,
+  btnGap: 10,
 };
 
 // =============================================================================
