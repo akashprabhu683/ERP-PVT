@@ -116,6 +116,22 @@ export const Colors = {
   purple: '#5B3B8C',
   purpleSoft: '#EDE6F6',
   shadowColor: '#1C1917',
+
+  // ── Landing & Mobile Spec Tokens ──────────────────────────────────────────
+  paper: '#FAF6EE',            // Primary paper canvas (#FAF6EE)
+  sand: '#EFE7D6',             // Warm sand secondary tone (#EFE7D6)
+  chalkboardGreen: '#1E3A34',  // Deep chalkboard green (#1E3A34)
+  chalkboard: '#1E3A34',       // Alias for chalkboard green
+  wood: '#8A5D3B',             // Framed chalkboard wood border (#8A5D3B)
+  woodDark: '#7A5232',         // Wood shelf ledge & dark trim (#7A5232)
+  marigold: '#E9A93B',         // Primary action buttons (#E9A93B)
+  ink: '#1F2A27',              // Primary dark typography (#1F2A27)
+  muted: '#5B6660',            // Secondary muted body & notes (#5B6660)
+  landingBorder: '#CFC8B8',    // Border for landing cards & outline buttons (#CFC8B8)
+  linkGreen: '#1E5E4F',        // High-contrast green links (#1E5E4F)
+  brick: '#A63A2B',            // Semantic brick red accent (#A63A2B)
+  chalkboardText: '#F2EFE6',   // Chalk text color on dark green board (#F2EFE6)
+  chalkboardMuted: '#C9D8D0',  // Chalk subtitle & list headers (#C9D8D0)
 };
 
 // =============================================================================
