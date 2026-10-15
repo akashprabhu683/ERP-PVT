@@ -19,6 +19,7 @@
     "@react-navigation/native": "^7.4.1",
     "@supabase/supabase-js": "^2.117.1",
     "expo": "~57.0.24",
+    "expo-font": "~57.0.4",
     "expo-haptics": "~57.0.3",
     "expo-image": "~57.0.5",
     "expo-status-bar": "~57.0.1",
