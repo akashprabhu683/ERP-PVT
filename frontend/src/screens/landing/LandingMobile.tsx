@@ -31,7 +31,7 @@ export interface LandingMobileProps {
  *   10px gap
  *   "Ask for access" (white, 2px border, ink text)
  *   12px muted note: "New accounts need HOD approval before first sign-in."
- * - Buttons navigate to Login and RequestAccess. Zero role chips and zero super admin wording.
+ * - Buttons navigate to Login and RequestAccess. Zero role chips or administrative bypasses.
  */
 export const LandingMobile: React.FC<LandingMobileProps> = ({
   onGoToLogin,
