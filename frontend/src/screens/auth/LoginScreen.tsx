@@ -23,12 +23,14 @@ interface LoginScreenProps {
   onNavigateToRegister: () => void;
   onLoginSuccess: () => void;
   onOpenSuperAdmin?: () => void;
+  onNavigateBack?: () => void;
 }
 
 export const LoginScreen: React.FC<LoginScreenProps> = ({
   onNavigateToRegister,
   onLoginSuccess,
   onOpenSuperAdmin,
+  onNavigateBack,
 }) => {
   const { login, clearError } = useAuth();
   const { showError, showWarning, showSuccess } = useToast();
@@ -36,7 +38,9 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   const insets = useSafeAreaInsets();
   const bottomInset = getMobileBottomInset(insets.bottom);
 
-  const isDesktop = width >= 860;
+  // Split-screen chalkboard panel left, form right at >= 900px.
+  // On a narrow web window below 900px, hide the left chalkboard panel and keep the form.
+  const isDesktop = width >= 900;
 
   // Form State
   const [staffId, setStaffId] = useState('');
