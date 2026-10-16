@@ -64,9 +64,9 @@ export const LandingMobile: React.FC<LandingMobileProps> = ({
   const bottomInset = Math.max(insets.bottom, 16);
 
   const checklistItems = [
-    { id: '1', title: 'Take attendance' },
-    { id: '2', title: 'Course coverage report' },
-    { id: '3', title: 'Question paper' },
+    { id: '1', title: 'Mark who showed up' },
+    { id: '2', title: 'Log what you taught' },
+    { id: '3', title: 'Set the paper' },
   ];
 
   return (
@@ -105,7 +105,7 @@ export const LandingMobile: React.FC<LandingMobileProps> = ({
             style={styles.chalkboardWrapper}
             accessible={true}
             accessibilityRole="summary"
-            accessibilityLabel="Today's list on chalkboard: Take attendance, Course coverage report, Question paper"
+            accessibilityLabel="Before the bell checklist: Mark who showed up, Log what you taught, Set the paper"
           >
             {/* Framed Chalkboard with Wood Border */}
             <View style={styles.chalkboardFrame}>
@@ -114,7 +114,7 @@ export const LandingMobile: React.FC<LandingMobileProps> = ({
                 style={styles.chalkListHeader}
                 maxFontSizeMultiplier={1.3}
               >
-                Today's list
+                Before the bell
               </Text>
 
               {/* 3 Checklist Rows */}
@@ -161,14 +161,14 @@ export const LandingMobile: React.FC<LandingMobileProps> = ({
               maxFontSizeMultiplier={1.3}
               accessibilityRole="header"
             >
-              Your class work, right in your pocket.
+              {'Less paperwork.\nMore teaching.'}
             </Text>
 
             <Text
               style={styles.bodyText}
               maxFontSizeMultiplier={1.3}
             >
-              Works even when the network doesn't. Everything syncs when you're back online.
+              Roll call, course coverage and question papers, sorted between periods. No signal? It syncs later.
             </Text>
           </View>
         </ScrollView>
@@ -226,7 +226,7 @@ export const LandingMobile: React.FC<LandingMobileProps> = ({
             style={styles.bottomNote}
             maxFontSizeMultiplier={1.3}
           >
-            New accounts need HOD approval before first sign-in.
+            First time here? Your HOD approves new accounts.
           </Text>
         </View>
       </Animated.View>
@@ -241,6 +241,9 @@ const styles = StyleSheet.create({
   },
   animContainer: {
     flex: 1,
+    width: '100%',
+    maxWidth: 520,
+    alignSelf: 'center',
   },
   scrollArea: {
     flex: 1,

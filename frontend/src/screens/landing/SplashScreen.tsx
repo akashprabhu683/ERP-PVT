@@ -119,7 +119,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
           maxFontSizeMultiplier={1.3}
           accessible={true}
         >
-          Morning, staff room!
+          Ready when the bell is.
         </Text>
       </View>
     </Animated.View>
