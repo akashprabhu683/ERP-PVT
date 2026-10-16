@@ -32,26 +32,6 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
   const isDesktop = width >= 768;
   const { currentUser } = useAuth();
 
-  const isCC = isActiveClassCoordinator(currentUser);
-  const isPrincipal = currentUser?.role === 'PRINCIPAL';
-
-  const getRoleBadge = () => {
-    if (!currentUser) return null;
-    if (currentUser.role === 'SUPERADMIN') {
-      return <Badge label="SUPER ADMIN" variant="primary" size="sm" />;
-    }
-    if (isPrincipal) {
-      return <Badge label="PRINCIPAL" variant="primary" size="sm" />;
-    }
-    if (currentUser.role === 'HOD') {
-      return <Badge label={`HOD • ${currentUser.departmentId === 'dept-cse' ? 'CSE' : 'DEPT'}`} variant="purple" size="sm" />;
-    }
-    if (isCC) {
-      return <Badge label={`CC • ${currentUser.ccClassId || 'CSE III-A'}`} variant="success" size="sm" />;
-    }
-    return <Badge label="FACULTY" variant="info" size="sm" />;
-  };
-
   // Initials helper — unchanged logic
   const initials = currentUser?.fullName
     ? currentUser.fullName
@@ -63,15 +43,12 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
 
   return (
     <View style={styles.header}>
-      {/* Left: Screen Title & Role Badge */}
+      {/* Left: Screen Title */}
       <View style={styles.left}>
         <View style={styles.titleWrapper}>
-          <View style={styles.titleRow}>
-            <Text style={styles.title} numberOfLines={1}>
-              {title}
-            </Text>
-            {getRoleBadge()}
-          </View>
+          <Text style={styles.title} numberOfLines={1}>
+            {title}
+          </Text>
           {subtitle ? (
             <Text style={styles.subtitle} numberOfLines={1}>
               {subtitle}
