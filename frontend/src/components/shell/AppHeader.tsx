@@ -9,9 +9,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, Spacing, RowHeight, Radius, Typography } from '../../theme/colors';
 import { useAuth } from '../../context/AuthContext';
-import { Badge } from '../common/Badge';
 import { NotificationBadge } from './NotificationBadge';
-import { isActiveClassCoordinator } from '../../utils/permissions';
 
 interface AppHeaderProps {
   title: string;
@@ -118,11 +116,6 @@ const styles = StyleSheet.create({
   },
   titleWrapper: {
     flex: 1,
-  },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm,
   },
   title: {
     fontFamily: Typography.fontFamilySerif,

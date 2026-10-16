@@ -233,7 +233,6 @@ export const CCHomeScreen: React.FC<CCHomeScreenProps> = ({
             <View style={{ flex: 1 }}>
               <View style={styles.headerTitleRow}>
                 <Text style={styles.headerTitle}>CC OF {classLabel.toUpperCase()}</Text>
-                <Badge label="COORDINATOR" variant="primary" size="sm" />
               </View>
               <Text style={styles.headerSubtitle}>
                 {facultyName} • 📅 {formattedDate}
