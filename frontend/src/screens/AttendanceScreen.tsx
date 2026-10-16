@@ -44,26 +44,27 @@ export const AttendanceScreen: React.FC<AttendanceScreenProps> = ({
   const insets = useSafeAreaInsets();
   const bottomInset = getMobileBottomInset(insets.bottom);
 
-  // Resolved assignment
-  const defaultAsg: TeachingAssignment = {
-    id: 'asg-rajesh-p3',
-    facultyId: staffId,
-    facultyName: currentUser?.fullName || 'Dr. Rajesh Sharma',
-    homeDepartmentId: 'dept-cse',
-    homeDepartmentName: 'Computer Science & Engineering',
-    teachingDepartmentId: 'dept-cse',
-    teachingDepartmentName: 'Computer Science & Engineering',
-    year: 2,
-    section: 'A',
-    className: 'CSE · Year 2 · Section A',
-    subjectCode: 'CS8391',
-    subjectName: 'Data Structures',
-    periodId: 'P3',
-    dayOfWeek: 'Monday',
-    room: 'Hall 201',
-  };
-
-  const assignment = selectedAssignment || defaultAsg;
+  // Resolved assignment (memoized to avoid new object reference on every render)
+  const assignment = useMemo<TeachingAssignment>(() => {
+    if (selectedAssignment) return selectedAssignment;
+    return {
+      id: 'asg-rajesh-p3',
+      facultyId: staffId,
+      facultyName: currentUser?.fullName || 'Dr. Rajesh Sharma',
+      homeDepartmentId: 'dept-cse',
+      homeDepartmentName: 'Computer Science & Engineering',
+      teachingDepartmentId: 'dept-cse',
+      teachingDepartmentName: 'Computer Science & Engineering',
+      year: 2,
+      section: 'A',
+      className: 'CSE · Year 2 · Section A',
+      subjectCode: 'CS8391',
+      subjectName: 'Data Structures',
+      periodId: 'P3',
+      dayOfWeek: 'Monday',
+      room: 'Hall 201',
+    };
+  }, [selectedAssignment, staffId, currentUser?.fullName]);
 
   // Data states
   const [students, setStudents] = useState<Student[]>([]);
@@ -73,56 +74,69 @@ export const AttendanceScreen: React.FC<AttendanceScreenProps> = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isReviewModalVisible, setIsReviewModalVisible] = useState(false);
 
+  const assignmentId = assignment.id;
+  const sessionCorrectionId = sessionToCorrect?.id;
+
   useEffect(() => {
-    loadStudentsAndInitialStatus();
-  }, [assignment]);
+    let isCancelled = false;
 
-  const loadStudentsAndInitialStatus = async () => {
-    try {
-      setIsLoading(true);
-      const studentList = await mockTeachingService.getStudentsForAssignment(assignment);
-      setStudents(studentList);
+    const loadStudentsAndInitialStatus = async () => {
+      try {
+        setIsLoading(true);
+        const studentList = await mockTeachingService.getStudentsForAssignment(assignment);
+        if (isCancelled) return;
+        setStudents(studentList);
 
-      // Initialize statusMap
-      const newStatusMap: Record<string, AttendanceStatus | undefined> = {};
+        // Initialize statusMap
+        const newStatusMap: Record<string, AttendanceStatus | undefined> = {};
 
-      if (sessionToCorrect && sessionToCorrect.records && sessionToCorrect.records.length > 0) {
-        sessionToCorrect.records.forEach((r) => {
-          newStatusMap[r.studentId] = r.status;
-        });
-      } else {
-        // Pre-populate with realistic mock defaults matching Image 05-Roll-call-P-A-OD:
-        // 38 Present, 3 Absent, 2 On duty, 2 Unmarked
-        studentList.forEach((s, idx) => {
-          if (idx === 0) {
-            newStatusMap[s.id] = 'P'; // 22CS001 Arun Kumar
-          } else if (idx === 1) {
-            newStatusMap[s.id] = 'A'; // 22CS002 Divya S
-          } else if (idx === 2) {
-            newStatusMap[s.id] = 'OD'; // 22CS003 Karthik R
-          } else if (idx === 3) {
-            newStatusMap[s.id] = 'P'; // 22CS004 Meena L
-          } else if (idx === 4) {
-            newStatusMap[s.id] = undefined; // 22CS005 Naveen P (UNMARKED)
-          } else if (idx === 5) {
-            newStatusMap[s.id] = undefined; // 22CS006 Pooja S (UNMARKED)
-          } else if (idx === 6 || idx === 7) {
-            newStatusMap[s.id] = 'A'; // 2 more absentees (Total 3 Absent)
-          } else if (idx === 8) {
-            newStatusMap[s.id] = 'OD'; // 1 more OD (Total 2 On Duty)
-          } else {
-            newStatusMap[s.id] = 'P'; // remaining Present (Total 38 Present)
-          }
-        });
+        if (sessionToCorrect && sessionToCorrect.records && sessionToCorrect.records.length > 0) {
+          sessionToCorrect.records.forEach((r) => {
+            newStatusMap[r.studentId] = r.status;
+          });
+        } else {
+          // Pre-populate with realistic mock defaults matching Image 05-Roll-call-P-A-OD:
+          // 38 Present, 3 Absent, 2 On duty, 2 Unmarked
+          studentList.forEach((s, idx) => {
+            if (idx === 0) {
+              newStatusMap[s.id] = 'P'; // 22CS001 Arun Kumar
+            } else if (idx === 1) {
+              newStatusMap[s.id] = 'A'; // 22CS002 Divya S
+            } else if (idx === 2) {
+              newStatusMap[s.id] = 'OD'; // 22CS003 Karthik R
+            } else if (idx === 3) {
+              newStatusMap[s.id] = 'P'; // 22CS004 Meena L
+            } else if (idx === 4) {
+              newStatusMap[s.id] = undefined; // 22CS005 Naveen P (UNMARKED)
+            } else if (idx === 5) {
+              newStatusMap[s.id] = undefined; // 22CS006 Pooja S (UNMARKED)
+            } else if (idx === 6 || idx === 7) {
+              newStatusMap[s.id] = 'A'; // 2 more absentees (Total 3 Absent)
+            } else if (idx === 8) {
+              newStatusMap[s.id] = 'OD'; // 1 more OD (Total 2 On Duty)
+            } else {
+              newStatusMap[s.id] = 'P'; // remaining Present (Total 38 Present)
+            }
+          });
+        }
+
+        if (isCancelled) return;
+        setStatusMap(newStatusMap);
+      } catch (e) {
+        console.warn('Failed to load roster:', e);
+      } finally {
+        if (!isCancelled) {
+          setIsLoading(false);
+        }
       }
+    };
 
-      setStatusMap(newStatusMap);
-    } catch (e) {
-      console.warn('Failed to load roster:', e);
-    } finally {
-      setIsLoading(false);
-    }
-  };
+    loadStudentsAndInitialStatus();
+
+    return () => {
+      isCancelled = true;
+    };
+  }, [assignmentId, sessionCorrectionId]);
 
   // Toggle or set status for a student
   const handleToggleStatus = (studentId: string, status: AttendanceStatus) => {
