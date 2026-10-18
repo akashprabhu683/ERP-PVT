@@ -39,7 +39,10 @@ export interface DepartmentFullOverview {
   classesCount: number;
   sectionsCount: number;
   studentsCount: number;
+  studentCount?: number;
+  todaySessionsCount?: number;
   attendancePercentage: number;
+  pendingReviewsCount?: number;
   sections: SectionItem[];
 }
 
@@ -47,13 +50,18 @@ export interface ClassSectionOverview {
   id: string;
   departmentId: string;
   departmentName: string;
+  departmentCode?: string;
   year: number;
   section: string;
   code: string;
   name: string;
   ccUser?: User;
   studentsCount: number;
+  totalStudents?: number;
   averageAttendance: number;
+  timetableImportStatus?: string;
+  lastAttendanceSessionDate?: string;
+  todayAttendancePercentage?: number;
 }
 
 export interface StorageKeyInfo {
@@ -63,4 +71,67 @@ export interface StorageKeyInfo {
   formattedSize: string;
   itemCount: number;
   rawJsonPreview: string;
+}
+
+export interface SectionTransferItem {
+  id: string;
+  studentId: string;
+  studentName?: string;
+  studentRegNo?: string;
+  fromClassId: string;
+  fromClassLabel?: string;
+  toClassId: string;
+  toClassLabel?: string;
+  reason: string;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED';
+  requestedBy: string;
+  requestedByName?: string;
+  requestedAt: string;
+  reviewedBy?: string;
+  reviewedByName?: string;
+  reviewedAt?: string;
+  effectiveDate?: string;
+  rejectionReason?: string;
+}
+
+export interface FacultySubstitutionItem {
+  id: string;
+  sessionDate: string;
+  periodId: string;
+  classId: string;
+  classLabel?: string;
+  subjectId: string;
+  subjectName?: string;
+  regularFacultyId: string;
+  regularFacultyName?: string;
+  substituteFacultyId?: string;
+  substituteFacultyName?: string;
+  coverageStatus: 'UNASSIGNED' | 'ASSIGNED' | 'CANCELLED';
+  assignedBy?: string;
+  assignedByName?: string;
+  assignedAt?: string;
+  notes?: string;
+  hasConflictWarning: boolean;
+  conflictReason?: string;
+}
+
+export interface AuditLogItem {
+  id: string;
+  timestamp: string;
+  action: string;
+  targetType: string;
+  targetId: string;
+  actorId: string;
+  actorName: string;
+  actorRole: string;
+  details?: Record<string, any>;
+  reason?: string;
+  ipAddress?: string;
+}
+
+export interface ChartDataPoint {
+  label: string;
+  value: number;
+  secondaryValue?: number;
+  color?: string;
 }

@@ -139,12 +139,6 @@ export const SuperAdminLoginScreen: React.FC<SuperAdminLoginScreenProps> = ({
     }
   };
 
-  const handleInstantDemoLogin = () => {
-    setAdminId('SUPER001');
-    setPassword('SuperAdmin@123');
-    handleSuperAdminLogin('SUPER001', 'SuperAdmin@123');
-  };
-
   const handleBackToFaculty = () => {
     if (onNavigateToFacultyPortal) {
       onNavigateToFacultyPortal();
@@ -357,18 +351,6 @@ export const SuperAdminLoginScreen: React.FC<SuperAdminLoginScreenProps> = ({
           </TouchableOpacity>
         </View>
       </View>
-
-      {/* 1-Click Instant Demo Login (without leaking plain password on screen) */}
-      <TouchableOpacity
-        style={styles.quickFillBtn}
-        onPress={handleInstantDemoLogin}
-        activeOpacity={0.8}
-      >
-        <Ionicons name="flash" size={15} color="#B45309" />
-        <Text style={styles.quickFillText}>
-          Instant 1-Click Login (Super Admin Demo)
-        </Text>
-      </TouchableOpacity>
 
       {/* Primary Submit Button */}
       <TouchableOpacity
@@ -817,25 +799,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
 
-  /* Quick Demo Login Button */
-  quickFillBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#FEF3C7',
-    borderWidth: 1,
-    borderColor: '#FDE68A',
-    borderRadius: 8,
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-    marginBottom: 16,
-    gap: 6,
-  },
-  quickFillText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#92400E',
-  },
 
   /* Submit Button */
   signInBtn: {

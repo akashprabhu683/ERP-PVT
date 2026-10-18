@@ -14,7 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { AttendanceSession } from '../../types/attendance';
-import { mockHODService } from '../../services/mock/mockHODService';
+import { hodApi } from '../../services/api/hodApi';
 import { getMobileBottomInset } from '../../utils/safeArea';
 
 export const AttendanceReviewsScreen: React.FC = () => {
@@ -35,46 +35,46 @@ export const AttendanceReviewsScreen: React.FC = () => {
   const loadSessions = useCallback(async () => {
     try {
       setLoading(true);
-      const data = await mockHODService.getDepartmentSessions(departmentId);
-      // Filter for submitted / pending sessions
-      const pending = data.filter(
-        (s) => s.academicStatus === 'SUBMITTED' || s.academicStatus === 'RESUBMITTED'
-      );
+      const pending = await hodApi.getPendingReviews().catch(() => []);
       setSessions(pending);
     } catch (e) {
       console.warn('Failed to load reviews:', e);
     } finally {
       setLoading(false);
     }
-  }, [departmentId]);
+  }, []);
 
   useEffect(() => {
     loadSessions();
-    const unsub = mockHODService.subscribe(() => {
-      loadSessions();
-    });
-    return unsub;
   }, [loadSessions]);
 
   // Current session under review (First in the queue)
   const currentSession = sessions[0] || null;
 
-  // Absentees preview (Matching Image 1: 22CS002 Divya S, 22CS009 Hari V, etc.)
-  const absentStudents = [
-    { regNo: '22CS002', name: 'Divya S' },
-    { regNo: '22CS009', name: 'Hari V' },
-    { regNo: '22CS014', name: 'Karan Singhania' },
-    { regNo: '22CS020', name: 'Sneha Kulkarni' },
-  ];
+  // Real Absentees derived from session records
+  const absentStudents = (currentSession?.records || [])
+    .filter((r) => r.status === 'A' || (r.status as any) === 'ABSENT')
+    .map((r) => ({
+      regNo: r.studentId,
+      name: (r as any).studentName || r.studentId,
+    }));
+
+  const sessionPresent = currentSession?.presentCount ?? 0;
+  const sessionAbsent = currentSession?.absentCount ?? absentStudents.length;
+  const sessionOD = currentSession?.odCount ?? 0;
+  const sessionTotal = currentSession?.totalStudents ?? (sessionPresent + sessionAbsent + sessionOD);
+  const sessionRatePct = sessionTotal > 0
+    ? Math.min(100, Math.max(0, Math.round(((sessionPresent + sessionOD) / sessionTotal) * 100)))
+    : 0;
 
   const handleAccept = async () => {
     if (!currentSession) return;
     try {
       setActionLoading(true);
-      await mockHODService.acceptSession(currentSession.id, hodStaffId, hodName);
+      await hodApi.acceptSession(currentSession.id);
       showSuccess(
         'Session Accepted',
-        `${currentSession.className || 'CSE Year 2 Section A'} roll call signed off.`
+        `${currentSession.className || 'Class Group'} roll call signed off.`
       );
       setRejectionReason('');
       await loadSessions();
@@ -97,11 +97,9 @@ export const AttendanceReviewsScreen: React.FC = () => {
 
     try {
       setActionLoading(true);
-      await mockHODService.rejectSession(
+      await hodApi.rejectSession(
         currentSession.id,
-        rejectionReason.trim(),
-        hodStaffId,
-        hodName
+        rejectionReason.trim()
       );
       showInfo(
         'Session Rejected',
@@ -171,7 +169,7 @@ export const AttendanceReviewsScreen: React.FC = () => {
             {/* Present */}
             <View style={styles.statPillPresent}>
               <Text style={styles.statPillNumPresent}>
-                {currentSession.presentCount ?? 38}
+                {sessionPresent}
               </Text>
               <Text style={styles.statPillLabelPresent}>Present</Text>
             </View>
@@ -179,7 +177,7 @@ export const AttendanceReviewsScreen: React.FC = () => {
             {/* Absent */}
             <View style={styles.statPillAbsent}>
               <Text style={styles.statPillNumAbsent}>
-                {currentSession.absentCount ?? 4}
+                {sessionAbsent}
               </Text>
               <Text style={styles.statPillLabelAbsent}>Absent</Text>
             </View>
@@ -187,50 +185,40 @@ export const AttendanceReviewsScreen: React.FC = () => {
             {/* On Duty */}
             <View style={styles.statPillOD}>
               <Text style={styles.statPillNumOD}>
-                {currentSession.odCount ?? 2}
+                {sessionOD}
               </Text>
               <Text style={styles.statPillLabelOD}>On duty</Text>
             </View>
 
             {/* Attendance Rate */}
             <View style={styles.statPillRate}>
-              <Text style={styles.statPillNumRate}>91%</Text>
+              <Text style={styles.statPillNumRate}>{sessionRatePct}%</Text>
               <Text style={styles.statPillLabelRate}>Rate</Text>
             </View>
           </View>
 
           {/* Absent List Section */}
           <View style={styles.absentSection}>
-            <Text style={styles.absentSectionHeader}>ABSENT (4)</Text>
+            <Text style={styles.absentSectionHeader}>ABSENT ({absentStudents.length})</Text>
 
-            <Text style={styles.absentStudentText}>
-              {absentStudents[0].regNo} · {absentStudents[0].name}
-            </Text>
-            <Text style={styles.absentStudentText}>
-              {absentStudents[1].regNo} · {absentStudents[1].name}
-            </Text>
-
-            {expandedAbsentList ? (
-              <>
-                <Text style={styles.absentStudentText}>
-                  {absentStudents[2].regNo} · {absentStudents[2].name}
-                </Text>
-                <Text style={styles.absentStudentText}>
-                  {absentStudents[3].regNo} · {absentStudents[3].name}
-                </Text>
-                <TouchableOpacity
-                  onPress={() => setExpandedAbsentList(false)}
-                  style={{ marginTop: 4 }}
-                >
-                  <Text style={styles.showLessLink}>Show less</Text>
-                </TouchableOpacity>
-              </>
+            {absentStudents.length === 0 ? (
+              <Text style={styles.emptyNote}>No absent students recorded for this session.</Text>
             ) : (
+              (expandedAbsentList ? absentStudents : absentStudents.slice(0, 2)).map((st, idx) => (
+                <Text key={idx} style={styles.absentStudentText}>
+                  {st.regNo} · {st.name}
+                </Text>
+              ))
+            )}
+
+            {absentStudents.length > 2 && (
               <TouchableOpacity
-                onPress={() => setExpandedAbsentList(true)}
+                onPress={() => setExpandedAbsentList(!expandedAbsentList)}
                 style={{ marginTop: 4 }}
               >
-                <Text style={styles.moreLink}>+ 2 more</Text>
+                <Text style={styles.moreLink}>
+                  {expandedAbsentList ? 'Show less' : `+ ${absentStudents.length - 2} more`}
+                </Text>
               </TouchableOpacity>
             )}
           </View>
@@ -571,5 +559,11 @@ const styles = StyleSheet.create({
     color: '#64748B',
     textAlign: 'center',
     lineHeight: 20,
+  },
+  emptyNote: {
+    fontSize: 13,
+    color: '#64748B',
+    fontStyle: 'italic',
+    marginVertical: 6,
   },
 });

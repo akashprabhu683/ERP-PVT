@@ -149,7 +149,7 @@ export const GoogleSheetSyncModal: React.FC<GoogleSheetSyncModalProps> = ({ visi
                   disabled={isSheetSyncing}
                 >
                   <Ionicons name="refresh-outline" size={16} color={Colors.primary} />
-                  <Text style={styles.sampleButtonText}>Reset / Sample</Text>
+                  <Text style={styles.sampleButtonText}>Reset to Default URL</Text>
                 </TouchableOpacity>
               </View>
 

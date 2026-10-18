@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -10,7 +10,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../../theme/colors';
 import { useAuth } from '../../context/AuthContext';
-import { MOCK_DEPARTMENTS } from '../../mock/departments';
+import { superAdminApi, BackendDepartmentDTO } from '../../services/api/superAdminApi';
 import { Input } from '../../components/common/Input';
 import { Button } from '../../components/common/Button';
 import { Card } from '../../components/common/Card';
@@ -44,9 +44,35 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({
 
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [departments, setDepartments] = useState<BackendDepartmentDTO[]>([]);
+
+  useEffect(() => {
+    let isMounted = true;
+    superAdminApi
+      .getDepartments()
+      .then((depts) => {
+        if (isMounted && depts && depts.length > 0) {
+          setDepartments(depts);
+          setDepartmentId(depts[0].id);
+        }
+      })
+      .catch((err) => {
+        console.warn('Failed to load departments for registration:', err);
+      });
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   const selectedDepartment =
-    MOCK_DEPARTMENTS.find((d) => d.id === departmentId) || MOCK_DEPARTMENTS[0];
+    departments.find((d) => d.id === departmentId) || departments[0] || {
+      id: departmentId,
+      code: 'DEPT',
+      name: 'Department',
+      deptCode: '',
+      icon: 'business',
+      color: '#1E3A8A',
+    };
 
   const handleRegister = async () => {
     // Basic Required Fields Check
@@ -188,7 +214,7 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({
           <Text style={styles.sectionHeading}>2. HOME DEPARTMENT</Text>
           <Text style={styles.sectionSubtitle}>Select your official academic department:</Text>
           <View style={styles.deptGrid}>
-            {MOCK_DEPARTMENTS.map((dept) => {
+            {departments.map((dept) => {
               const isSelected = dept.id === departmentId;
               return (
                 <TouchableOpacity

@@ -17,6 +17,7 @@ interface AppHeaderProps {
   onOpenProfileMenu: () => void;
   onOpenNotifications: () => void;
   unreadNotificationsCount?: number;
+  onOpenMenu?: () => void;
 }
 
 export const AppHeader: React.FC<AppHeaderProps> = ({
@@ -25,9 +26,10 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
   onOpenProfileMenu,
   onOpenNotifications,
   unreadNotificationsCount = 2,
+  onOpenMenu,
 }) => {
   const { width } = useWindowDimensions();
-  const isDesktop = width >= 768;
+  const isDesktop = width >= 760;
   const { currentUser } = useAuth();
 
   // Initials helper — unchanged logic
@@ -41,8 +43,18 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
 
   return (
     <View style={styles.header}>
-      {/* Left: Screen Title */}
+      {/* Left: Menu button on mobile + Screen Title */}
       <View style={styles.left}>
+        {!isDesktop && onOpenMenu && (
+          <TouchableOpacity
+            style={styles.mobileMenuBtn}
+            onPress={onOpenMenu}
+            activeOpacity={0.75}
+            accessibilityLabel="Open navigation menu"
+          >
+            <Ionicons name="menu" size={22} color={Colors.text} />
+          </TouchableOpacity>
+        )}
         <View style={styles.titleWrapper}>
           <Text style={styles.title} numberOfLines={1}>
             {title}
@@ -113,6 +125,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     flex: 1,
     marginRight: Spacing.md,
+  },
+  mobileMenuBtn: {
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: Spacing.sm,
   },
   titleWrapper: {
     flex: 1,

@@ -17,15 +17,16 @@ import { Badge } from '../../components/common/Badge';
 import { EmptyState } from '../../components/shell/EmptyState';
 import { AttendanceSession, AcademicYear } from '../../types/attendance';
 import { DepartmentClassItem } from '../../types/hod';
-import { mockPrincipalService } from '../../services/mock/mockPrincipalService';
-import { INITIAL_DEPARTMENTS } from '../../data/seedData';
+import { superAdminService } from '../../superadmin/services/superAdminService';
 import { AttendanceStorage } from '../../services/attendanceStorage';
 import { HODClassStudentsModal } from '../../components/hod/HODClassStudentsModal';
+import { getNow } from '../../utils/dateTime';
 
 export const CollegeAttendanceScreen: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [sessions, setSessions] = useState<AttendanceSession[]>([]);
+  const [departments, setDepartments] = useState<any[]>([]);
 
   // Filters
   const [selectedDept, setSelectedDept] = useState<string>('ALL');
@@ -44,13 +45,17 @@ export const CollegeAttendanceScreen: React.FC = () => {
 
   const loadSessions = useCallback(async () => {
     try {
-      const data = await mockPrincipalService.getCollegeAttendanceSessions({
-        departmentId: selectedDept,
-        academicYear: selectedYear === 'ALL' ? undefined : selectedYear,
-        academicStatus: selectedStatus === 'ALL' ? undefined : selectedStatus,
-        searchQuery,
-      });
-      setSessions(data);
+      const [data, depts] = await Promise.all([
+        superAdminService.getAllAttendanceSessions({
+          departmentId: selectedDept !== 'ALL' ? selectedDept : undefined,
+          status: selectedStatus !== 'ALL' ? selectedStatus : undefined,
+          searchQuery,
+        }),
+        AttendanceStorage.getDepartments(),
+      ]);
+      const filtered = selectedYear === 'ALL' ? data : data.filter((s) => s.year === selectedYear);
+      setSessions(filtered);
+      setDepartments(depts);
     } catch (e) {
       console.error('Failed to load college sessions', e);
     } finally {
@@ -85,20 +90,19 @@ export const CollegeAttendanceScreen: React.FC = () => {
 
   // Open Full Class Students Roster & Attendance Analysis
   const openClassStudentsModal = (session: AttendanceSession) => {
-    const dept = INITIAL_DEPARTMENTS.find((d) => d.id === session.departmentId);
     const classItem: DepartmentClassItem = {
       id: `class-${session.departmentId || 'dept-cse'}-${session.year}-${(session.section || 'A').toLowerCase()}`,
       departmentId: session.departmentId || 'dept-cse',
-      departmentName: dept?.name || session.departmentName || 'Department',
+      departmentName: session.departmentName || 'Department',
       year: session.year,
       section: session.section || 'A',
-      label: session.className || `${dept?.code || 'DEPT'} Year ${session.year}-${session.section || 'A'}`,
+      label: session.className || `DEPT Year ${session.year}-${session.section || 'A'}`,
       room: (session as any).room || 'Hall 301',
       capacity: 60,
       enrolledStudentsCount: session.totalStudents || 45,
       classCoordinatorName: session.facultyName || 'Class Coordinator',
       isActive: true,
-      createdAt: new Date().toISOString(),
+      createdAt: getNow().toISOString(),
     };
     setSelectedClassForStudents(classItem);
     setClassStudentsModalVisible(true);
@@ -171,7 +175,7 @@ export const CollegeAttendanceScreen: React.FC = () => {
               </Text>
             </TouchableOpacity>
 
-            {INITIAL_DEPARTMENTS.map((d) => (
+            {departments.map((d) => (
               <TouchableOpacity
                 key={d.id}
                 style={[styles.deptChip, selectedDept === d.id && styles.deptChipActive]}

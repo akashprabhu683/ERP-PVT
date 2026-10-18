@@ -10,7 +10,7 @@
     "web": "expo start --web",
     "update": "node scripts/publish-update.js",
     "update:critical": "node scripts/publish-update.js --critical",
-    "test": "node scripts/test-stage2.js && node scripts/test-landing.js"
+    "test": "node scripts/test-stage2.js && node scripts/test-landing.js && node scripts/test-truth-verification.js"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.2",

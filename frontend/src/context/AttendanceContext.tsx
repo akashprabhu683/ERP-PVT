@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { AttendanceSession, SectionItem, ClassItem, Department, FacultyProfile, Student, AcademicYear } from '../types/attendance';
 import { AttendanceStorage } from '../services/attendanceStorage';
-import { INITIAL_FACULTY } from '../data/seedData';
+import { useAuth } from './AuthContext';
 import { otaUpdateManager, OTAUpdateStatus } from '../services/otaUpdateService';
 import { googleSheetService, GoogleSheetConfig, SheetParseResult } from '../services/googleSheetService';
 
@@ -33,7 +33,17 @@ interface AttendanceContextType {
 const AttendanceContext = createContext<AttendanceContextType | undefined>(undefined);
 
 export const AttendanceProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [faculty] = useState<FacultyProfile>(INITIAL_FACULTY);
+  const { currentUser } = useAuth();
+  const faculty: FacultyProfile = {
+    id: currentUser?.id || '',
+    fullName: currentUser?.fullName || '',
+    title: currentUser?.role || 'FACULTY',
+    employeeId: currentUser?.staffId || currentUser?.id || '',
+    email: currentUser?.email || '',
+    department: currentUser?.departmentName || currentUser?.departmentId || '',
+    phone: currentUser?.phone || '',
+    avatarUrl: currentUser?.avatarUrl || '',
+  };
   const [departments, setDepartments] = useState<Department[]>([]);
   const [sections, setSections] = useState<SectionItem[]>([]);
   const [todaySessions, setTodaySessions] = useState<AttendanceSession[]>([]);

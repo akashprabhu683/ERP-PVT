@@ -1,4 +1,4 @@
-import { Department, SectionItem, Student, FacultyProfile, AttendanceSession, AcademicYear } from '../types/attendance';
+import { Department, SectionItem, Student, FacultyProfile, AttendanceSession, AcademicYear } from '../src/types/attendance';
 
 export const INITIAL_FACULTY: FacultyProfile = {
   id: 'fac-101',

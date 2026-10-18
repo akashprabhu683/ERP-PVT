@@ -64,9 +64,9 @@ export const LandingMobile: React.FC<LandingMobileProps> = ({
   const bottomInset = Math.max(insets.bottom, 16);
 
   const checklistItems = [
-    { id: '1', title: 'Mark who showed up' },
-    { id: '2', title: 'Log what you taught' },
-    { id: '3', title: 'Set the paper' },
+    { id: '1', title: 'Take attendance' },
+    { id: '2', title: 'Course coverage report' },
+    { id: '3', title: 'Question paper' },
   ];
 
   return (
@@ -105,7 +105,7 @@ export const LandingMobile: React.FC<LandingMobileProps> = ({
             style={styles.chalkboardWrapper}
             accessible={true}
             accessibilityRole="summary"
-            accessibilityLabel="Before the bell checklist: Mark who showed up, Log what you taught, Set the paper"
+            accessibilityLabel="Today's list: Take attendance, Course coverage report, Question paper"
           >
             {/* Framed Chalkboard with Wood Border */}
             <View style={styles.chalkboardFrame}>
@@ -114,7 +114,7 @@ export const LandingMobile: React.FC<LandingMobileProps> = ({
                 style={styles.chalkListHeader}
                 maxFontSizeMultiplier={1.3}
               >
-                Before the bell
+                Today's list
               </Text>
 
               {/* 3 Checklist Rows */}

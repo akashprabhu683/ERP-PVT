@@ -12,3 +12,4 @@ export * from './attendanceApi';
 export * from './ccApi';
 export * from './hodApi';
 export * from './principalApi';
+export * from './superAdminApi';

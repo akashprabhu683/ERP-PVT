@@ -11,12 +11,17 @@ import { ApiResponse } from './types';
 const ACCESS_TOKEN_KEY = '@campus_erp_access_token_v1';
 const REFRESH_TOKEN_KEY = '@campus_erp_refresh_token_v1';
 
-// Base URL resolution: Environment variable or fallback to local fastify backend
+import { syncServerTime } from '../../utils/dateTime';
+
 export const API_BASE_URL =
   process.env.EXPO_PUBLIC_BACKEND_URL || 'http://127.0.0.1:4000/api/v1';
 
+/**
+ * In the shipped app, all features must communicate directly with the live backend.
+ * Nothing may fall back to mock or sample data.
+ */
 export const isBackendEnabled = (): boolean => {
-  return process.env.EXPO_PUBLIC_USE_BACKEND === 'true';
+  return true;
 };
 
 export class ApiError extends Error {
@@ -105,6 +110,12 @@ class ApiClient {
       });
 
       clearTimeout(timer);
+
+      // Automatic server time clock sync
+      const serverDateHeader = response.headers.get('date');
+      if (serverDateHeader) {
+        syncServerTime(serverDateHeader);
+      }
 
       let json: ApiResponse<T>;
       const text = await response.text();

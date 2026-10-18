@@ -8,7 +8,7 @@ import {
   CondonationStudentItem,
 } from '../../types/principal';
 import { AttendanceSession, AcademicYear } from '../../types/attendance';
-import { INITIAL_DEPARTMENTS } from '../../data/seedData';
+import { INITIAL_DEPARTMENTS } from '../../../test-fixtures/seedData';
 import { mockTeachingService } from './mockTeachingService';
 import { mockHODService } from './mockHODService';
 import { mockAuthService } from './mockAuthService';

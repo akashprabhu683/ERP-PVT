@@ -24,9 +24,8 @@ export const PendingApprovalScreen: React.FC<PendingApprovalScreenProps> = ({
   onApprovalCompleted,
   onLogout,
 }) => {
-  const { currentUser, simulateHODApproval, refreshSession, logout } = useAuth();
+  const { currentUser, refreshSession, logout } = useAuth();
   const [checking, setChecking] = useState(false);
-  const [approving, setApproving] = useState(false);
 
   const isRejected = currentUser?.membershipStatus === 'REJECTED';
 
@@ -39,22 +38,6 @@ export const PendingApprovalScreen: React.FC<PendingApprovalScreenProps> = ({
       }
     } finally {
       setChecking(false);
-    }
-  };
-
-  const handleSimulateApproval = async () => {
-    try {
-      setApproving(true);
-      await simulateHODApproval();
-      Alert.alert(
-        'Department Membership Approved! 🎉',
-        `HOD has approved ${currentUser?.fullName} for the Department of ${currentUser?.departmentName}.\n\nYou now have full departmental attendance permissions.`,
-        [{ text: 'Enter Workspace', onPress: onApprovalCompleted }]
-      );
-    } catch (e: any) {
-      Alert.alert('Approval Simulation Error', e.message);
-    } finally {
-      setApproving(false);
     }
   };
 
@@ -165,25 +148,6 @@ export const PendingApprovalScreen: React.FC<PendingApprovalScreenProps> = ({
                 variant="primary"
                 icon="refresh"
               />
-
-              {/* SIMULATION HELPER FOR EVALUATION / PROTOTYPE */}
-              <View style={styles.demoSimBox}>
-                <View style={styles.simLabelRow}>
-                  <Ionicons name="construct-outline" size={14} color={Colors.primary} />
-                  <Text style={styles.simHeading}>Prototype Simulation Tool</Text>
-                </View>
-                <Text style={styles.simDesc}>
-                  Test the transition without switching to HOD account:
-                </Text>
-                <Button
-                  title={approving ? 'Simulating...' : '⚡ Simulate HOD Approval Now'}
-                  onPress={handleSimulateApproval}
-                  loading={approving}
-                  variant="secondary"
-                  size="sm"
-                  style={{ marginTop: 8 }}
-                />
-              </View>
             </>
           ) : (
             <Button
