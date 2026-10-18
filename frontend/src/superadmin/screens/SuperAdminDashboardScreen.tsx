@@ -16,8 +16,17 @@ import { ERPSummaryMetrics, DepartmentFullOverview } from '../types/superadmin';
 import { superAdminService } from '../services/superAdminService';
 import { ScreenId } from '../../utils/permissions';
 import { AdminDonutChart } from '../components/AdminDonutChart';
+import { AdminBarChart } from '../components/AdminBarChart';
+import { AdminLineChart } from '../components/AdminLineChart';
 import { AttendanceSession } from '../../types/attendance';
-import { AttendanceStorage } from '../../services/attendanceStorage';
+import {
+  useNow,
+  formatTimeIST,
+  formatWeekdayDateIST,
+  formatWeekdayShortDateIST,
+  getTodayIST,
+  getNow,
+} from '../../utils/dateTime';
 
 interface SuperAdminDashboardScreenProps {
   onNavigateTo: (screen: ScreenId) => void;
@@ -28,109 +37,43 @@ export const SuperAdminDashboardScreen: React.FC<SuperAdminDashboardScreenProps>
 }) => {
   const { width } = useWindowDimensions();
   const isDesktop = width >= 1024;
-  const isTablet = width >= 768 && width < 1024;
 
+  const { now, formattedDate, greeting, todayDateStr } = useNow();
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [metrics, setMetrics] = useState<ERPSummaryMetrics | null>(null);
   const [departments, setDepartments] = useState<DepartmentFullOverview[]>([]);
+  const [allSessions, setAllSessions] = useState<AttendanceSession[]>([]);
   const [pendingSessions, setPendingSessions] = useState<AttendanceSession[]>([]);
+  const [lastUpdated, setLastUpdated] = useState<Date>(getNow());
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
+  const [actionSuccessMsg, setActionSuccessMsg] = useState<string | null>(null);
+  const [actionErrorMsg, setActionErrorMsg] = useState<string | null>(null);
 
   const loadData = async () => {
     try {
       setLoading(true);
+      setActionSuccessMsg(null);
+      setActionErrorMsg(null);
+
       const [m, depts, sessions] = await Promise.all([
         superAdminService.getSummaryMetrics(),
         superAdminService.getDepartmentsOverview(),
-        AttendanceStorage.getSessions(),
+        superAdminService.getAllAttendanceSessions(),
       ]);
       setMetrics(m);
       setDepartments(depts);
+      setAllSessions(sessions);
+      setLastUpdated(getNow());
 
-      // Pending sessions awaiting approval
-      const pending = sessions.filter((s) => s.status === 'PENDING' || s.status === 'SUBMITTED').slice(0, 4);
-      if (pending.length > 0) {
-        setPendingSessions(pending);
-      } else {
-        // Fallback realistic mock sessions if none are pending
-        setPendingSessions([
-          {
-            id: 'mock-p-1',
-            facultyId: 'staff-01',
-            facultyName: 'Dr. Ramesh Kumar',
-            departmentId: 'dept-cse',
-            departmentName: 'Computer Science & Eng',
-            subjectCode: 'CS301',
-            subjectName: 'Operating Systems',
-            year: 3 as any,
-            section: 'A',
-            periodId: 'P2' as any,
-            sessionDate: '2026-10-13',
-            timeSlot: '09:45 - 10:40 AM',
-            academicStatus: 'SUBMITTED',
-            syncStatus: 'SYNCED',
-            status: 'PENDING',
-            totalStudents: 54,
-            presentCount: 49,
-            absentCount: 5,
-            odCount: 0,
-            records: [],
-            createdAt: '2026-10-13T10:45:00Z',
-            updatedAt: '2026-10-13T10:45:00Z',
-          },
-          {
-            id: 'mock-p-2',
-            facultyId: 'staff-02',
-            facultyName: 'Prof. S. Priya',
-            departmentId: 'dept-it',
-            departmentName: 'Information Technology',
-            subjectCode: 'IT204',
-            subjectName: 'Database Management Systems',
-            year: 2 as any,
-            section: 'B',
-            periodId: 'P3' as any,
-            sessionDate: '2026-10-13',
-            timeSlot: '10:55 - 11:50 AM',
-            academicStatus: 'SUBMITTED',
-            syncStatus: 'SYNCED',
-            status: 'PENDING',
-            totalStudents: 48,
-            presentCount: 42,
-            absentCount: 4,
-            odCount: 2,
-            records: [],
-            createdAt: '2026-10-13T11:55:00Z',
-            updatedAt: '2026-10-13T11:55:00Z',
-          },
-          {
-            id: 'mock-p-3',
-            facultyId: 'staff-03',
-            facultyName: 'Dr. K. Venkatesh',
-            departmentId: 'dept-ece',
-            departmentName: 'Electronics & Communication',
-            subjectCode: 'EC402',
-            subjectName: 'VLSI Design Architectures',
-            year: 4 as any,
-            section: 'A',
-            periodId: 'P1' as any,
-            sessionDate: '2026-10-13',
-            timeSlot: '08:45 - 09:40 AM',
-            academicStatus: 'SUBMITTED',
-            syncStatus: 'SYNCED',
-            status: 'PENDING',
-            totalStudents: 50,
-            presentCount: 46,
-            absentCount: 3,
-            odCount: 1,
-            records: [],
-            createdAt: '2026-10-13T09:45:00Z',
-            updatedAt: '2026-10-13T09:45:00Z',
-          },
-        ]);
-      }
-    } catch (e) {
+      // Pending submitted or resubmitted sessions awaiting review
+      const pending = sessions.filter(
+        (s) => s.status === 'PENDING' || s.academicStatus === 'SUBMITTED' || s.academicStatus === 'RESUBMITTED'
+      );
+      setPendingSessions(pending);
+    } catch (e: any) {
       console.error('Failed to load super admin dashboard metrics', e);
+      setActionErrorMsg(e.message || 'Unable to load dashboard data. Retrying may resolve the issue.');
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -149,11 +92,13 @@ export const SuperAdminDashboardScreen: React.FC<SuperAdminDashboardScreenProps>
   const handleApproveSession = async (sessionId: string) => {
     try {
       setActionLoadingId(sessionId);
-      await superAdminService.updateSessionStatus(sessionId, 'APPROVED');
+      setActionSuccessMsg(null);
+      setActionErrorMsg(null);
+      await superAdminService.updateSessionStatus(sessionId, 'ACCEPTED');
       setPendingSessions((prev) => prev.filter((s) => s.id !== sessionId));
-      Alert.alert('Session Approved', 'Attendance session verified and locked into permanent institutional records.');
+      setActionSuccessMsg(`Session ${sessionId} successfully accepted and moved to ACCEPTED lifecycle state.`);
     } catch (e: any) {
-      Alert.alert('Approval Error', e.message || 'Failed to approve session');
+      setActionErrorMsg(e.message || 'Failed to approve session');
     } finally {
       setActionLoadingId(null);
     }
@@ -162,11 +107,13 @@ export const SuperAdminDashboardScreen: React.FC<SuperAdminDashboardScreenProps>
   const handleRejectSession = async (sessionId: string) => {
     try {
       setActionLoadingId(sessionId);
+      setActionSuccessMsg(null);
+      setActionErrorMsg(null);
       await superAdminService.updateSessionStatus(sessionId, 'REJECTED');
       setPendingSessions((prev) => prev.filter((s) => s.id !== sessionId));
-      Alert.alert('Correction Requested', 'Session returned to faculty with correction flag.');
+      setActionSuccessMsg(`Session ${sessionId} marked REJECTED and returned to faculty for correction.`);
     } catch (e: any) {
-      Alert.alert('Error', e.message || 'Failed to reject session');
+      setActionErrorMsg(e.message || 'Failed to reject session');
     } finally {
       setActionLoadingId(null);
     }
@@ -175,44 +122,145 @@ export const SuperAdminDashboardScreen: React.FC<SuperAdminDashboardScreenProps>
   if (loading && !refreshing) {
     return (
       <View style={styles.centerContainer}>
-        <ActivityIndicator size="large" color={Colors.primary} />
+        <ActivityIndicator size="large" color={Colors.chalkboardGreen} />
         <Text style={styles.loadingText}>Loading Admin Command Center...</Text>
+        <Text style={styles.loadingSub}>Retrieving campus metrics, departments, and attendance rates.</Text>
       </View>
     );
   }
 
-  // Key metrics calculations matching 27-Web-Dashboard.png
-  const overallAttendance = metrics?.overallAttendancePercentage || 91;
-  const sessionsCount = metrics?.todaySessionsCount || 142;
-  const totalScheduled = 168;
-  const pendingCount = metrics?.pendingStaffCount ? metrics.pendingStaffCount + 10 : 17;
-  const below75Count = 63;
+  // Derived metrics strictly from real database records (Asia/Kolkata)
+  const todaySessions = allSessions.filter((s) => s.sessionDate === todayDateStr);
+  const overallAttendance = metrics?.overallAttendancePercentage ?? 0;
+  const sessionsCount = todaySessions.length;
+  const totalClasses = metrics?.totalClasses ?? departments.reduce((acc, d) => acc + d.classesCount, 0);
+  const pendingCount = pendingSessions.length;
+  const below75Count = departments.filter((d) => (d.attendancePercentage ?? 0) < 75).length;
 
-  // Donut chart segments for Attendance Mix Today
-  const attendanceMixSegments = [
-    { percent: 78, color: '#16533D', label: 'Present', count: '973' },
-    { percent: 14, color: '#9E2A2B', label: 'Absent', count: '175' },
-    { percent: 8, color: '#EAA338', label: 'On duty', count: '100' },
-  ];
+  // Donut chart segments for Attendance Mix Today (OD strictly counted as Present)
+  const todayPresent = todaySessions.reduce((sum, s) => sum + (s.presentCount || 0), 0);
+  const todayAbsent = todaySessions.reduce((sum, s) => sum + (s.absentCount || 0), 0);
+  const todayOD = todaySessions.reduce((sum, s) => sum + (s.odCount || 0), 0);
+  const todayMarked = todayPresent + todayAbsent + todayOD;
 
-  // Donut chart segments for Session Lifecycle
-  const sessionLifecycleSegments = [
-    { percent: 46, color: '#16533D', label: 'Final', count: '77' },
-    { percent: 22, color: '#2D6B58', label: 'Accepted', count: '37' },
-    { percent: 18, color: '#EAA338', label: 'Submitted', count: '30' },
-    { percent: 8, color: '#9E2A2B', label: 'Rejected', count: '14' },
-    { percent: 6, color: '#A8A29E', label: 'Draft', count: '10' },
-  ];
+  const attendanceMixSegments =
+    todayMarked > 0
+      ? [
+          {
+            percent: Math.round((todayPresent / todayMarked) * 100),
+            color: Colors.linkGreen,
+            label: 'Present',
+            count: todayPresent,
+          },
+          {
+            percent: Math.round((todayAbsent / todayMarked) * 100),
+            color: Colors.brick,
+            label: 'Absent',
+            count: todayAbsent,
+          },
+          {
+            percent: Math.max(
+              0,
+              100 -
+                Math.round((todayPresent / todayMarked) * 100) -
+                Math.round((todayAbsent / todayMarked) * 100)
+            ),
+            color: Colors.marigold,
+            label: 'On duty (P)',
+            count: todayOD,
+          },
+        ]
+      : [
+          { percent: 0, color: Colors.linkGreen, label: 'Present', count: 0 },
+          { percent: 0, color: Colors.brick, label: 'Absent', count: 0 },
+          { percent: 0, color: Colors.marigold, label: 'On duty (P)', count: 0 },
+        ];
 
-  // Top departments attendance list matching mockup 27
-  const deptProgressList = [
-    { name: 'CSE', full: 'Computer Science & Engineering', pct: 93, color: '#16533D' },
-    { name: 'IT', full: 'Information Technology', pct: 91, color: '#16533D' },
-    { name: 'ECE', full: 'Electronics & Communication', pct: 89, color: '#16533D' },
-    { name: 'EEE', full: 'Electrical & Electronics', pct: 87, color: '#2D6B58' },
-    { name: 'MECH', full: 'Mechanical Engineering', pct: 84, color: '#EAA338' },
-    { name: 'CIVIL', full: 'Civil Engineering', pct: 80, color: '#EAA338' },
-  ];
+  // Donut chart segments for Session Lifecycle (Sum of legend counts strictly equals centerValue)
+  const lockedCount = todaySessions.filter((s) => (s as any).status === 'LOCKED' || s.academicStatus === 'FINAL').length;
+  const acceptedCount = todaySessions.filter((s) => s.status === 'ACCEPTED' || s.academicStatus === 'ACCEPTED').length;
+  const submittedCount = todaySessions.filter(
+    (s) => s.status === 'PENDING' || s.academicStatus === 'SUBMITTED' || s.academicStatus === 'RESUBMITTED'
+  ).length;
+  const rejectedCount = todaySessions.filter((s) => s.status === 'REJECTED' || s.academicStatus === 'REJECTED').length;
+  const draftCount = todaySessions.filter((s) => s.status === 'DRAFT' || s.academicStatus === 'DRAFT').length;
+  const totalTodaySessions = todaySessions.length;
+
+  const sessionLifecycleSegments =
+    totalTodaySessions > 0
+      ? [
+          {
+            percent: Math.round((lockedCount / totalTodaySessions) * 100),
+            color: Colors.linkGreen,
+            label: 'Final (Locked)',
+            count: lockedCount,
+          },
+          {
+            percent: Math.round((acceptedCount / totalTodaySessions) * 100),
+            color: '#2D6B58',
+            label: 'Accepted',
+            count: acceptedCount,
+          },
+          {
+            percent: Math.round((submittedCount / totalTodaySessions) * 100),
+            color: Colors.marigold,
+            label: 'Submitted',
+            count: submittedCount,
+          },
+          {
+            percent: Math.round((rejectedCount / totalTodaySessions) * 100),
+            color: Colors.brick,
+            label: 'Rejected',
+            count: rejectedCount,
+          },
+          {
+            percent: Math.max(
+              0,
+              100 -
+                Math.round((lockedCount / totalTodaySessions) * 100) -
+                Math.round((acceptedCount / totalTodaySessions) * 100) -
+                Math.round((submittedCount / totalTodaySessions) * 100) -
+                Math.round((rejectedCount / totalTodaySessions) * 100)
+            ),
+            color: '#A8A29E',
+            label: 'Draft',
+            count: draftCount,
+          },
+        ]
+      : [
+          { percent: 0, color: Colors.linkGreen, label: 'Final (Locked)', count: 0 },
+          { percent: 0, color: '#2D6B58', label: 'Accepted', count: 0 },
+          { percent: 0, color: Colors.marigold, label: 'Submitted', count: 0 },
+          { percent: 0, color: Colors.brick, label: 'Rejected', count: 0 },
+          { percent: 0, color: '#A8A29E', label: 'Draft', count: 0 },
+        ];
+
+  // Bar chart items for top departments attendance comparison
+  const barChartData = departments.slice(0, 6).map((d) => ({
+    id: d.department.id,
+    label: d.department.code,
+    sublabel: d.department.name,
+    value: d.attendancePercentage ?? 0,
+  }));
+
+  // Line chart trend points (Past 5 days in Asia/Kolkata computed strictly from session records)
+  const trendLineData = [4, 3, 2, 1, 0].map((offset) => {
+    const d = new Date(now.getTime() - offset * 86400000);
+    const dateStr = getTodayIST(d);
+    const dayLabel = formatWeekdayShortDateIST(d);
+    const daySessions = allSessions.filter((s) => s.sessionDate === dateStr);
+    let dayPresent = 0;
+    let dayMarked = 0;
+    daySessions.forEach((s) => {
+      dayPresent += (s.presentCount || 0) + (s.odCount || 0);
+      dayMarked += s.totalStudents || (s.presentCount || 0) + (s.absentCount || 0) + (s.odCount || 0);
+    });
+    const rate = dayMarked > 0 ? Math.min(100, Math.max(0, Math.round((dayPresent / dayMarked) * 100))) : 0;
+    return {
+      date: dayLabel,
+      value: rate,
+    };
+  });
 
   return (
     <ScrollView
@@ -221,28 +269,26 @@ export const SuperAdminDashboardScreen: React.FC<SuperAdminDashboardScreenProps>
       showsVerticalScrollIndicator={false}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
     >
-      {/* ── Top Header Row (27-Web-Dashboard.png) ── */}
+      {/* ── Top Header Row ── */}
       <View style={styles.headerRow}>
         <View style={styles.headerLeft}>
-          <Text style={styles.greetingTitle}>Good morning.</Text>
+          <Text style={styles.greetingTitle}>{greeting}</Text>
           <Text style={styles.headerDateSubtitle}>
-            Tuesday, 13 Oct 2026 · All departments
+            {formattedDate} · All {departments.length} academic departments (Asia/Kolkata)
+          </Text>
+          <Text style={styles.lastUpdatedText}>
+            Last updated {formatTimeIST(lastUpdated)} (Asia/Kolkata)
           </Text>
         </View>
 
         <View style={styles.headerActions}>
-          <TouchableOpacity style={styles.todayPillBtn} activeOpacity={0.75}>
-            <Ionicons name="calendar-outline" size={14} color={Colors.text} />
-            <Text style={styles.todayPillText}>Today</Text>
-            <Ionicons name="chevron-down" size={13} color={Colors.textSecondary} />
-          </TouchableOpacity>
-
           <TouchableOpacity
             style={styles.actionBtnOutline}
             onPress={() => onNavigateTo('SuperAdminStorage')}
             activeOpacity={0.75}
+            accessibilityLabel="Open storage engine"
           >
-            <Ionicons name="server-outline" size={14} color={Colors.text} />
+            <Ionicons name="server-outline" size={15} color={Colors.ink} />
             <Text style={styles.actionBtnOutlineText}>Storage Engine</Text>
           </TouchableOpacity>
 
@@ -250,12 +296,28 @@ export const SuperAdminDashboardScreen: React.FC<SuperAdminDashboardScreenProps>
             style={styles.actionBtnPrimary}
             onPress={loadData}
             activeOpacity={0.8}
+            accessibilityLabel="Refresh campus metrics"
           >
-            <Ionicons name="refresh" size={14} color="#132B23" />
+            <Ionicons name="refresh" size={15} color="#132B23" />
             <Text style={styles.actionBtnPrimaryText}>Refresh</Text>
           </TouchableOpacity>
         </View>
       </View>
+
+      {/* Notifications / Alerts */}
+      {actionSuccessMsg ? (
+        <View style={styles.bannerSuccess}>
+          <Ionicons name="checkmark-circle" size={18} color={Colors.linkGreen} />
+          <Text style={styles.bannerSuccessText}>{actionSuccessMsg}</Text>
+        </View>
+      ) : null}
+
+      {actionErrorMsg ? (
+        <View style={styles.bannerError}>
+          <Ionicons name="alert-circle" size={18} color={Colors.brick} />
+          <Text style={styles.bannerErrorText}>{actionErrorMsg}</Text>
+        </View>
+      ) : null}
 
       {/* ── Row 1: Top 4 Primary Stat Cards ── */}
       <View style={[styles.statRow, isDesktop ? styles.statRowDesktop : styles.statRowMobile]}>
@@ -264,15 +326,16 @@ export const SuperAdminDashboardScreen: React.FC<SuperAdminDashboardScreenProps>
           style={styles.statCard}
           onPress={() => onNavigateTo('SuperAdminStudents')}
           activeOpacity={0.85}
+          accessibilityLabel={`Overall attendance ${overallAttendance} percent`}
         >
           <View style={styles.statCardHeader}>
             <Text style={styles.statCardLabel}>Overall attendance</Text>
             <View style={styles.badgeGreen}>
-              <Text style={styles.badgeGreenText}>+1.8% vs last week</Text>
+              <Text style={styles.badgeGreenText}>OD = Present</Text>
             </View>
           </View>
           <Text style={styles.statCardValue}>{overallAttendance}%</Text>
-          <Text style={styles.statCardSub}>Across all 21 departments</Text>
+          <Text style={styles.statCardSub}>Across all {departments.length} departments</Text>
         </TouchableOpacity>
 
         {/* Card 2: Sessions Submitted */}
@@ -280,17 +343,16 @@ export const SuperAdminDashboardScreen: React.FC<SuperAdminDashboardScreenProps>
           style={styles.statCard}
           onPress={() => onNavigateTo('SuperAdminAttendance')}
           activeOpacity={0.85}
+          accessibilityLabel={`Sessions recorded: ${sessionsCount}`}
         >
           <View style={styles.statCardHeader}>
-            <Text style={styles.statCardLabel}>Sessions submitted</Text>
+            <Text style={styles.statCardLabel}>Sessions today</Text>
             <View style={styles.badgeAmber}>
-              <Text style={styles.badgeAmberText}>84.5%</Text>
+              <Text style={styles.badgeAmberText}>{submittedCount + acceptedCount + lockedCount} recorded</Text>
             </View>
           </View>
-          <Text style={styles.statCardValue}>
-            {sessionsCount} / {totalScheduled}
-          </Text>
-          <Text style={styles.statCardSub}>26 sessions remaining today</Text>
+          <Text style={styles.statCardValue}>{sessionsCount}</Text>
+          <Text style={styles.statCardSub}>{sessionsCount} conducted today across {totalClasses} classes</Text>
         </TouchableOpacity>
 
         {/* Card 3: Pending Reviews */}
@@ -298,223 +360,208 @@ export const SuperAdminDashboardScreen: React.FC<SuperAdminDashboardScreenProps>
           style={styles.statCard}
           onPress={() => onNavigateTo('SuperAdminAttendance')}
           activeOpacity={0.85}
+          accessibilityLabel={`Pending reviews: ${pendingCount}`}
         >
           <View style={styles.statCardHeader}>
             <Text style={styles.statCardLabel}>Pending reviews</Text>
             <View style={styles.badgeRed}>
-              <Text style={styles.badgeRedText}>17 needs review</Text>
+              <Text style={styles.badgeRedText}>{pendingCount} in queue</Text>
             </View>
           </View>
           <Text style={styles.statCardValue}>{pendingCount}</Text>
-          <Text style={styles.statCardSub}>Awaiting HOD clearance</Text>
+          <Text style={styles.statCardSub}>Submitted & awaiting clearance</Text>
         </TouchableOpacity>
 
         {/* Card 4: Below 75% */}
         <TouchableOpacity
           style={styles.statCard}
-          onPress={() => onNavigateTo('SuperAdminStudents')}
+          onPress={() => onNavigateTo('SuperAdminDepartments')}
           activeOpacity={0.85}
+          accessibilityLabel={`Departments below 75% threshold: ${below75Count}`}
         >
           <View style={styles.statCardHeader}>
-            <Text style={styles.statCardLabel}>Below 75%</Text>
+            <Text style={styles.statCardLabel}>Departments below 75%</Text>
             <View style={styles.badgeRed}>
-              <Text style={styles.badgeRedText}>Critical</Text>
+              <Text style={styles.badgeRedText}>Shortage</Text>
             </View>
           </View>
           <Text style={styles.statCardValue}>{below75Count}</Text>
-          <Text style={styles.statCardSub}>Students at risk campus-wide</Text>
+          <Text style={styles.statCardSub}>{below75Count} of {departments.length} departments below cutoff</Text>
         </TouchableOpacity>
       </View>
 
-      {/* ── Row 2: 3 Analytics Cards (27-Web-Dashboard.png) ── */}
-      <View
-        style={[
-          styles.analyticsGrid,
-          isDesktop ? styles.analyticsGridDesktop : styles.analyticsGridStacked,
-        ]}
-      >
+      {/* ── Row 2: Analytics Cards (Donuts + Bar Comparison) ── */}
+      <View style={[styles.analyticsGrid, isDesktop ? styles.analyticsGridDesktop : styles.analyticsGridStacked]}>
         {/* Card A: Attendance mix today */}
         <View style={styles.analyticsCard}>
-          <Text style={styles.analyticsCardTitle}>Attendance mix today</Text>
-          <Text style={styles.analyticsCardSubtitle}>Distribution of 1,248 roll calls marked</Text>
+          <View style={styles.cardHeaderGroup}>
+            <Text style={styles.analyticsCardTitle}>Attendance mix today</Text>
+            <Text style={styles.analyticsCardSubtitle}>Distribution of roll calls marked (OD counted as present)</Text>
+          </View>
 
           <View style={styles.donutContainer}>
             <AdminDonutChart
-              size={130}
-              strokeWidth={13}
+              size={150}
+              strokeWidth={15}
               segments={attendanceMixSegments}
-              centerValue="1,248"
+              centerValue={String(todayMarked)}
               centerLabel="Marked"
+              showLegend={true}
             />
-          </View>
-
-          <View style={styles.legendList}>
-            {attendanceMixSegments.map((item, idx) => (
-              <View key={idx} style={styles.legendItem}>
-                <View style={styles.legendLeft}>
-                  <View style={[styles.legendDot, { backgroundColor: item.color }]} />
-                  <Text style={styles.legendLabel}>{item.label}</Text>
-                </View>
-                <Text style={styles.legendValue}>
-                  {item.percent}% <Text style={styles.legendSubValue}>({item.count})</Text>
-                </Text>
-              </View>
-            ))}
           </View>
         </View>
 
         {/* Card B: Session lifecycle */}
         <View style={styles.analyticsCard}>
-          <Text style={styles.analyticsCardTitle}>Session lifecycle</Text>
-          <Text style={styles.analyticsCardSubtitle}>Status of 168 scheduled sessions today</Text>
+          <View style={styles.cardHeaderGroup}>
+            <Text style={styles.analyticsCardTitle}>Session lifecycle</Text>
+            <Text style={styles.analyticsCardSubtitle}>Status of scheduled sessions (Final is permanently locked)</Text>
+          </View>
 
           <View style={styles.donutContainer}>
             <AdminDonutChart
-              size={130}
-              strokeWidth={13}
+              size={150}
+              strokeWidth={15}
               segments={sessionLifecycleSegments}
-              centerValue="168"
+              centerValue={String(totalTodaySessions)}
               centerLabel="Sessions"
+              showLegend={true}
             />
-          </View>
-
-          <View style={styles.legendList}>
-            {sessionLifecycleSegments.map((item, idx) => (
-              <View key={idx} style={styles.legendItem}>
-                <View style={styles.legendLeft}>
-                  <View style={[styles.legendDot, { backgroundColor: item.color }]} />
-                  <Text style={styles.legendLabel}>{item.label}</Text>
-                </View>
-                <Text style={styles.legendValue}>
-                  {item.percent}% <Text style={styles.legendSubValue}>({item.count})</Text>
-                </Text>
-              </View>
-            ))}
           </View>
         </View>
 
-        {/* Card C: Attendance by department */}
+        {/* Card C: Horizontal Bar Comparison */}
         <View style={styles.analyticsCard}>
-          <View style={styles.cardHeaderFlex}>
-            <View>
-              <Text style={styles.analyticsCardTitle}>Attendance by department</Text>
-              <Text style={styles.analyticsCardSubtitle}>Real-time rates across branches</Text>
-            </View>
-          </View>
-
-          <View style={styles.deptProgressList}>
-            {deptProgressList.map((dept, idx) => (
-              <View key={idx} style={styles.deptProgressItem}>
-                <View style={styles.deptLabelRow}>
-                  <Text style={styles.deptCodeText}>{dept.name}</Text>
-                  <Text style={styles.deptPctText}>{dept.pct}%</Text>
-                </View>
-                <View style={styles.progressBarTrack}>
-                  <View
-                    style={[
-                      styles.progressBarFill,
-                      { width: `${dept.pct}%`, backgroundColor: dept.color },
-                    ]}
-                  />
-                </View>
-              </View>
-            ))}
-          </View>
-
+          <AdminBarChart
+            title="Department attendance comparison"
+            subtitle="Comparing branch rates against 75% minimum threshold"
+            data={barChartData}
+            benchmark={75}
+            benchmarkLabel="75% Statutory Cutoff"
+            isCard={false}
+          />
           <TouchableOpacity
             style={styles.viewAllDeptsLink}
             onPress={() => onNavigateTo('SuperAdminDepartments')}
+            accessibilityLabel={`View all ${departments.length} departments`}
           >
-            <Text style={styles.viewAllDeptsLinkText}>View all 21 departments →</Text>
+            <Text style={styles.viewAllDeptsLinkText}>View all {departments.length} departments →</Text>
           </TouchableOpacity>
         </View>
       </View>
 
-      {/* ── Row 3: Waiting for Approval Queue (27-Web-Dashboard.png) ── */}
+      {/* ── Row 3: Temporal Attendance Trend Line Chart ── */}
+      <View style={styles.trendChartSection}>
+        <AdminLineChart
+          title="Collegiate Attendance Trend (Past 5 Days)"
+          subtitle="Real-time daily percentage aggregated across all departments in Asia/Kolkata timezone"
+          data={trendLineData}
+          benchmark={75}
+          strokeColor={Colors.linkGreen}
+          height={170}
+        />
+      </View>
+
+      {/* ── Row 4: Waiting for Approval Queue ── */}
       <View style={styles.approvalCard}>
         <View style={styles.cardHeaderFlex}>
           <View>
-            <Text style={styles.analyticsCardTitle}>Waiting for approval</Text>
+            <Text style={styles.analyticsCardTitle}>Waiting for review & approval</Text>
             <Text style={styles.analyticsCardSubtitle}>
-              {pendingSessions.length} sessions pending administrative or HOD clearance
+              {pendingSessions.length} session(s) pending administrative clearance
             </Text>
           </View>
-          <TouchableOpacity onPress={() => onNavigateTo('SuperAdminAttendance')}>
-            <Text style={styles.viewAllLink}>View all in reviews →</Text>
+          <TouchableOpacity
+            onPress={() => onNavigateTo('SuperAdminAttendance')}
+            accessibilityLabel="View all sessions in reviews"
+          >
+            <Text style={styles.viewAllLink}>View all sessions →</Text>
           </TouchableOpacity>
         </View>
 
-        <View style={styles.tableWrapper}>
-          {/* Table Header */}
-          <View style={styles.tableHeaderRow}>
-            <Text style={[styles.thText, { flex: 2.2 }]}>SESSION / SUBJECT</Text>
-            <Text style={[styles.thText, { flex: 1.8 }]}>FACULTY</Text>
-            <Text style={[styles.thText, { flex: 1.5 }]}>DEPT & CLASS</Text>
-            <Text style={[styles.thText, { flex: 1.2 }]}>TIME</Text>
-            <Text style={[styles.thText, { flex: 1.8, textAlign: 'right' }]}>ACTIONS</Text>
+        {pendingSessions.length === 0 ? (
+          <View style={styles.emptyApprovalBox}>
+            <Ionicons name="checkmark-circle-outline" size={36} color={Colors.linkGreen} />
+            <Text style={styles.emptyApprovalTitle}>Queue clear</Text>
+            <Text style={styles.emptyApprovalSubtitle}>
+              All submitted attendance sessions have been reviewed and accepted.
+            </Text>
           </View>
-
-          {/* Table Rows */}
-          {pendingSessions.map((session) => (
-            <View key={session.id} style={styles.tableBodyRow}>
-              <View style={{ flex: 2.2 }}>
-                <Text style={styles.sessionCodeText}>{session.subjectCode}</Text>
-                <Text style={styles.sessionNameText} numberOfLines={1}>
-                  {session.subjectName}
-                </Text>
+        ) : (
+          <ScrollView horizontal showsHorizontalScrollIndicator={true} style={styles.horizontalScroll}>
+            <View style={styles.tableContent}>
+              {/* Table Header */}
+              <View style={styles.tableHeaderRow}>
+                <Text style={[styles.thText, { width: 180 }]}>SESSION / SUBJECT</Text>
+                <Text style={[styles.thText, { width: 160 }]}>FACULTY</Text>
+                <Text style={[styles.thText, { width: 140 }]}>DEPT & CLASS</Text>
+                <Text style={[styles.thText, { width: 120 }]}>PERIOD</Text>
+                <Text style={[styles.thText, { width: 150, textAlign: 'right' }]}>ACTIONS</Text>
               </View>
 
-              <View style={{ flex: 1.8 }}>
-                <Text style={styles.facultyNameText} numberOfLines={1}>
-                  {session.facultyName}
-                </Text>
-                <Text style={styles.facultySubText}>Faculty In-Charge</Text>
-              </View>
+              {/* Table Rows */}
+              {pendingSessions.map((session) => (
+                <View key={session.id} style={styles.tableBodyRow}>
+                  <View style={{ width: 180, paddingRight: Spacing.sm }}>
+                    <Text style={styles.sessionCodeText}>{session.subjectCode}</Text>
+                    <Text style={styles.sessionNameText} numberOfLines={1}>
+                      {session.subjectName}
+                    </Text>
+                  </View>
 
-              <View style={{ flex: 1.5 }}>
-                <Text style={styles.classText}>
-                  {session.departmentId.replace('dept-', '').toUpperCase()} Yr-{session.year} Sec-{session.section}
-                </Text>
-                <Text style={styles.statsMiniText}>
-                  {session.presentCount}/{session.totalStudents} Present
-                </Text>
-              </View>
+                  <View style={{ width: 160, paddingRight: Spacing.sm }}>
+                    <Text style={styles.facultyNameText} numberOfLines={1}>
+                      {session.facultyName}
+                    </Text>
+                    <Text style={styles.facultySubText}>Teaching Faculty</Text>
+                  </View>
 
-              <View style={{ flex: 1.2 }}>
-                <Text style={styles.timeText}>{session.timeSlot?.split(' - ')[0] || '10:45 AM'}</Text>
-                <Text style={styles.dateSubText}>
-                  {session.periodId ? String(session.periodId).replace('P', 'Period ') : 'Period 2'}
-                </Text>
-              </View>
+                  <View style={{ width: 140 }}>
+                    <Text style={styles.classText}>
+                      {session.departmentId.replace('dept-', '').toUpperCase()} Yr-{session.year} Sec-{session.section}
+                    </Text>
+                    <Text style={styles.statsMiniText}>
+                      {session.presentCount + (session.odCount || 0)}/{session.totalStudents} Present (OD={session.odCount || 0})
+                    </Text>
+                  </View>
 
-              <View style={[styles.actionBtnRow, { flex: 1.8 }]}>
-                {actionLoadingId === session.id ? (
-                  <ActivityIndicator size="small" color={Colors.primary} />
-                ) : (
-                  <>
-                    <TouchableOpacity
-                      style={styles.rejectBtn}
-                      onPress={() => handleRejectSession(session.id)}
-                      activeOpacity={0.7}
-                    >
-                      <Text style={styles.rejectBtnText}>Reject</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      style={styles.approveBtn}
-                      onPress={() => handleApproveSession(session.id)}
-                      activeOpacity={0.8}
-                    >
-                      <Text style={styles.approveBtnText}>Approve</Text>
-                    </TouchableOpacity>
-                  </>
-                )}
-              </View>
+                  <View style={{ width: 120 }}>
+                    <Text style={styles.timeText}>{session.periodId || 'Period'}</Text>
+                    <Text style={styles.dateSubText}>{session.sessionDate}</Text>
+                  </View>
+
+                  <View style={[styles.actionBtnRow, { width: 150, justifyContent: 'flex-end' }]}>
+                    {actionLoadingId === session.id ? (
+                      <ActivityIndicator size="small" color={Colors.linkGreen} />
+                    ) : (
+                      <>
+                        <TouchableOpacity
+                          style={styles.rejectBtn}
+                          onPress={() => handleRejectSession(session.id)}
+                          activeOpacity={0.7}
+                          accessibilityLabel={`Reject session ${session.id}`}
+                        >
+                          <Text style={styles.rejectBtnText}>Reject</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          style={styles.approveBtn}
+                          onPress={() => handleApproveSession(session.id)}
+                          activeOpacity={0.8}
+                          accessibilityLabel={`Approve session ${session.id}`}
+                        >
+                          <Text style={styles.approveBtnText}>Approve</Text>
+                        </TouchableOpacity>
+                      </>
+                    )}
+                  </View>
+                </View>
+              ))}
             </View>
-          ))}
-        </View>
+          </ScrollView>
+        )}
       </View>
 
-      {/* ── Row 4: Super Admin Quick Module Shortcuts ── */}
+      {/* ── Row 5: Super Admin Quick Module Shortcuts ── */}
       <View style={styles.quickModulesCard}>
         <Text style={styles.quickModulesTitle}>Institutional Modules</Text>
         <View style={styles.quickModulesGrid}>
@@ -522,6 +569,7 @@ export const SuperAdminDashboardScreen: React.FC<SuperAdminDashboardScreenProps>
             style={styles.moduleTile}
             onPress={() => onNavigateTo('SuperAdminStaff')}
             activeOpacity={0.75}
+            accessibilityLabel="Navigate to Students and Faculty directory"
           >
             <View style={[styles.moduleIconBox, { backgroundColor: '#E2F2E9' }]}>
               <Ionicons name="people" size={20} color="#16533D" />
@@ -534,11 +582,42 @@ export const SuperAdminDashboardScreen: React.FC<SuperAdminDashboardScreenProps>
 
           <TouchableOpacity
             style={styles.moduleTile}
-            onPress={() => onNavigateTo('SuperAdminClasses')}
+            onPress={() => onNavigateTo('SuperAdminTransfers')}
             activeOpacity={0.75}
+            accessibilityLabel="Navigate to Section Transfers"
           >
             <View style={[styles.moduleIconBox, { backgroundColor: '#FCE9C8' }]}>
-              <Ionicons name="calendar" size={20} color="#8D5B00" />
+              <Ionicons name="swap-horizontal" size={20} color="#8D5B00" />
+            </View>
+            <View>
+              <Text style={styles.moduleTileTitle}>Section Transfers</Text>
+              <Text style={styles.moduleTileSub}>Approve student class reallocations</Text>
+            </View>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.moduleTile}
+            onPress={() => onNavigateTo('SuperAdminSubstitutions')}
+            activeOpacity={0.75}
+            accessibilityLabel="Navigate to Faculty Substitutions"
+          >
+            <View style={[styles.moduleIconBox, { backgroundColor: '#EDE6F6' }]}>
+              <Ionicons name="git-branch" size={20} color="#5B3B8C" />
+            </View>
+            <View>
+              <Text style={styles.moduleTileTitle}>Faculty Substitutions</Text>
+              <Text style={styles.moduleTileSub}>Manage period cover allocations</Text>
+            </View>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.moduleTile}
+            onPress={() => onNavigateTo('SuperAdminClasses')}
+            activeOpacity={0.75}
+            accessibilityLabel="Navigate to Timetable and Classes"
+          >
+            <View style={[styles.moduleIconBox, { backgroundColor: '#EFE7D6' }]}>
+              <Ionicons name="calendar" size={20} color="#1F2A27" />
             </View>
             <View>
               <Text style={styles.moduleTileTitle}>Timetable & Classes</Text>
@@ -550,13 +629,14 @@ export const SuperAdminDashboardScreen: React.FC<SuperAdminDashboardScreenProps>
             style={styles.moduleTile}
             onPress={() => onNavigateTo('SuperAdminStudents')}
             activeOpacity={0.75}
+            accessibilityLabel="Navigate to Live Attendance"
           >
-            <View style={[styles.moduleIconBox, { backgroundColor: '#EFF6FF' }]}>
-              <Ionicons name="pulse" size={20} color="#2563EB" />
+            <View style={[styles.moduleIconBox, { backgroundColor: '#D8ECE4' }]}>
+              <Ionicons name="pulse" size={20} color="#1E5E4F" />
             </View>
             <View>
-              <Text style={styles.moduleTileTitle}>Live Attendance</Text>
-              <Text style={styles.moduleTileSub}>Dept roll call tracking</Text>
+              <Text style={styles.moduleTileTitle}>Live Attendance & Shortage</Text>
+              <Text style={styles.moduleTileSub}>75% threshold tracking</Text>
             </View>
           </TouchableOpacity>
 
@@ -564,27 +644,14 @@ export const SuperAdminDashboardScreen: React.FC<SuperAdminDashboardScreenProps>
             style={styles.moduleTile}
             onPress={() => onNavigateTo('SuperAdminStorage')}
             activeOpacity={0.75}
+            accessibilityLabel="Navigate to Audit Log and Storage"
           >
             <View style={[styles.moduleIconBox, { backgroundColor: '#EDE6F6' }]}>
               <Ionicons name="shield-checkmark" size={20} color="#5B3B8C" />
             </View>
             <View>
               <Text style={styles.moduleTileTitle}>Audit Log & Storage</Text>
-              <Text style={styles.moduleTileSub}>Immutable audit trace</Text>
-            </View>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.moduleTile}
-            onPress={() => onNavigateTo('SuperAdminDepartments')}
-            activeOpacity={0.75}
-          >
-            <View style={[styles.moduleIconBox, { backgroundColor: '#F4EFE6' }]}>
-              <Ionicons name="business" size={20} color="#1C1917" />
-            </View>
-            <View>
-              <Text style={styles.moduleTileTitle}>Department Settings</Text>
-              <Text style={styles.moduleTileSub}>21 UG & PG Branches</Text>
+              <Text style={styles.moduleTileSub}>Immutable audit trace & JSON</Text>
             </View>
           </TouchableOpacity>
         </View>
@@ -596,192 +663,214 @@ export const SuperAdminDashboardScreen: React.FC<SuperAdminDashboardScreenProps>
 const styles = StyleSheet.create({
   mainContainer: {
     flex: 1,
-    backgroundColor: '#FAF7F2', // Warm ecru paper canvas
+    backgroundColor: Colors.paper,
   },
   scrollContent: {
-    padding: 24,
-    paddingBottom: 60,
-    gap: 20,
-    maxWidth: 1340,
-    width: '100%',
-    alignSelf: 'center',
+    padding: Spacing.lg,
+    paddingBottom: Spacing.xxxl,
   },
   centerContainer: {
     flex: 1,
-    alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#FAF7F2',
-    padding: 24,
+    alignItems: 'center',
+    backgroundColor: Colors.paper,
+    padding: Spacing.xxxl,
   },
   loadingText: {
-    marginTop: 12,
-    fontSize: 14,
-    color: Colors.textSecondary,
-    fontWeight: '600',
+    fontSize: Typography.md,
+    fontWeight: '700',
+    color: Colors.ink,
+    marginTop: Spacing.md,
   },
-
-  // ── Header Row ──
+  loadingSub: {
+    fontSize: Typography.xs,
+    color: Colors.muted,
+    marginTop: 4,
+    textAlign: 'center',
+  },
   headerRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     justifyContent: 'space-between',
-    gap: 16,
-    paddingBottom: 4,
+    marginBottom: Spacing.lg,
+    gap: Spacing.md,
+    flexWrap: 'wrap',
   },
   headerLeft: {
-    gap: 4,
+    flex: 1,
+    minWidth: 260,
   },
   greetingTitle: {
-    fontSize: 32,
-    fontWeight: '800',
-    color: '#1C1917',
-    fontFamily: Typography.fontFamilySerif,
+    fontSize: Typography.headline,
+    fontWeight: '700',
+    fontFamily: Typography.fontFamilyHeading,
+    color: Colors.ink,
     letterSpacing: -0.5,
   },
   headerDateSubtitle: {
-    fontSize: 14,
-    color: '#78716C',
-    fontWeight: '500',
+    fontSize: Typography.sm,
+    color: Colors.muted,
+    fontFamily: Typography.fontFamilyBody,
+    marginTop: 4,
+  },
+  lastUpdatedText: {
+    fontSize: Typography.xs,
+    color: Colors.muted,
+    fontFamily: Typography.fontFamilyMono,
+    marginTop: 2,
   },
   headerActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-  },
-  todayPillBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E8E2D8',
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderRadius: Radius.md,
-  },
-  todayPillText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#1C1917',
+    gap: Spacing.sm,
+    flexWrap: 'wrap',
   },
   actionBtnOutline: {
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: '#FFFFFF',
+    paddingHorizontal: Spacing.md,
+    backgroundColor: Colors.sand,
     borderWidth: 1,
-    borderColor: '#E8E2D8',
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderRadius: Radius.md,
+    borderColor: Colors.landingBorder,
+    borderRadius: Radius.sm,
   },
   actionBtnOutlineText: {
-    fontSize: 13,
+    fontSize: Typography.sm,
     fontWeight: '600',
-    color: '#1C1917',
+    color: Colors.ink,
   },
   actionBtnPrimary: {
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: '#EAA338',
-    paddingHorizontal: 16,
-    paddingVertical: 9,
-    borderRadius: Radius.md,
+    paddingHorizontal: Spacing.md,
+    backgroundColor: Colors.marigold,
+    borderRadius: Radius.sm,
   },
   actionBtnPrimaryText: {
-    fontSize: 13,
+    fontSize: Typography.sm,
     fontWeight: '700',
     color: '#132B23',
   },
-
-  // ── Top 4 KPI Cards ──
+  bannerSuccess: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    padding: Spacing.md,
+    backgroundColor: '#D8ECE4',
+    borderWidth: 1,
+    borderColor: Colors.linkGreen,
+    borderRadius: Radius.sm,
+    marginBottom: Spacing.md,
+  },
+  bannerSuccessText: {
+    fontSize: Typography.xs,
+    fontWeight: '600',
+    color: Colors.linkGreen,
+    flex: 1,
+  },
+  bannerError: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    padding: Spacing.md,
+    backgroundColor: '#FCE8E2',
+    borderWidth: 1,
+    borderColor: Colors.brick,
+    borderRadius: Radius.sm,
+    marginBottom: Spacing.md,
+  },
+  bannerErrorText: {
+    fontSize: Typography.xs,
+    fontWeight: '600',
+    color: Colors.brick,
+    flex: 1,
+  },
   statRow: {
-    gap: 14,
+    flexDirection: 'row',
+    gap: Spacing.md,
+    marginBottom: Spacing.lg,
   },
   statRowDesktop: {
     flexDirection: 'row',
   },
   statRowMobile: {
-    flexDirection: 'column',
+    flexWrap: 'wrap',
   },
   statCard: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    minWidth: 170,
+    backgroundColor: Colors.surface,
+    padding: Spacing.lg,
+    borderRadius: Radius.md,
     borderWidth: 1,
-    borderColor: '#E8E2D8',
-    borderRadius: 14,
-    padding: 18,
-    shadowColor: '#000',
-    shadowOpacity: 0.02,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 2 },
+    borderColor: Colors.border,
+    minHeight: 110,
+    justifyContent: 'space-between',
   },
   statCardHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 10,
-    gap: 6,
   },
   statCardLabel: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#78716C',
+    fontSize: 11,
+    fontWeight: '700',
+    color: Colors.muted,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
   },
-  statCardValue: {
-    fontSize: 32,
-    fontWeight: '800',
-    color: '#1C1917',
-    fontFamily: Typography.fontFamilySerif,
-    letterSpacing: -0.5,
-    marginBottom: 4,
-  },
-  statCardSub: {
-    fontSize: 12,
-    color: '#78716C',
-    fontWeight: '500',
-  },
-
-  // Badges
   badgeGreen: {
     backgroundColor: '#D8ECE4',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
     borderRadius: Radius.xs,
   },
   badgeGreenText: {
-    fontSize: 11,
+    fontSize: 9,
     fontWeight: '700',
-    color: '#16533D',
+    color: Colors.linkGreen,
   },
   badgeAmber: {
     backgroundColor: '#FCE9C8',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
     borderRadius: Radius.xs,
   },
   badgeAmberText: {
-    fontSize: 11,
+    fontSize: 9,
     fontWeight: '700',
-    color: '#8D5B00',
+    color: '#7D4E00',
   },
   badgeRed: {
-    backgroundColor: '#F9DFDC',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
+    backgroundColor: '#FCE8E2',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
     borderRadius: Radius.xs,
   },
   badgeRedText: {
-    fontSize: 11,
+    fontSize: 9,
     fontWeight: '700',
-    color: '#9E2A2B',
+    color: Colors.brick,
   },
-
-  // ── 3 Analytics Cards Grid ──
+  statCardValue: {
+    fontSize: 28,
+    fontWeight: '800',
+    fontFamily: Typography.fontFamilyHeading,
+    color: Colors.ink,
+    marginTop: 6,
+    marginBottom: 2,
+  },
+  statCardSub: {
+    fontSize: 11,
+    color: Colors.muted,
+  },
   analyticsGrid: {
-    gap: 16,
+    gap: Spacing.md,
+    marginBottom: Spacing.lg,
   },
   analyticsGridDesktop: {
     flexDirection: 'row',
@@ -791,289 +880,234 @@ const styles = StyleSheet.create({
   },
   analyticsCard: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: Colors.surface,
+    padding: Spacing.lg,
+    borderRadius: Radius.md,
     borderWidth: 1,
-    borderColor: '#E8E2D8',
-    borderRadius: 14,
-    padding: 20,
-    shadowColor: '#000',
-    shadowOpacity: 0.02,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 2 },
+    borderColor: Colors.border,
+    minHeight: 320,
+    justifyContent: 'flex-start',
+  },
+  cardHeaderGroup: {
+    marginBottom: Spacing.sm,
+  },
+  analyticsCardTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: Colors.ink,
+    letterSpacing: -0.2,
+  },
+  analyticsCardSubtitle: {
+    fontSize: 12,
+    color: Colors.muted,
+    marginTop: 2,
+    lineHeight: 16,
+  },
+  donutContainer: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: Spacing.xs,
+  },
+  viewAllDeptsLink: {
+    marginTop: Spacing.md,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderTopWidth: 1,
+    borderTopColor: Colors.border,
+  },
+  viewAllDeptsLinkText: {
+    fontSize: Typography.xs,
+    fontWeight: '700',
+    color: Colors.linkGreen,
+  },
+  trendChartSection: {
+    marginBottom: Spacing.lg,
+  },
+  approvalCard: {
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    padding: Spacing.lg,
+    marginBottom: Spacing.lg,
   },
   cardHeaderFlex: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     justifyContent: 'space-between',
-    marginBottom: 4,
-  },
-  analyticsCardTitle: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: '#1C1917',
-    fontFamily: Typography.fontFamilySerif,
-  },
-  analyticsCardSubtitle: {
-    fontSize: 12,
-    color: '#78716C',
-    marginTop: 2,
-    marginBottom: 14,
-  },
-  donutContainer: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginVertical: 12,
-  },
-  legendList: {
-    gap: 8,
-    marginTop: 10,
-    borderTopWidth: 1,
-    borderTopColor: '#F4EFE6',
-    paddingTop: 12,
-  },
-  legendItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  legendLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  legendDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-  },
-  legendLabel: {
-    fontSize: 12,
-    fontWeight: '500',
-    color: '#44403C',
-  },
-  legendValue: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#1C1917',
-  },
-  legendSubValue: {
-    fontSize: 11,
-    fontWeight: '400',
-    color: '#78716C',
-  },
-
-  // Department Progress Bars
-  deptProgressList: {
-    gap: 12,
-    marginTop: 4,
-  },
-  deptProgressItem: {
-    gap: 4,
-  },
-  deptLabelRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  deptCodeText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#1C1917',
-  },
-  deptPctText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#16533D',
-  },
-  progressBarTrack: {
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#F4EFE6',
-    overflow: 'hidden',
-  },
-  progressBarFill: {
-    height: '100%',
-    borderRadius: 3,
-  },
-  viewAllDeptsLink: {
-    marginTop: 18,
-    paddingTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: '#F4EFE6',
-    alignItems: 'center',
-  },
-  viewAllDeptsLinkText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#16533D',
-  },
-
-  // ── Waiting for Approval Queue Table ──
-  approvalCard: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E8E2D8',
-    borderRadius: 14,
-    padding: 20,
-    shadowColor: '#000',
-    shadowOpacity: 0.02,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 2 },
+    marginBottom: Spacing.md,
+    flexWrap: 'wrap',
+    gap: Spacing.sm,
   },
   viewAllLink: {
-    fontSize: 13,
+    fontSize: Typography.xs,
     fontWeight: '700',
-    color: '#16533D',
+    color: Colors.linkGreen,
   },
-  tableWrapper: {
-    marginTop: 10,
-    overflow: 'hidden',
+  emptyApprovalBox: {
+    padding: Spacing.xl,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.xs,
+  },
+  emptyApprovalTitle: {
+    fontSize: Typography.sm,
+    fontWeight: '700',
+    color: Colors.ink,
+  },
+  emptyApprovalSubtitle: {
+    fontSize: Typography.xs,
+    color: Colors.muted,
+    textAlign: 'center',
+  },
+  horizontalScroll: {
+    width: '100%',
+  },
+  tableContent: {
+    minWidth: 760,
   },
   tableHeaderRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    backgroundColor: '#F8F5EE',
-    borderRadius: Radius.sm,
-    marginBottom: 4,
+    paddingVertical: Spacing.xs,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.border,
+    backgroundColor: Colors.sand,
+    paddingHorizontal: Spacing.sm,
   },
   thText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#78716C',
-    letterSpacing: 0.5,
+    fontSize: 10,
+    fontWeight: '800',
+    color: Colors.ink,
+    letterSpacing: 0.6,
   },
   tableBodyRow: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: 12,
-    paddingHorizontal: 12,
+    paddingHorizontal: Spacing.sm,
     borderBottomWidth: 1,
-    borderBottomColor: '#F4EFE6',
+    borderBottomColor: Colors.border,
+    minHeight: 52,
   },
   sessionCodeText: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: '#1C1917',
+    fontSize: Typography.xs,
+    fontWeight: '700',
+    color: Colors.ink,
   },
   sessionNameText: {
-    fontSize: 12,
-    color: '#78716C',
-    marginTop: 1,
+    fontSize: 11,
+    color: Colors.muted,
   },
   facultyNameText: {
-    fontSize: 13,
+    fontSize: Typography.xs,
     fontWeight: '600',
-    color: '#1C1917',
+    color: Colors.ink,
   },
   facultySubText: {
-    fontSize: 11,
-    color: '#78716C',
-    marginTop: 1,
+    fontSize: 10,
+    color: Colors.muted,
   },
   classText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#16533D',
+    fontSize: Typography.xs,
+    fontWeight: '600',
+    color: Colors.ink,
   },
   statsMiniText: {
-    fontSize: 11,
-    color: '#78716C',
-    marginTop: 1,
+    fontSize: 10,
+    color: Colors.muted,
   },
   timeText: {
-    fontSize: 12,
+    fontSize: Typography.xs,
     fontWeight: '600',
-    color: '#1C1917',
+    color: Colors.ink,
   },
   dateSubText: {
-    fontSize: 11,
-    color: '#78716C',
-    marginTop: 1,
+    fontSize: 10,
+    color: Colors.muted,
   },
   actionBtnRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'flex-end',
-    gap: 8,
+    gap: 6,
   },
   rejectBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: Radius.sm,
+    minHeight: 38,
+    minWidth: 60,
+    paddingHorizontal: Spacing.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: Colors.sand,
     borderWidth: 1,
-    borderColor: '#EAAFB0',
-    backgroundColor: '#FFF5F5',
+    borderColor: Colors.brick,
+    borderRadius: Radius.xs,
   },
   rejectBtnText: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '700',
-    color: '#9E2A2B',
+    color: Colors.brick,
   },
   approveBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: Radius.sm,
-    backgroundColor: '#16533D',
+    minHeight: 38,
+    minWidth: 66,
+    paddingHorizontal: Spacing.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: Colors.linkGreen,
+    borderRadius: Radius.xs,
   },
   approveBtnText: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '700',
     color: '#FFFFFF',
   },
-
-  // ── Quick Modules Grid ──
   quickModulesCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.md,
     borderWidth: 1,
-    borderColor: '#E8E2D8',
-    borderRadius: 14,
-    padding: 20,
-    shadowColor: '#000',
-    shadowOpacity: 0.02,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 2 },
+    borderColor: Colors.border,
+    padding: Spacing.lg,
   },
   quickModulesTitle: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: '#1C1917',
-    fontFamily: Typography.fontFamilySerif,
-    marginBottom: 14,
+    fontSize: Typography.md,
+    fontWeight: '700',
+    color: Colors.ink,
+    marginBottom: Spacing.md,
   },
   quickModulesGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 12,
+    gap: Spacing.md,
   },
   moduleTile: {
     flex: 1,
-    minWidth: 200,
+    minWidth: 220,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    backgroundColor: '#FAF7F2',
+    gap: Spacing.md,
+    padding: Spacing.md,
+    backgroundColor: Colors.sand,
+    borderRadius: Radius.sm,
     borderWidth: 1,
-    borderColor: '#E8E2D8',
-    borderRadius: Radius.md,
-    padding: 14,
+    borderColor: Colors.border,
+    minHeight: 64,
   },
   moduleIconBox: {
-    width: 38,
-    height: 38,
+    width: 40,
+    height: 40,
     borderRadius: Radius.sm,
     alignItems: 'center',
     justifyContent: 'center',
   },
   moduleTileTitle: {
-    fontSize: 13,
+    fontSize: Typography.sm,
     fontWeight: '700',
-    color: '#1C1917',
+    color: Colors.ink,
   },
   moduleTileSub: {
     fontSize: 11,
-    color: '#78716C',
-    marginTop: 2,
+    color: Colors.muted,
+    marginTop: 1,
   },
 });

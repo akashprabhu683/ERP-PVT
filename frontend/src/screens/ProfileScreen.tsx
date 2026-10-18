@@ -155,25 +155,6 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ onNavigateToAvaila
     Alert.alert(res.success ? 'Sync Completed' : 'Sync Status', res.message);
   };
 
-  const handleResetData = () => {
-    Alert.alert(
-      'Reset Demo Data',
-      'This will reset all attendance records to the initial demo state. Continue?',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Reset',
-          style: 'destructive',
-          onPress: async () => {
-            await AttendanceStorage.resetData();
-            await refreshData();
-            Alert.alert('Reset Complete', 'Demo data has been restored.');
-          },
-        },
-      ]
-    );
-  };
-
   const fullName = currentUser?.fullName || faculty.fullName;
   const designation = currentUser?.designation || faculty.title;
   const departmentName = currentUser?.departmentName || faculty.department;
@@ -564,19 +545,6 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ onNavigateToAvaila
         >
           <Ionicons name="alert-circle-outline" size={16} color={Colors.absentDark} style={{ marginRight: 6 }} />
           <Text style={styles.otaTestBtnTextCritical}>Simulate Critical Update (Forced Reload)</Text>
-        </TouchableOpacity>
-      </View>
-
-      {/* Reset & Maintenance */}
-      <View style={styles.card}>
-        <View style={styles.cardTitleRow}>
-          <Ionicons name="construct-outline" size={20} color={Colors.textSecondary} />
-          <Text style={styles.cardTitle}>Data Maintenance</Text>
-        </View>
-
-        <TouchableOpacity style={styles.resetBtn} onPress={handleResetData} activeOpacity={0.8}>
-          <Ionicons name="trash-outline" size={18} color={Colors.absentDark} style={{ marginRight: 6 }} />
-          <Text style={styles.resetBtnText}>Reset Demo Data to Initial</Text>
         </TouchableOpacity>
       </View>
 

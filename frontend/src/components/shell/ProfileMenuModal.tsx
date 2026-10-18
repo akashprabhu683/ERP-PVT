@@ -12,7 +12,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../../theme/colors';
 import { useAuth } from '../../context/AuthContext';
 import { Badge } from '../common/Badge';
-import { INITIAL_MOCK_USERS } from '../../mock/users';
 import { isActiveClassCoordinator } from '../../utils/permissions';
 
 interface ProfileMenuModalProps {
@@ -26,8 +25,7 @@ export const ProfileMenuModal: React.FC<ProfileMenuModalProps> = ({
   onClose,
   onNavigateToProfile,
 }) => {
-  const { currentUser, switchUser, logout } = useAuth();
-  const [showSwitcher, setShowSwitcher] = useState(false);
+  const { currentUser, logout } = useAuth();
 
   if (!currentUser) return null;
 
@@ -62,16 +60,6 @@ export const ProfileMenuModal: React.FC<ProfileMenuModalProps> = ({
         },
       },
     ]);
-  };
-
-  const handleSelectUser = async (staffId: string) => {
-    try {
-      await switchUser(staffId);
-      setShowSwitcher(false);
-      onClose();
-    } catch (e: any) {
-      Alert.alert('Switch Failed', e.message);
-    }
   };
 
   return (
@@ -135,49 +123,6 @@ export const ProfileMenuModal: React.FC<ProfileMenuModalProps> = ({
               </View>
             )}
           </View>
-
-          {/* Quick Switcher Expander */}
-          {showSwitcher ? (
-            <View style={styles.switcherBox}>
-              <View style={styles.switcherHeader}>
-                <Text style={styles.switcherTitle}>Test Another Role / Identity:</Text>
-                <TouchableOpacity onPress={() => setShowSwitcher(false)}>
-                  <Text style={styles.switcherCloseText}>Hide</Text>
-                </TouchableOpacity>
-              </View>
-              <ScrollView style={styles.switcherList} nestedScrollEnabled>
-                {INITIAL_MOCK_USERS.filter((u) => u.membershipStatus === 'APPROVED').map((u, idx) => {
-                  const isActive = u.staffId === currentUser.staffId;
-                  return (
-                    <TouchableOpacity
-                      key={`${u.staffId || u.id}-${idx}`}
-                      style={[styles.switchItem, isActive && styles.switchItemActive]}
-                      onPress={() => handleSelectUser(u.staffId)}
-                    >
-                      <View>
-                        <Text style={[styles.switchName, isActive && styles.switchNameActive]}>
-                          {u.fullName}
-                        </Text>
-                        <Text style={styles.switchRole}>
-                          {u.role === 'SUPERADMIN' ? '⚡ Super Admin' : u.role === 'PRINCIPAL' ? '👑 Principal' : u.role === 'HOD' ? '👔 HOD' : u.isCC ? '🎓 CC' : '🧑‍🏫 Faculty'} • {u.staffId}
-                        </Text>
-                      </View>
-                      {isActive && <Ionicons name="checkmark-circle" size={18} color={Colors.primary} />}
-                    </TouchableOpacity>
-                  );
-                })}
-              </ScrollView>
-            </View>
-          ) : (
-            <TouchableOpacity
-              style={styles.switchToggleBtn}
-              onPress={() => setShowSwitcher(true)}
-              activeOpacity={0.7}
-            >
-              <Ionicons name="swap-horizontal" size={16} color={Colors.primary} />
-              <Text style={styles.switchToggleText}>Switch Role / Account Demo</Text>
-            </TouchableOpacity>
-          )}
 
           {/* Action Buttons */}
           <View style={styles.footerActions}>

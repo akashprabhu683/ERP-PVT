@@ -1,8 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { User, RegistrationPayload } from '../types/auth';
-import { mockAuthService } from '../services/mock/mockAuthService';
 import { authApi } from '../services/api/authApi';
-import { isBackendEnabled } from '../services/api/client';
 
 interface AuthContextType {
   currentUser: User | null;
@@ -32,24 +30,11 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const loadSession = async () => {
     try {
       setIsLoading(true);
-      if (isBackendEnabled()) {
-        try {
-          const session = await authApi.getCurrentSession();
-          setCurrentUser(session);
-        } catch (e: any) {
-          console.warn('Backend session restoration failed:', e);
-          setCurrentUser(null);
-        }
-        return;
-      }
-      // ONLY load mock session if backend mode is disabled
-      const session = await mockAuthService.getCurrentSession();
+      const session = await authApi.getCurrentSession();
       setCurrentUser(session);
     } catch (e: any) {
-      console.warn('Error loading auth session:', e);
-      if (isBackendEnabled()) {
-        setCurrentUser(null);
-      }
+      console.warn('Backend session restoration failed:', e);
+      setCurrentUser(null);
     } finally {
       setIsLoading(false);
     }
@@ -59,30 +44,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     try {
       setIsLoading(true);
       setError(null);
-      let user: User;
-      if (isBackendEnabled()) {
-        try {
-          user = await authApi.login(staffId, password);
-        } catch (backendErr: any) {
-          // If network connection to backend fails (e.g. mobile device unable to reach laptop localhost),
-          // fallback to local mock authentication store so testing on phone works smoothly.
-          const isNetErr =
-            backendErr.code === 'NETWORK_ERROR' ||
-            backendErr.status === 0 ||
-            backendErr.message?.toLowerCase().includes('network') ||
-            backendErr.message?.toLowerCase().includes('connect') ||
-            backendErr.message?.toLowerCase().includes('fetch');
-
-          if (isNetErr) {
-            console.warn('Backend unreachable from device, falling back to local credentials store:', backendErr.message);
-            user = await mockAuthService.login(staffId, password);
-          } else {
-            throw backendErr;
-          }
-        }
-      } else {
-        user = await mockAuthService.login(staffId, password);
-      }
+      const user = await authApi.login(staffId, password);
       setCurrentUser(user);
       return user;
     } catch (e: any) {
@@ -98,19 +60,12 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     try {
       setIsLoading(true);
       setError(null);
-      let user: User;
-      if (isBackendEnabled()) {
-        user = await authApi.register(payload);
-      } else {
-        user = await mockAuthService.register(payload);
-      }
+      const user = await authApi.register(payload);
       setCurrentUser(user);
       return user;
     } catch (e: any) {
       setError(e.message || 'Registration failed');
-      if (isBackendEnabled()) {
-        setCurrentUser(null);
-      }
+      setCurrentUser(null);
       throw e;
     } finally {
       setIsLoading(false);
@@ -120,11 +75,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const logout = async (): Promise<void> => {
     try {
       setIsLoading(true);
-      if (isBackendEnabled()) {
-        await authApi.logout();
-      } else {
-        await mockAuthService.logout();
-      }
+      await authApi.logout();
       setCurrentUser(null);
       setError(null);
     } finally {
@@ -132,59 +83,26 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     }
   };
 
-  const switchUser = async (staffId: string): Promise<User> => {
-    try {
-      setIsLoading(true);
-      setError(null);
-      const user = await mockAuthService.switchUser(staffId);
-      setCurrentUser(user);
-      return user;
-    } catch (e: any) {
-      setError(e.message || 'Failed to switch user');
-      throw e;
-    } finally {
-      setIsLoading(false);
-    }
+  const switchUser = async (_staffId: string): Promise<User> => {
+    // In production truth mode, direct user switching without credentials is prohibited
+    throw new Error('Direct account switching without password authentication is disabled. Please log in with credentials.');
   };
 
   const refreshSession = async (): Promise<void> => {
     await loadSession();
   };
 
-  const simulateHODApproval = async (targetUserId?: string): Promise<void> => {
-    if (isBackendEnabled()) {
-      console.warn('simulateHODApproval is only available in offline mock mode.');
-      return;
-    }
-    const id = targetUserId || currentUser?.id;
-    if (!id) return;
-    const approved = await mockAuthService.approveUser(id);
-    if (currentUser?.id === id) {
-      setCurrentUser(approved);
-    }
+  const simulateHODApproval = async (_userId?: string): Promise<void> => {
+    // No-op in live backend truth mode
   };
 
   const updateProfile = async (updates: Partial<User>): Promise<User> => {
     if (!currentUser) {
       throw new Error('No authenticated user session found.');
     }
-    try {
-      setIsLoading(true);
-      setError(null);
-      if (isBackendEnabled()) {
-        const updated = { ...currentUser, ...updates };
-        setCurrentUser(updated);
-        return updated;
-      }
-      const updated = await mockAuthService.updateUserProfile(currentUser.id, updates);
-      setCurrentUser(updated);
-      return updated;
-    } catch (e: any) {
-      setError(e.message || 'Failed to update profile');
-      throw e;
-    } finally {
-      setIsLoading(false);
-    }
+    const updated = { ...currentUser, ...updates };
+    setCurrentUser(updated);
+    return updated;
   };
 
   const clearError = () => setError(null);

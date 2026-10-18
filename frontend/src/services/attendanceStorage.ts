@@ -1,7 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AttendanceSession, SectionItem, ClassItem, Department, Student, ERPAppConfig, AcademicYear } from '../types/attendance';
-import { INITIAL_DEPARTMENTS } from '../data/seedData';
 import { supabase, isSupabaseConfigured } from '../config/supabase';
+import { superAdminApi } from './api/superAdminApi';
+import { getTodayIST } from '../utils/dateTime';
 
 const KEYS = {
   SESSIONS: '@erp_attendance_sessions_v1',
@@ -37,7 +38,7 @@ export const AttendanceStorage = {
 
       const existingDepts = await AsyncStorage.getItem(KEYS.DEPARTMENTS);
       if (!existingDepts) {
-        await AsyncStorage.setItem(KEYS.DEPARTMENTS, JSON.stringify(INITIAL_DEPARTMENTS));
+        await AsyncStorage.setItem(KEYS.DEPARTMENTS, JSON.stringify([]));
       }
 
       const existingStudents = await AsyncStorage.getItem(KEYS.STUDENTS);
@@ -52,9 +53,17 @@ export const AttendanceStorage = {
   async getDepartments(): Promise<Department[]> {
     try {
       const data = await AsyncStorage.getItem(KEYS.DEPARTMENTS);
-      return data ? JSON.parse(data) : INITIAL_DEPARTMENTS;
+      const parsed: Department[] = data ? JSON.parse(data) : [];
+      if (parsed.length > 0) return parsed;
+
+      const res = await superAdminApi.getDepartments().catch(() => []);
+      if (res && res.length > 0) {
+        await AsyncStorage.setItem(KEYS.DEPARTMENTS, JSON.stringify(res));
+        return res;
+      }
+      return [];
     } catch {
-      return INITIAL_DEPARTMENTS;
+      return [];
     }
   },
 
@@ -177,7 +186,7 @@ export const AttendanceStorage = {
   },
 
   async getTodayActivity(): Promise<AttendanceSession[]> {
-    const today = new Date().toISOString().split('T')[0];
+    const today = getTodayIST();
     const sessions = await this.getSessions();
     return sessions.filter((s) => s.sessionDate === today);
   },

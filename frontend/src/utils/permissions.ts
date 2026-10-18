@@ -12,6 +12,8 @@ export type ScreenId =
   | 'SuperAdminStudents'
   | 'SuperAdminAttendance'
   | 'SuperAdminStorage'
+  | 'SuperAdminTransfers'
+  | 'SuperAdminSubstitutions'
   // Faculty
   | 'FacultyHome'
   | 'Attendance'
@@ -79,6 +81,18 @@ export const SUPERADMIN_NAV_ITEMS: NavItemConfig[] = [
     activeIconName: 'people',
   },
   {
+    id: 'SuperAdminTransfers',
+    label: 'Section Transfers',
+    iconName: 'swap-horizontal-outline',
+    activeIconName: 'swap-horizontal',
+  },
+  {
+    id: 'SuperAdminSubstitutions',
+    label: 'Substitutions & Cover',
+    iconName: 'git-branch-outline',
+    activeIconName: 'git-branch',
+  },
+  {
     id: 'SuperAdminAttendance',
     label: 'Holidays & Saturdays',
     iconName: 'sunny-outline',
@@ -86,7 +100,7 @@ export const SUPERADMIN_NAV_ITEMS: NavItemConfig[] = [
   },
   {
     id: 'SuperAdminStorage',
-    label: 'Audit Log',
+    label: 'Audit Log & Storage',
     iconName: 'shield-checkmark-outline',
     activeIconName: 'shield-checkmark',
   },
@@ -408,6 +422,16 @@ export const getScreenTitle = (screenId: ScreenId, user: User | null): { title: 
       return {
         title: 'Holidays & Working Saturdays',
         subtitle: 'Academic calendar, institutional non-working days, and compensatory shifts',
+      };
+    case 'SuperAdminTransfers':
+      return {
+        title: 'Section Transfers',
+        subtitle: 'Student class and section reallocation requests initiated by Class Coordinators',
+      };
+    case 'SuperAdminSubstitutions':
+      return {
+        title: 'Faculty Substitutions & Coverage',
+        subtitle: 'Daily period coverage allocations, substitute assignments, and leave tracking',
       };
     case 'SuperAdminStorage':
       return {

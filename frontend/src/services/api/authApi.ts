@@ -9,8 +9,13 @@ import { apiClient } from './client';
 import { LoginResponseData, RegisterResponseData, AuthUserDTO } from './types';
 import { User, RegistrationPayload } from '../../types/auth';
 
+import { getNow } from '../../utils/dateTime';
+
 export class AuthApi {
-  public async login(staffId: string, password: string = 'Password@123'): Promise<User> {
+  public async login(staffId: string, password?: string): Promise<User> {
+    if (!password) {
+      throw new Error('Password is required.');
+    }
     const data = await apiClient.post<LoginResponseData>(
       '/auth/login',
       { staffId: staffId.trim(), password },
@@ -50,7 +55,7 @@ export class AuthApi {
       designation: payload.designation,
       qualification: payload.qualification,
       membershipStatus: data.user.membershipStatus,
-      createdAt: new Date().toISOString(),
+      createdAt: getNow().toISOString(),
     };
   }
 
@@ -88,7 +93,7 @@ export class AuthApi {
       designation: isSuperAdmin ? 'Chief ERP System Administrator' : dto.role === 'HOD' ? 'Head of Department' : dto.role === 'PRINCIPAL' ? 'Principal' : 'Assistant Professor',
       qualification: isSuperAdmin ? 'M.S., Ph.D.' : 'Ph.D / M.Tech',
       membershipStatus: dto.membershipStatus,
-      createdAt: new Date().toISOString(),
+      createdAt: getNow().toISOString(),
     };
   }
 }

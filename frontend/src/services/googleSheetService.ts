@@ -1,7 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Student, AcademicYear, SectionItem, Department } from '../types/attendance';
 import { AttendanceStorage } from './attendanceStorage';
-import { INITIAL_DEPARTMENTS } from '../data/seedData';
 import { supabase, isSupabaseConfigured } from '../config/supabase';
 
 export interface GoogleSheetConfig {
@@ -40,34 +39,6 @@ const STORAGE_KEYS = {
 // Default Google Sheet URL from user
 export const DEFAULT_SHEET_URL = 'https://docs.google.com/spreadsheets/d/1v0nN7ruCRVO3YSoFccoic4BE-9APcc5a2_rU3RiPEtQ/edit?usp=sharing';
 
-// Pre-seeded responses matching the user's Google Form Responses Sheet exactly
-export const SAMPLE_SHEET_CSV = `"Timestamp","Email address","1. Department","2. Section","3. Registration Number","4. Name","5. Parent Phone Number","7. Address","6. Student Phone number ","Academic Year"
-"20/09/2026 10:17:31","karthfire@gmail.com","CSE","A","110824104031","KARTHICK J ","8610795811","No 24","",""
-"22/09/2026 09:36:39","deepak.me005@gmail.com","CSE","A","110824104010","Deepak S","9360650541","2, Samiyar Street, Gandhinagar, Avadi, Chennai -600054","9342238936",""
-"05/10/2026 13:07:29","babupavan82@gmail.com","MECH","A","110823114006","Pavan Babu p","9790771900","50/132 parasuram street 2nd lane old Washermanpet chennai ","9360693701","4 year"
-"05/10/2026 13:18:35","pugalselva123@gmail.com","MECH","A","110823114304","PUGALENDRAN C","9943788219","Ramanathapuram district, kamuthi.","9943788219","4 year"
-"05/10/2026 13:19:37","abishakem361@gmail.com","MECH","A","110823114301","Abishake M","6374060742","69/5,  PE KOIL NORTH MADA STREET,  AYANAVARAM,","6374060742","4 year"
-"05/10/2026 13:19:43","srisairamsrisairam2006@gmail.com","MECH","E","110824114006","Srisairam ","9841580265","Sivasakthi Street srivsana nagar kallikuppam Ambattur ","9566901758","3 year"
-"05/10/2026 13:26:17","balasingam4576@gmail.com","MECH","A","110825114002","BALASINGAM P","9600175767","4/974, Podaiyur ma, Cuddalore ","8778134938","2 year"
-"05/10/2026 13:27:28","kishorekumar16092005@gmail.com","MECH","A","110823114003","S Kishore Kumar ","8124291622","Kannur amman Kovil Street nallur village sholavaram post chennai 67","6382623328","4 year"
-"05/10/2026 13:28:29","iniyaustin8082@gmail.com","MECH","A","110824114002","Iniyavan E","7010623072","Seethanjeri,Uthukottai,tiruvallur district ","7010623072","3 year"
-"05/10/2026 13:28:43","lathikamurugan2607@gmail.com","MECH","E","110825114006","LATHIKA M","8838322115","400/ A vanmathi nagar Kandhan Kollai thiruvalluvar ","7604960463","2 year"
-"05/10/2026 13:29:06","vj8123vishnu@gmail.com","MECH","A","110824114302","D V VIJAY VARMA ","7470642226","No.98 Sabarish Garden, Thozhur Village, Sevvapet, Thiruvallur dist. Tamilnadu - 602025","7470843979","3 year"
-"05/10/2026 13:29:42","bharathmurali953@gmail.com","MECH","A","110823114302","BHARATH M","6379638603","Veppampattu","9360372059","4 year"
-"05/10/2026 13:30:43","naveenkumar638569@gmail.com","MECH","A","110824114005","Naveen Kumar V","6385697545","Periyapalayam","6385697545","3 year"
-"05/10/2026 13:31:08","sanjaitamizh2801@gmail.com","MECH","A","110823114305","Sanjai S","7010095775","268 main road,Nookambadi,606752&(po) Tiruvannamalai (disturb)","7010095775","4 year"
-"05/10/2026 13:31:11","hmadhan001@gamil.com","MECH","A","110824114004","H. Madhan ","9042020882","thiruvallur pattaraiperumbudur madha kovil steet ","9943670967","3 year"
-"05/10/2026 13:36:36","jeeva1522007@gmail.com","MECH","A","110824114003","Jeeva M","","26, bajanai Kovil Street meyyur thiruvallur ","7639641507","3 year"
-"05/10/2026 14:02:31","venkateshdharani75@gmail.com","MECH","A","110825114004","Dharani venkatesh.v","8925662089","No 20 Indra nagar puzhal chennai 66","7806832260","2 year"
-"05/10/2026 14:03:36","trmdhanush2007@gmail.com","MECH","A","110825114301","DHANUSH KARTHICK M","9940044424","1/11 kamarajar street chittu oragradam ambattur ","7358430714","2 year"
-"05/10/2026 14:03:39","ranjangoat2@gmail.com","MECH","A","110825114011","RANJAN. R","8122599711","No: 62,RK Nagar, Thiruvallur","9003658177","2 year"
-"05/10/2026 14:05:00","monishdad27@gmail.com","MECH","A","110825114007","S.Monish","9841290777","No 3 krishna nagar,upparapalayam pothur","9941914601","2 year"
-"05/10/2026 14:43:37","shanmugaveltsy@gmail.com","MECH","A","110823114306","Shanmuga vel S","9444213868","38a nethaji nagar 1st street villivakkam Chennai 49","9087102526","4 year"
-"05/10/2026 14:59:52","vshruv@gmail.com","CIVIL","A","110825103005","VASUNDARA K","9840183952","No 52/17 SRI Rajarajeswari apts,venkatesa nagar 2nd Street,virugambakkam ,chennai -600092","8610581451","2 year"
-"05/10/2026 15:04:51","benjaminakash005@gmail.com","CIVIL","A","110825103003","Akash.A","9677375883","NO.107, ambedkar street,valathi,Villupuram,604208.","9677375883","2 year"
-"05/10/2026 15:05:50","vshruv@gmail.com","CIVIL","A","110825103005","VASUNDARA K","9840183952","NO 52/17,SRI Rajarajeswri apts ,venkatesa nagar 2nd street , virugambakkam, chennai-600092 ","","2 year"
-"05/10/2026 15:08:35","elangom151006@gmail.com","CIVIL","A","110825103004","M.Elango","7373387131","3/55 Bajanal Kovil Street Pazhiyaochalam Nagavedu post Ranipet 632401","8870285107","2 year"
-"05/10/2026 15:10:35","vinith.lakshmanan12@gmail.com","CIVIL","A","110825103305","Shyam vignesh. M","8489523817","6,annai sathya nagar , pattabiram, chennai -600072","8248588449","4 year"`;
 
 const AVATAR_POOL = [
   'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&q=80&w=400',
@@ -320,7 +291,27 @@ class GoogleSheetService {
   public resolveDepartment(deptRaw: string, regNo: string): { id: string; code: string; name: string } {
     const raw = (deptRaw || '').toUpperCase().trim();
 
-    const match = INITIAL_DEPARTMENTS.find((d) => {
+    const KNOWN_DEPARTMENTS: Array<{ id: string; code: string; name: string; deptCode: string }> = [
+      { id: 'dept-cse', code: 'CSE', name: 'Computer Science and Engineering', deptCode: '104' },
+      { id: 'dept-mech', code: 'MECH', name: 'Mechanical Engineering', deptCode: '114' },
+      { id: 'dept-ece', code: 'ECE', name: 'Electronics and Communication Engineering', deptCode: '106' },
+      { id: 'dept-eee', code: 'EEE', name: 'Electrical and Electronics Engineering', deptCode: '105' },
+      { id: 'dept-it', code: 'IT', name: 'Information Technology', deptCode: '205' },
+      { id: 'dept-civil', code: 'CIVIL', name: 'Civil Engineering', deptCode: '103' },
+      { id: 'dept-aiml', code: 'AIML', name: 'Artificial Intelligence and Machine Learning', deptCode: '243' },
+      { id: 'dept-csbs', code: 'CSBS', name: 'Computer Science and Business Systems', deptCode: '244' },
+      { id: 'dept-cce', code: 'CCE', name: 'Computer and Communication Engineering', deptCode: '245' },
+      { id: 'dept-robotics', code: 'ROBOTICS', name: 'Robotics and Automation', deptCode: '115' },
+      { id: 'dept-eie', code: 'EIE', name: 'Electronics and Instrumentation Engineering', deptCode: '107' },
+      { id: 'dept-textile', code: 'TEXTILE', name: 'Textile Technology', deptCode: '212' },
+      { id: 'dept-aero', code: 'AERO', name: 'Aeronautical Engineering', deptCode: '101' },
+      { id: 'dept-mba', code: 'MBA', name: 'Master of Business Administration', deptCode: '631' },
+      { id: 'dept-mca', code: 'MCA', name: 'Master of Computer Applications', deptCode: '621' },
+      { id: 'dept-me-vlsi', code: 'ME-VLSI', name: 'M.E – VLSI Design', deptCode: '419' },
+      { id: 'dept-me-cad', code: 'ME-CAD', name: 'M.E – CAD/CAM', deptCode: '404' },
+    ];
+
+    const match = KNOWN_DEPARTMENTS.find((d) => {
       const codeMatch = d.code.toUpperCase() === raw;
       const nameMatch = d.name.toUpperCase().includes(raw) || raw.includes(d.name.toUpperCase());
       return codeMatch || nameMatch;
@@ -330,66 +321,66 @@ class GoogleSheetService {
 
     // Check specific known codes
     if (raw.includes('MECH') || raw.includes('MECHANICAL')) {
-      return INITIAL_DEPARTMENTS.find((d) => d.code === 'MECH') || { id: 'dept-mech', code: 'MECH', name: 'B.E – Mechanical Engineering' };
+      return KNOWN_DEPARTMENTS.find((d) => d.code === 'MECH') || { id: 'dept-mech', code: 'MECH', name: 'B.E – Mechanical Engineering', deptCode: '114' };
     }
     if (raw.includes('AIML') || (raw.includes('AI') && raw.includes('ML')) || raw.includes('ARTIFICIAL INTELLIGENCE')) {
-      return INITIAL_DEPARTMENTS.find((d) => d.code === 'AIML') || { id: 'dept-aiml', code: 'AIML', name: 'B.E – CSE(Artificial Intelligence and Machine Learning)' };
+      return KNOWN_DEPARTMENTS.find((d) => d.code === 'AIML') || { id: 'dept-aiml', code: 'AIML', name: 'B.E – CSE(Artificial Intelligence and Machine Learning)', deptCode: '243' };
     }
     if (raw.includes('CSBS') || raw.includes('BUSINESS')) {
-      return INITIAL_DEPARTMENTS.find((d) => d.code === 'CSBS') || { id: 'dept-csbs', code: 'CSBS', name: 'B.Tech – Computer Science & Business systems' };
+      return KNOWN_DEPARTMENTS.find((d) => d.code === 'CSBS') || { id: 'dept-csbs', code: 'CSBS', name: 'B.Tech – Computer Science & Business systems', deptCode: '244' };
     }
     if (raw.includes('CCE') || (raw.includes('COMPUTER') && raw.includes('COMMUNICATION'))) {
-      return INITIAL_DEPARTMENTS.find((d) => d.code === 'CCE') || { id: 'dept-cce', code: 'CCE', name: 'B.E – Computer and Communication Engineering' };
+      return KNOWN_DEPARTMENTS.find((d) => d.code === 'CCE') || { id: 'dept-cce', code: 'CCE', name: 'B.E – Computer and Communication Engineering', deptCode: '245' };
     }
     if (raw.includes('CSE') || raw.includes('COMPUTER') || raw.includes('COMP')) {
-      return INITIAL_DEPARTMENTS.find((d) => d.code === 'CSE') || { id: 'dept-cse', code: 'CSE', name: 'B.E – Computer Science and Engineering' };
+      return KNOWN_DEPARTMENTS.find((d) => d.code === 'CSE') || { id: 'dept-cse', code: 'CSE', name: 'B.E – Computer Science and Engineering', deptCode: '104' };
     }
     if (raw.includes('ROBOT') || raw.includes('AUTOMATION')) {
-      return INITIAL_DEPARTMENTS.find((d) => d.code === 'ROBOTICS') || { id: 'dept-robotics', code: 'ROBOTICS', name: 'B.E – Robotics and Automation' };
+      return KNOWN_DEPARTMENTS.find((d) => d.code === 'ROBOTICS') || { id: 'dept-robotics', code: 'ROBOTICS', name: 'B.E – Robotics and Automation', deptCode: '115' };
     }
     if (raw.includes('EIE') || raw.includes('INSTRUMENTATION') || raw.includes('ENI')) {
-      return INITIAL_DEPARTMENTS.find((d) => d.code === 'EIE') || { id: 'dept-eie', code: 'EIE', name: 'B.E – Electronics and Instrumentation Engineering' };
+      return KNOWN_DEPARTMENTS.find((d) => d.code === 'EIE') || { id: 'dept-eie', code: 'EIE', name: 'B.E – Electronics and Instrumentation Engineering', deptCode: '107' };
     }
     if (raw.includes('ECE') || (raw.includes('ELECTRONICS') && raw.includes('COMMUNICATION'))) {
-      return INITIAL_DEPARTMENTS.find((d) => d.code === 'ECE') || { id: 'dept-ece', code: 'ECE', name: 'B.E – Electronics and Communication Engineering' };
+      return KNOWN_DEPARTMENTS.find((d) => d.code === 'ECE') || { id: 'dept-ece', code: 'ECE', name: 'B.E – Electronics and Communication Engineering', deptCode: '106' };
     }
     if (raw.includes('EEE') || raw.includes('ELECTRICAL')) {
-      return INITIAL_DEPARTMENTS.find((d) => d.code === 'EEE') || { id: 'dept-eee', code: 'EEE', name: 'B.E – Electrical and Electronics Engineering' };
+      return KNOWN_DEPARTMENTS.find((d) => d.code === 'EEE') || { id: 'dept-eee', code: 'EEE', name: 'B.E – Electrical and Electronics Engineering', deptCode: '105' };
     }
     if (raw.includes('IT') || raw.includes('INFORMATION')) {
-      return INITIAL_DEPARTMENTS.find((d) => d.code === 'IT') || { id: 'dept-it', code: 'IT', name: 'B.Tech – Information Technology' };
+      return KNOWN_DEPARTMENTS.find((d) => d.code === 'IT') || { id: 'dept-it', code: 'IT', name: 'B.Tech – Information Technology', deptCode: '205' };
     }
     if (raw.includes('TEXTILE') || raw.includes('TXT')) {
-      return INITIAL_DEPARTMENTS.find((d) => d.code === 'TEXTILE') || { id: 'dept-textile', code: 'TEXTILE', name: 'B.Tech Textile Department' };
+      return KNOWN_DEPARTMENTS.find((d) => d.code === 'TEXTILE') || { id: 'dept-textile', code: 'TEXTILE', name: 'B.Tech Textile Department', deptCode: '212' };
     }
     if (raw.includes('CIVIL') || raw.includes('STRUCTURAL')) {
-      return INITIAL_DEPARTMENTS.find((d) => d.code === 'CIVIL') || { id: 'dept-civil', code: 'CIVIL', name: 'B.E – Civil Engineering' };
+      return KNOWN_DEPARTMENTS.find((d) => d.code === 'CIVIL') || { id: 'dept-civil', code: 'CIVIL', name: 'B.E – Civil Engineering', deptCode: '103' };
     }
     if (raw.includes('AERO') || raw.includes('AERONAUTICAL')) {
-      return INITIAL_DEPARTMENTS.find((d) => d.code === 'AERO') || { id: 'dept-aero', code: 'AERO', name: 'B.E – Aeronautical Engineering' };
+      return KNOWN_DEPARTMENTS.find((d) => d.code === 'AERO') || { id: 'dept-aero', code: 'AERO', name: 'B.E – Aeronautical Engineering', deptCode: '101' };
     }
     if (raw.includes('MBA') || raw.includes('MANAGEMENT') || raw.includes('ADMINISTRATION')) {
-      return INITIAL_DEPARTMENTS.find((d) => d.code === 'MBA') || { id: 'dept-mba', code: 'MBA', name: 'MBA – Master of Business Administration' };
+      return KNOWN_DEPARTMENTS.find((d) => d.code === 'MBA') || { id: 'dept-mba', code: 'MBA', name: 'MBA – Master of Business Administration', deptCode: '631' };
     }
     if (raw.includes('MCA') || raw.includes('APPLICATION')) {
-      return INITIAL_DEPARTMENTS.find((d) => d.code === 'MCA') || { id: 'dept-mca', code: 'MCA', name: 'MCA – Master of Computer Applications' };
+      return KNOWN_DEPARTMENTS.find((d) => d.code === 'MCA') || { id: 'dept-mca', code: 'MCA', name: 'MCA – Master of Computer Applications', deptCode: '621' };
     }
     if (raw.includes('VLSI')) {
-      return INITIAL_DEPARTMENTS.find((d) => d.code === 'ME-VLSI') || { id: 'dept-me-vlsi', code: 'ME-VLSI', name: 'M.E – VLSI Design' };
+      return KNOWN_DEPARTMENTS.find((d) => d.code === 'ME-VLSI') || { id: 'dept-me-vlsi', code: 'ME-VLSI', name: 'M.E – VLSI Design', deptCode: '419' };
     }
     if (raw.includes('CAD') || raw.includes('CAM')) {
-      return INITIAL_DEPARTMENTS.find((d) => d.code === 'ME-CAD') || { id: 'dept-me-cad', code: 'ME-CAD', name: 'M.E – CAD/CAM' };
+      return KNOWN_DEPARTMENTS.find((d) => d.code === 'ME-CAD') || { id: 'dept-me-cad', code: 'ME-CAD', name: 'M.E – CAD/CAM', deptCode: '404' };
     }
 
     // Infer from Registration Number Dept code: e.g. 110824104010 -> 104 is CSE, 114 is MECH, 103 is CIVIL
     const cleanReg = regNo.replace(/[^0-9]/g, '');
     if (cleanReg.length >= 9) {
       const deptCode = cleanReg.substring(6, 9);
-      const matchedDept = INITIAL_DEPARTMENTS.find((d) => d.deptCode === deptCode);
+      const matchedDept = KNOWN_DEPARTMENTS.find((d) => d.deptCode === deptCode);
       if (matchedDept) return matchedDept;
     }
 
-    return INITIAL_DEPARTMENTS[2] || { id: 'dept-cse', code: 'CSE', name: 'B.E – Computer Science and Engineering' };
+    return KNOWN_DEPARTMENTS[0] || { id: 'dept-cse', code: 'CSE', name: 'B.E – Computer Science and Engineering', deptCode: '104' };
   }
 
   /**
@@ -550,10 +541,21 @@ class GoogleSheetService {
       fetchError = e?.message || 'Network error fetching Google Sheet.';
     }
 
-    // If fetch failed or URL was empty, use sample data from user's image
+    // If fetch failed or URL was empty, use cached data if present; never invent fake data
     if (!csvText || csvText.trim().length === 0) {
       const cached = await AsyncStorage.getItem(STORAGE_KEYS.RAW_CSV_CACHE);
-      csvText = cached || SAMPLE_SHEET_CSV;
+      if (cached && cached.trim().length > 0) {
+        csvText = cached;
+      } else {
+        return {
+          success: false,
+          totalRows: 0,
+          validStudents: 0,
+          allocatedClasses: [],
+          errors: [fetchError || 'Unable to fetch CSV from Google Sheet URL. Ensure sheet is published or shared publicly.'],
+          message: 'Google Sheet synchronization failed. No data imported.',
+        };
+      }
     } else {
       await AsyncStorage.setItem(STORAGE_KEYS.RAW_CSV_CACHE, csvText);
     }

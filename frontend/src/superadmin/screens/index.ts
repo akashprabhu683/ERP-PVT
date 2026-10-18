@@ -6,5 +6,7 @@ export { SuperAdminDeptAttendanceScreen } from './SuperAdminDeptAttendanceScreen
 export { SuperAdminStudentsScreen } from './SuperAdminStudentsScreen';
 export { SuperAdminAttendanceScreen } from './SuperAdminAttendanceScreen';
 export { SuperAdminStorageScreen } from './SuperAdminStorageScreen';
+export { SuperAdminTransfersScreen } from './SuperAdminTransfersScreen';
+export { SuperAdminSubstitutionsScreen } from './SuperAdminSubstitutionsScreen';
 export { SuperAdminLoginScreen } from './SuperAdminLoginScreen';
 export { SuperAdminPortal } from './SuperAdminPortal';

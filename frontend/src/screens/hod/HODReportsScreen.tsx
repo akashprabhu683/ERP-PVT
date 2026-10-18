@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   View,
   Text,
@@ -17,6 +17,7 @@ import { Badge } from '../../components/common/Badge';
 import { EmptyState } from '../../components/shell/EmptyState';
 import { DailyAttendanceMetric, StudentAttendanceSummary } from '../../types/hod';
 import { mockHODService } from '../../services/mock/mockHODService';
+import { getTodayIST } from '../../utils/dateTime';
 
 export const HODReportsScreen: React.FC = () => {
   const { currentUser } = useAuth();
@@ -89,6 +90,22 @@ export const HODReportsScreen: React.FC = () => {
     return true;
   });
 
+  const subjectStats = useMemo(() => {
+    const map = new Map<string, { totalSessions: number; totalPresent: number; totalStudents: number }>();
+    dailyMetrics.forEach((m) => {
+      const existing = map.get(m.subject) || { totalSessions: 0, totalPresent: 0, totalStudents: 0 };
+      existing.totalSessions += 1;
+      existing.totalPresent += (m.present + m.od);
+      existing.totalStudents += m.totalStudents;
+      map.set(m.subject, existing);
+    });
+    return Array.from(map.entries()).map(([subject, stat]) => ({
+      subject,
+      sessionsCount: stat.totalSessions,
+      pct: stat.totalStudents > 0 ? Math.round((stat.totalPresent / stat.totalStudents) * 100) : 0,
+    }));
+  }, [dailyMetrics]);
+
   const handleExportCSV = () => {
     Alert.alert(
       'Export Department Attendance Report',
@@ -100,7 +117,7 @@ export const HODReportsScreen: React.FC = () => {
           onPress: () => {
             Alert.alert(
               'Report Exported',
-              `File "CSE_Attendance_Report_${new Date().toISOString().split('T')[0]}.csv" compiled successfully.`
+              `File "CSE_Attendance_Report_${getTodayIST()}.csv" compiled successfully.`
             );
           },
         },
@@ -382,37 +399,32 @@ export const HODReportsScreen: React.FC = () => {
           <Text style={styles.activityTitle}>Course Roll Call Distribution</Text>
           <Text style={styles.activitySub}>Semester progress per department syllabus unit</Text>
 
-          <View style={styles.subjectRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.subTitle}>CS8492 Database Management Systems</Text>
-              <Text style={styles.subMeta}>28 of 45 hours completed • 94.2% Attendance</Text>
+          {subjectStats.length === 0 ? (
+            <View style={{ paddingVertical: 24, alignItems: 'center' }}>
+              <Text style={{ fontSize: 13, color: Colors.textSecondary }}>
+                No course roll call records conducted yet.
+              </Text>
             </View>
-            <Text style={[styles.subPct, { color: Colors.presentDark }]}>94%</Text>
-          </View>
-
-          <View style={styles.subjectRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.subTitle}>CS8451 Operating Systems</Text>
-              <Text style={styles.subMeta}>30 of 45 hours completed • 91.5% Attendance</Text>
-            </View>
-            <Text style={[styles.subPct, { color: Colors.presentDark }]}>91%</Text>
-          </View>
-
-          <View style={styles.subjectRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.subTitle}>CS8461 Operating Systems Laboratory</Text>
-              <Text style={styles.subMeta}>18 of 30 hours completed • 96.0% Attendance</Text>
-            </View>
-            <Text style={[styles.subPct, { color: Colors.presentDark }]}>96%</Text>
-          </View>
-
-          <View style={styles.subjectRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.subTitle}>CS8493 Compiler Design</Text>
-              <Text style={styles.subMeta}>22 of 45 hours completed • 88.4% Attendance</Text>
-            </View>
-            <Text style={[styles.subPct, { color: Colors.amber }]}>88%</Text>
-          </View>
+          ) : (
+            subjectStats.map((item, idx) => (
+              <View key={idx} style={styles.subjectRow}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.subTitle}>{item.subject}</Text>
+                  <Text style={styles.subMeta}>
+                    {item.sessionsCount} session{item.sessionsCount === 1 ? '' : 's'} completed • {item.pct}% Attendance
+                  </Text>
+                </View>
+                <Text
+                  style={[
+                    styles.subPct,
+                    { color: item.pct >= 75 ? Colors.presentDark : Colors.amber },
+                  ]}
+                >
+                  {item.pct}%
+                </Text>
+              </View>
+            ))
+          )}
         </View>
       )}
     </ScrollView>

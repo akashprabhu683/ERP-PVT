@@ -17,6 +17,7 @@ import { Badge } from '../common/Badge';
 import { DayOfWeek, TimetableSlot } from '../../types/hod';
 import { AcademicYear, PeriodId } from '../../types/attendance';
 import { COLLEGE_PERIODS } from '../../utils/periodSchedule';
+import { getTodayIST } from '../../utils/dateTime';
 
 export interface TimetableUploadPayload {
   versionNumber: string;
@@ -132,12 +133,12 @@ export const TimetableUploadModal: React.FC<TimetableUploadModalProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<'PRESET' | 'PASTE' | 'FILE'>('PRESET');
   const [csvContent, setCsvContent] = useState<string>(SAMPLE_CSV_TEMPLATE);
-  const [fileName, setFileName] = useState<string>('sample_timetable.csv');
+  const [fileName, setFileName] = useState<string>('timetable_template.csv');
 
   // Form Metadata
   const [versionNumber, setVersionNumber] = useState<string>('v2.0 (Weekly Master Schedule)');
   const [notes, setNotes] = useState<string>('Weekly Department Teaching & Laboratory Master Timetable');
-  const [effectiveFrom, setEffectiveFrom] = useState<string>(new Date().toISOString().split('T')[0]);
+  const [effectiveFrom, setEffectiveFrom] = useState<string>(getTodayIST());
   const [academicYear, setAcademicYear] = useState<AcademicYear>(3);
   const [semester, setSemester] = useState<number>(5);
   const [makeActive, setMakeActive] = useState<boolean>(true);
@@ -488,7 +489,7 @@ export const TimetableUploadModal: React.FC<TimetableUploadModalProps> = ({
 
                     <TouchableOpacity style={styles.downloadTemplateBtn} onPress={handleDownloadTemplate}>
                       <Ionicons name="download-outline" size={16} color={Colors.primary} style={{ marginRight: 4 }} />
-                      <Text style={styles.downloadTemplateText}>Download Sample CSV Template</Text>
+                      <Text style={styles.downloadTemplateText}>Download Timetable CSV Template</Text>
                     </TouchableOpacity>
                   </View>
                 )}
@@ -498,7 +499,7 @@ export const TimetableUploadModal: React.FC<TimetableUploadModalProps> = ({
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
                     <Text style={styles.inputLabel}>CSV Data Content ({fileName})</Text>
                     <TouchableOpacity onPress={handleDownloadTemplate}>
-                      <Text style={styles.helperLink}>Download Sample CSV</Text>
+                      <Text style={styles.helperLink}>Download CSV Template</Text>
                     </TouchableOpacity>
                   </View>
                   <TextInput
@@ -646,7 +647,7 @@ export const TimetableUploadModal: React.FC<TimetableUploadModalProps> = ({
                   </TouchableOpacity>
                 </View>
 
-                {/* Parsed Slots Sample Preview */}
+                {/* Parsed Slots Timetable Preview */}
                 <Text style={[styles.sectionHeading, { marginTop: 16 }]}>
                   Parsed Slots Preview ({parsedSlots.length} rows)
                 </Text>

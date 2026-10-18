@@ -110,23 +110,37 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
 
       {/* Navigation Items */}
       <ScrollView style={styles.navScroll} showsVerticalScrollIndicator={false}>
-        <Text style={[styles.sectionHeader, isSuperAdmin && styles.sectionHeaderAdmin]}>
-          {isSuperAdmin ? 'MAIN' : 'NAVIGATION'}
-        </Text>
-        {navItems.map((item) => {
+        {navItems.map((item, index) => {
           const isActive = activeScreen === item.id;
           const icon = isActive ? item.activeIconName : item.iconName;
 
+          // Categorized logical section headers for Super Admin
+          let groupHeader: string | null = null;
+          if (isSuperAdmin) {
+            if (item.id === 'SuperAdminDashboard') groupHeader = 'OVERVIEW';
+            else if (item.id === 'SuperAdminStudents') groupHeader = 'ACADEMICS';
+            else if (item.id === 'SuperAdminStaff') groupHeader = 'PEOPLE';
+            else if (item.id === 'SuperAdminTransfers') groupHeader = 'OPERATIONS';
+            else if (item.id === 'SuperAdminStorage') groupHeader = 'AUDIT & SETTINGS';
+          } else if (index === 0) {
+            groupHeader = 'NAVIGATION';
+          }
+
           return (
-            <TouchableOpacity
-              key={item.id}
-              style={[
-                styles.navItem,
-                isActive && (isSuperAdmin ? styles.navItemAdminActive : styles.navItemActive),
-              ]}
-              onPress={() => onSelectScreen(item.id)}
-              activeOpacity={0.75}
-            >
+            <React.Fragment key={item.id}>
+              {groupHeader ? (
+                <Text style={[styles.sectionHeader, isSuperAdmin && styles.sectionHeaderAdmin]}>
+                  {groupHeader}
+                </Text>
+              ) : null}
+              <TouchableOpacity
+                style={[
+                  styles.navItem,
+                  isActive && (isSuperAdmin ? styles.navItemAdminActive : styles.navItemActive),
+                ]}
+                onPress={() => onSelectScreen(item.id)}
+                activeOpacity={0.75}
+              >
               {/* Active accent bar */}
               {isActive && (
                 <View
@@ -174,8 +188,9 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
                 </View>
               )}
             </TouchableOpacity>
-          );
-        })}
+          </React.Fragment>
+        );
+      })}
       </ScrollView>
 
       {/* Footer Actions */}

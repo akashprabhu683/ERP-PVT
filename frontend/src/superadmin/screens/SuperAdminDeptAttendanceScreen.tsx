@@ -21,8 +21,8 @@ import { PageContainer } from '../../components/common/PageContainer';
 import { Student, AcademicYear, Department, SectionItem } from '../../types/attendance';
 import { User } from '../../types/auth';
 import { AttendanceStorage } from '../../services/attendanceStorage';
-import { mockAuthService } from '../../services/mock/mockAuthService';
 import { superAdminService } from '../services/superAdminService';
+import { getTodayIST } from '../../utils/dateTime';
 
 interface StudentAttendanceStats extends Student {
   conducted: number;
@@ -60,7 +60,7 @@ export const SuperAdminDeptAttendanceScreen: React.FC = () => {
       const [depts, sections, users] = await Promise.all([
         AttendanceStorage.getDepartments(),
         AttendanceStorage.getSections(),
-        mockAuthService.getAllUsers(),
+        superAdminService.getAllStaff(),
       ]);
       setDepartments(depts);
       setAllSections(sections);
@@ -81,26 +81,57 @@ export const SuperAdminDeptAttendanceScreen: React.FC = () => {
     if (!selectedDeptId || !selectedYear || !selectedSection) return;
     try {
       setLoadingStudents(true);
-      const rawList = await AttendanceStorage.getStudentsForSection(
-        selectedDeptId,
-        selectedYear,
-        selectedSection
-      );
+      const cleanDept = selectedDeptId.replace('dept-', '');
+      const classId = `class-${cleanDept}-${selectedYear}-${selectedSection.toLowerCase()}`;
+      let rawList: Student[] = [];
+      try {
+        rawList = await superAdminService.getClassRoster(classId);
+      } catch {
+        rawList = await AttendanceStorage.getStudentsForSection(
+          selectedDeptId,
+          selectedYear,
+          selectedSection
+        );
+      }
+      if (!rawList || rawList.length === 0) {
+        rawList = await AttendanceStorage.getStudentsForSection(
+          selectedDeptId,
+          selectedYear,
+          selectedSection
+        );
+      }
 
-      // Generate consistent subject/period attendance stats for each student
-      const processed: StudentAttendanceStats[] = rawList.map((st, idx) => {
-        const seedBase = (st.regNo || st.id || '').split('').reduce((acc, c) => acc + c.charCodeAt(0), 0) + idx;
-        const totalConducted = 120;
-        // Deterministic realistic variance between 68% and 98%
-        const pctRaw = 70 + ((seedBase * 7) % 29);
-        const attended = Math.round((pctRaw / 100) * totalConducted);
-        const od = (seedBase % 5 === 0) ? (seedBase % 4) + 1 : 0;
-        const absent = Math.max(0, totalConducted - attended - od);
-        const finalPct = Math.round(((attended + od) / totalConducted) * 100);
+      // Fetch real sessions conducted for this class from backend
+      const classSessions = await superAdminService.getAllAttendanceSessions({ classId }).catch(() => []);
+
+      const studentRecordsMap = new Map<string, { attended: number; absent: number; od: number }>();
+      for (const session of classSessions) {
+        if (Array.isArray(session.records)) {
+          for (const rec of session.records) {
+            const existing = studentRecordsMap.get(rec.studentId) || { attended: 0, absent: 0, od: 0 };
+            if (rec.status === 'P' || (rec.status as any) === 'PRESENT') existing.attended += 1;
+            else if (rec.status === 'OD') existing.od += 1;
+            else if (rec.status === 'A' || (rec.status as any) === 'ABSENT') existing.absent += 1;
+            studentRecordsMap.set(rec.studentId, existing);
+          }
+        }
+      }
+
+      const totalConducted = classSessions.length;
+      const processed: StudentAttendanceStats[] = rawList.map((st) => {
+        const stats = studentRecordsMap.get(st.id) || { attended: 0, absent: 0, od: 0 };
+        const finalPct = totalConducted > 0
+          ? Math.min(100, Math.max(0, Math.round(((stats.attended + stats.od) / totalConducted) * 100)))
+          : 0;
 
         let statusText: 'Good Standing' | 'Shortage Alert' | 'Critical' = 'Good Standing';
-        if (finalPct < 65) statusText = 'Critical';
-        else if (finalPct < 75) statusText = 'Shortage Alert';
+        if (totalConducted === 0) {
+          statusText = 'Good Standing';
+        } else if (finalPct < 65) {
+          statusText = 'Critical';
+        } else if (finalPct < 75) {
+          statusText = 'Shortage Alert';
+        }
 
         return {
           ...st,
@@ -109,9 +140,9 @@ export const SuperAdminDeptAttendanceScreen: React.FC = () => {
           rollNumber: st.rollNumber || st.regNo,
           registrationNumber: st.registrationNumber || st.regNo,
           conducted: totalConducted,
-          attended,
-          absent,
-          od,
+          attended: stats.attended,
+          absent: stats.absent,
+          od: stats.od,
           percentage: finalPct,
           statusText,
         };
@@ -199,7 +230,7 @@ export const SuperAdminDeptAttendanceScreen: React.FC = () => {
   const avgAttendance =
     totalStudentsCount > 0
       ? Math.round(students.reduce((acc, st) => acc + st.percentage, 0) / totalStudentsCount)
-      : 88;
+      : 0;
 
   const handleExportCsv = () => {
     if (students.length === 0) {
@@ -222,7 +253,7 @@ export const SuperAdminDeptAttendanceScreen: React.FC = () => {
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = `Attendance_${currentDept.code}_Yr${selectedYear}_Sec${selectedSection}_${new Date().toISOString().split('T')[0]}.csv`;
+      link.download = `Attendance_${currentDept.code}_Yr${selectedYear}_Sec${selectedSection}_${getTodayIST()}.csv`;
       link.click();
       URL.revokeObjectURL(url);
       Alert.alert('Download Started', 'Section Attendance CSV export file downloaded.');

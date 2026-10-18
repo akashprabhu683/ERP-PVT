@@ -3,6 +3,8 @@ import {
   View,
   StyleSheet,
   useWindowDimensions,
+  Modal,
+  TouchableOpacity,
 } from 'react-native';
 import { Colors, Spacing } from '../../theme/colors';
 import { useAuth } from '../../context/AuthContext';
@@ -60,11 +62,13 @@ import { SuperAdminClassesScreen } from '../../superadmin/screens/SuperAdminClas
 import { SuperAdminStudentsScreen } from '../../superadmin/screens/SuperAdminStudentsScreen';
 import { SuperAdminAttendanceScreen } from '../../superadmin/screens/SuperAdminAttendanceScreen';
 import { SuperAdminStorageScreen } from '../../superadmin/screens/SuperAdminStorageScreen';
+import { SuperAdminTransfersScreen } from '../../superadmin/screens/SuperAdminTransfersScreen';
+import { SuperAdminSubstitutionsScreen } from '../../superadmin/screens/SuperAdminSubstitutionsScreen';
 
 export const AppShell: React.FC = () => {
   const { currentUser } = useAuth();
   const { width } = useWindowDimensions();
-  const isDesktop = width >= 768;
+  const isDesktop = width >= 760;
 
   // Navigation Items according to current user role
   const navItems = getNavItemsForUser(currentUser);
@@ -72,6 +76,7 @@ export const AppShell: React.FC = () => {
 
   const [activeScreen, setActiveScreen] = useState<ScreenId>(defaultScreen);
   const [profileMenuVisible, setProfileMenuVisible] = useState(false);
+  const [mobileMenuVisible, setMobileMenuVisible] = useState(false);
 
   // Cross-screen navigation state for the faculty correction workflow
   // When faculty clicks "Correct" on a rejected session, we carry the assignment + session into AttendanceScreen
@@ -209,6 +214,10 @@ export const AppShell: React.FC = () => {
         return <SuperAdminStudentsScreen />;
       case 'SuperAdminAttendance':
         return <SuperAdminAttendanceScreen />;
+      case 'SuperAdminTransfers':
+        return <SuperAdminTransfersScreen />;
+      case 'SuperAdminSubstitutions':
+        return <SuperAdminSubstitutionsScreen />;
       case 'SuperAdminStorage':
         return <SuperAdminStorageScreen />;
 
@@ -262,6 +271,7 @@ export const AppShell: React.FC = () => {
               onOpenProfileMenu={() => setProfileMenuVisible(true)}
               onOpenNotifications={() => setActiveScreen('Notifications')}
               unreadNotificationsCount={notificationBadgeCount}
+              onOpenMenu={() => setMobileMenuVisible(true)}
             />
           )}
 
@@ -275,6 +285,38 @@ export const AppShell: React.FC = () => {
           </View>
         </View>
       </View>
+
+      {/* Mobile Drawer Navigation Modal (below 760px) */}
+      {!isDesktop && (
+        <Modal
+          visible={mobileMenuVisible}
+          animationType="fade"
+          transparent
+          onRequestClose={() => setMobileMenuVisible(false)}
+        >
+          <View style={styles.mobileDrawerOverlay}>
+            <TouchableOpacity
+              style={styles.mobileDrawerBackdrop}
+              activeOpacity={1}
+              onPress={() => setMobileMenuVisible(false)}
+            />
+            <View style={styles.mobileDrawerContent}>
+              <SidebarNav
+                navItems={navItems}
+                activeScreen={activeScreen}
+                onSelectScreen={(screen) => {
+                  setActiveScreen(screen);
+                  setMobileMenuVisible(false);
+                }}
+                onOpenProfileMenu={() => {
+                  setMobileMenuVisible(false);
+                  setProfileMenuVisible(true);
+                }}
+              />
+            </View>
+          </View>
+        </Modal>
+      )}
 
       {/* Mobile Layout: Bottom Navigation Bar */}
       {!isDesktop && (
@@ -316,6 +358,19 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Colors.background,
     minHeight: 0,
+  },
+  mobileDrawerOverlay: {
+    flex: 1,
+    flexDirection: 'row',
+  },
+  mobileDrawerBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(31, 42, 39, 0.65)',
+  },
+  mobileDrawerContent: {
+    width: 280,
+    backgroundColor: Colors.surface,
+    height: '100%',
   },
 });
 

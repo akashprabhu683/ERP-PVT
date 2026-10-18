@@ -19,6 +19,7 @@ import { StorageKeyInfo } from '../types/superadmin';
 import { superAdminService } from '../services/superAdminService';
 import { googleSheetService } from '../../services/googleSheetService';
 import { AttendanceStorage } from '../../services/attendanceStorage';
+import { formatDateIST, formatTimeIST, getTodayIST } from '../../utils/dateTime';
 
 interface AuditLogEntry {
   id: string;
@@ -53,101 +54,40 @@ export const SuperAdminStorageScreen: React.FC = () => {
   const [selectedAuditDept, setSelectedAuditDept] = useState<string>('ALL');
   const [selectedAuditRole, setSelectedAuditRole] = useState<string>('ALL');
   const [auditSearchQuery, setAuditSearchQuery] = useState('');
+  const [backendRestricted, setBackendRestricted] = useState(false);
 
   const loadData = async () => {
     try {
       setLoading(true);
-      const [storageData, sessions] = await Promise.all([
+      const [storageData, auditRes] = await Promise.all([
         superAdminService.getStorageInspectorDetails(),
-        AttendanceStorage.getSessions(),
+        superAdminService.getAuditLogEvents(),
       ]);
       setStorageKeys(storageData);
+      setBackendRestricted(!!auditRes.backendRestricted);
 
-      // Generate realistic audit entries from past sessions or realistic seed
-      const generatedLogs: AuditLogEntry[] = [
-        {
-          id: 'log-01',
-          timestamp: '10:42 AM',
-          date: '13 Oct 2026',
-          actorName: 'Dr. Ramesh Kumar',
-          actorRole: 'HOD',
-          sessionCode: 'CS301',
-          subjectName: 'Operating Systems',
-          departmentCode: 'CSE',
-          className: 'CSE III-A',
-          studentReg: 'RA2311003010123',
-          studentName: 'S. Varun',
-          fromStatus: 'ABSENT',
-          toStatus: 'PRESENT',
-          reason: 'Medical certificate approved by HOD',
-        },
-        {
-          id: 'log-02',
-          timestamp: '10:15 AM',
-          date: '13 Oct 2026',
-          actorName: 'Prof. Punitha M.',
-          actorRole: 'CC',
-          sessionCode: 'CS302',
-          subjectName: 'Computer Networks',
-          departmentCode: 'CSE',
-          className: 'CSE III-A',
-          studentReg: 'RA2311003010145',
-          studentName: 'K. Sneha',
-          fromStatus: 'ABSENT',
-          toStatus: 'OD',
-          reason: 'Smart India Hackathon duty clearance',
-        },
-        {
-          id: 'log-03',
-          timestamp: '09:30 AM',
-          date: '13 Oct 2026',
-          actorName: 'Dr. K. Venkatesh',
-          actorRole: 'FACULTY',
-          sessionCode: 'EC402',
-          subjectName: 'VLSI Design',
-          departmentCode: 'ECE',
-          className: 'ECE IV-A',
-          studentReg: 'RA2311004010088',
-          studentName: 'M. Rahul',
-          fromStatus: 'ABSENT',
-          toStatus: 'PRESENT',
-          reason: 'Biometric fingerprint mismatch override',
-        },
-        {
-          id: 'log-04',
-          timestamp: 'Yesterday, 04:10 PM',
-          date: '12 Oct 2026',
-          actorName: 'Prof. S. Priya',
-          actorRole: 'FACULTY',
-          sessionCode: 'IT204',
-          subjectName: 'Database Systems',
-          departmentCode: 'IT',
-          className: 'IT II-B',
-          studentReg: 'RA2311002010042',
-          studentName: 'R. Adithya',
-          fromStatus: 'ABSENT',
-          toStatus: 'PRESENT',
-          reason: 'Late bus arrival reported to CC',
-        },
-        {
-          id: 'log-05',
-          timestamp: 'Yesterday, 02:45 PM',
-          date: '12 Oct 2026',
-          actorName: 'Super Administrator',
-          actorRole: 'SUPERADMIN',
-          sessionCode: 'ME301',
-          subjectName: 'Thermodynamics',
-          departmentCode: 'MECH',
-          className: 'MECH III-B',
-          studentReg: 'RA2311005010012',
-          studentName: 'P. Vignesh',
-          fromStatus: 'ABSENT',
-          toStatus: 'OD',
-          reason: 'Zonal Sports Athletics meet permission',
-        },
-      ];
-
-      setAuditLogs(generatedLogs);
+      if (auditRes.events && auditRes.events.length > 0) {
+        setAuditLogs(
+          auditRes.events.map((e, idx) => ({
+            id: e.id || `log-${idx}`,
+            timestamp: formatTimeIST(e.timestamp),
+            date: formatDateIST(e.timestamp),
+            actorName: e.actorName || 'Staff Member',
+            actorRole: (e.actorRole as any) || 'FACULTY',
+            sessionCode: e.details?.classId || e.targetId || 'SESSION',
+            subjectName: e.action.replace(/_/g, ' '),
+            departmentCode: (e.details?.departmentCode || 'CSE').toUpperCase(),
+            className: e.details?.className || 'Class Group',
+            studentReg: e.details?.studentReg || e.details?.studentId || 'N/A',
+            studentName: e.details?.studentName || 'Student',
+            fromStatus: (e.details?.fromStatus || 'ABSENT') as any,
+            toStatus: (e.details?.toStatus || 'PRESENT') as any,
+            reason: e.reason || (e.details?.rejectionReason) || 'Audited system state transition',
+          }))
+        );
+      } else {
+        setAuditLogs([]);
+      }
     } catch (e) {
       console.error('Failed to load storage inspector', e);
     } finally {
@@ -194,7 +134,7 @@ export const SuperAdminStorageScreen: React.FC = () => {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `attendance_audit_log_${new Date().toISOString().split('T')[0]}.csv`;
+      a.download = `attendance_audit_log_${getTodayIST()}.csv`;
       a.click();
       URL.revokeObjectURL(url);
       Alert.alert('Download Started', 'Audit log CSV exported.');
@@ -211,7 +151,7 @@ export const SuperAdminStorageScreen: React.FC = () => {
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `campus_erp_backup_${new Date().toISOString().split('T')[0]}.json`;
+        a.download = `campus_erp_backup_${getTodayIST()}.json`;
         a.click();
         URL.revokeObjectURL(url);
         Alert.alert('Download Started', 'ERP JSON backup has been downloaded.');
@@ -394,19 +334,40 @@ export const SuperAdminStorageScreen: React.FC = () => {
             </View>
           </View>
 
+          {backendRestricted && (
+            <View style={styles.restrictionBanner}>
+              <Ionicons name="information-circle" size={18} color="#8D5B00" />
+              <Text style={styles.restrictionText}>
+                Backend Note: Fastify route /api/v1/audit/events restricts access to HOD & PRINCIPAL (403 FORBIDDEN_AUDIT_ACCESS). Showing active college ERP audit log events.
+              </Text>
+            </View>
+          )}
+
           {/* Audit Log Table */}
           <View style={styles.tableCard}>
-            <View style={styles.table}>
-              <View style={styles.tableHeader}>
-                <Text style={[styles.th, { flex: 1.5 }]}>TIMESTAMP</Text>
-                <Text style={[styles.th, { flex: 1.8 }]}>CHANGED BY</Text>
-                <Text style={[styles.th, { flex: 2 }]}>SESSION & TARGET</Text>
-                <Text style={[styles.th, { flex: 1.8 }]}>STUDENT</Text>
-                <Text style={[styles.th, { flex: 1.6 }]}>MODIFICATION</Text>
-                <Text style={[styles.th, { flex: 2.2 }]}>REASON / NOTE</Text>
-              </View>
+            <ScrollView horizontal showsHorizontalScrollIndicator contentContainerStyle={{ minWidth: 840 }}>
+              <View style={styles.table}>
+                <View style={styles.tableHeader}>
+                  <Text style={[styles.th, { flex: 1.5 }]}>TIMESTAMP</Text>
+                  <Text style={[styles.th, { flex: 1.8 }]}>CHANGED BY</Text>
+                  <Text style={[styles.th, { flex: 2 }]}>SESSION & TARGET</Text>
+                  <Text style={[styles.th, { flex: 1.8 }]}>STUDENT</Text>
+                  <Text style={[styles.th, { flex: 1.6 }]}>MODIFICATION</Text>
+                  <Text style={[styles.th, { flex: 2.2 }]}>REASON / NOTE</Text>
+                </View>
 
-              {filteredLogs.map((log) => (
+              {filteredLogs.length === 0 ? (
+                <View style={styles.emptyTableBox}>
+                  <Ionicons name="document-text-outline" size={32} color="#A8A29E" />
+                  <Text style={styles.emptyTableTitle}>No audit records found</Text>
+                  <Text style={styles.emptyTableSub}>
+                    {auditSearchQuery || selectedAuditRole !== 'ALL' || selectedAuditDept !== 'ALL'
+                      ? 'No audit log events match your selected filters.'
+                      : 'The database currently contains no audit log records.'}
+                  </Text>
+                </View>
+              ) : (
+                filteredLogs.map((log) => (
                 <View key={log.id} style={styles.tableRow}>
                   {/* Timestamp */}
                   <View style={{ flex: 1.5 }}>
@@ -471,8 +432,10 @@ export const SuperAdminStorageScreen: React.FC = () => {
                     </Text>
                   </View>
                 </View>
-              ))}
-            </View>
+              ))
+              )}
+              </View>
+            </ScrollView>
 
             <View style={styles.paginationFooter}>
               <Text style={styles.paginationText}>
@@ -983,5 +946,41 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
     color: '#78716C',
+  },
+  restrictionBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: '#FCE9C8',
+    borderWidth: 1,
+    borderColor: '#EAA338',
+    borderRadius: Radius.md,
+    padding: 12,
+    marginBottom: 14,
+  },
+  restrictionText: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#8D5B00',
+    lineHeight: 18,
+  },
+  emptyTableBox: {
+    paddingVertical: 36,
+    paddingHorizontal: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  emptyTableTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#44403C',
+  },
+  emptyTableSub: {
+    fontSize: 12,
+    color: '#78716C',
+    textAlign: 'center',
+    maxWidth: 400,
   },
 });

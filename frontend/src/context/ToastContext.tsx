@@ -22,6 +22,8 @@ import { Colors } from '../theme/colors';
 
 export type ToastType = 'error' | 'warning' | 'success' | 'info';
 
+let toastSeqCounter = 0;
+
 export interface ToastOptions {
   message: string;
   type?: ToastType;
@@ -115,7 +117,7 @@ export const ToastProvider: React.FC<{ children: ReactNode }> = ({ children }) =
 
       const item: ToastItem = {
         ...options,
-        id: `${now}-${Math.random().toString(36).substring(2, 6)}`,
+        id: `toast-${now}-${++toastSeqCounter}`,
         type,
         message,
       };

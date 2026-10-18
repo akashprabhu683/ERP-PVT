@@ -11,10 +11,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../../theme/colors';
 import { useAuth } from '../../context/AuthContext';
 import { Badge } from './Badge';
-import { INITIAL_MOCK_USERS } from '../../mock/users';
 
 export const RoleIdentityBar: React.FC = () => {
-  const { currentUser, switchUser, logout } = useAuth();
+  const { currentUser, logout } = useAuth();
   const [modalVisible, setModalVisible] = useState(false);
 
   if (!currentUser) return null;
@@ -92,14 +91,13 @@ export const RoleIdentityBar: React.FC = () => {
             </View>
 
             <ScrollView style={styles.userList}>
-              {INITIAL_MOCK_USERS.map((user, idx) => {
-                const isActive = currentUser.staffId === user.staffId;
+              {[currentUser].map((user, idx) => {
+                const isActive = true;
                 return (
                   <TouchableOpacity
                     key={`${user.staffId || user.id}-${idx}`}
                     style={[styles.userItem, isActive && styles.userItemActive]}
-                    onPress={async () => {
-                      await switchUser(user.staffId);
+                    onPress={() => {
                       setModalVisible(false);
                     }}
                     activeOpacity={0.7}

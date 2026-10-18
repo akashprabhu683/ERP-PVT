@@ -18,7 +18,6 @@ import { Badge } from '../../components/common/Badge';
 import { User } from '../../types/auth';
 import { Department, Student, AcademicYear } from '../../types/attendance';
 import { superAdminService } from '../services/superAdminService';
-import { mockAuthService } from '../../services/mock/mockAuthService';
 import { AttendanceStorage } from '../../services/attendanceStorage';
 import { useAuth } from '../../context/AuthContext';
 
@@ -79,78 +78,7 @@ export const SuperAdminStaffScreen: React.FC = () => {
           searchQuery,
         });
 
-        if (students.length > 0) {
-          setStudentList(students);
-        } else {
-          // Realistic seed fallback if empty
-          setStudentList([
-            {
-              id: 'st-01',
-              regNo: 'RA2311003010101',
-              fullName: 'Aravind Krishnan',
-              departmentId: 'dept-cse',
-              year: 3 as AcademicYear,
-              section: 'A',
-              email: 'aravind.k@college.edu',
-              phone: '9840123456',
-              parentPhone: '9840198765',
-              avatarUrl: '',
-              attendancePercentage: 92,
-            },
-            {
-              id: 'st-02',
-              regNo: 'RA2311003010102',
-              fullName: 'Bhavani Shankar',
-              departmentId: 'dept-cse',
-              year: 3 as AcademicYear,
-              section: 'A',
-              email: 'bhavani.s@college.edu',
-              phone: '9840123457',
-              parentPhone: '9840198766',
-              avatarUrl: '',
-              attendancePercentage: 88,
-            },
-            {
-              id: 'st-03',
-              regNo: 'RA2311003010103',
-              fullName: 'Chitra Narayanan',
-              departmentId: 'dept-it',
-              year: 2 as AcademicYear,
-              section: 'B',
-              email: 'chitra.n@college.edu',
-              phone: '9840123458',
-              parentPhone: '9840198767',
-              avatarUrl: '',
-              attendancePercentage: 74,
-            },
-            {
-              id: 'st-04',
-              regNo: 'RA2311003010104',
-              fullName: 'Deepak Varma',
-              departmentId: 'dept-ece',
-              year: 4 as AcademicYear,
-              section: 'A',
-              email: 'deepak.v@college.edu',
-              phone: '9840123459',
-              parentPhone: '9840198768',
-              avatarUrl: '',
-              attendancePercentage: 95,
-            },
-            {
-              id: 'st-05',
-              regNo: 'RA2311003010105',
-              fullName: 'Elango Pandian',
-              departmentId: 'dept-mech',
-              year: 3 as AcademicYear,
-              section: 'C',
-              email: 'elango.p@college.edu',
-              phone: '9840123460',
-              parentPhone: '9840198769',
-              avatarUrl: '',
-              attendancePercentage: 68,
-            },
-          ]);
-        }
+        setStudentList(students);
       }
     } catch (e) {
       console.error('Failed to load roster in super admin', e);
@@ -172,8 +100,8 @@ export const SuperAdminStaffScreen: React.FC = () => {
   const handleApprove = async (userId: string) => {
     try {
       setActionLoading(true);
-      await mockAuthService.approveUser(userId);
-      Alert.alert('Approved', 'Staff member account has been approved and activated.');
+      const res = await superAdminService.approveFaculty(userId);
+      Alert.alert('Approved', res.message || 'Staff member account has been approved and activated.');
       if (selectedUser?.id === userId) setSelectedUser(null);
       loadData();
     } catch (e: any) {
@@ -186,8 +114,8 @@ export const SuperAdminStaffScreen: React.FC = () => {
   const handleReject = async (userId: string) => {
     try {
       setActionLoading(true);
-      await mockAuthService.rejectUser(userId, 'Rejected by Super Administrator.');
-      Alert.alert('Rejected', 'Staff application rejected.');
+      const res = await superAdminService.rejectFaculty(userId, 'Rejected by Super Administrator.');
+      Alert.alert('Rejected', res.message || 'Staff application rejected.');
       if (selectedUser?.id === userId) setSelectedUser(null);
       loadData();
     } catch (e: any) {
@@ -275,7 +203,7 @@ export const SuperAdminStaffScreen: React.FC = () => {
               mainTab === 'STUDENTS' && styles.togglePillTextActive,
             ]}
           >
-            Students ({studentList.length > 0 ? studentList.length : 1420})
+            Students ({studentList.length})
           </Text>
         </TouchableOpacity>
 
@@ -290,7 +218,7 @@ export const SuperAdminStaffScreen: React.FC = () => {
               mainTab === 'FACULTY' && styles.togglePillTextActive,
             ]}
           >
-            Faculty ({staffList.length > 0 ? staffList.length : 84})
+            Faculty ({staffList.length})
           </Text>
         </TouchableOpacity>
       </View>
@@ -398,74 +326,82 @@ export const SuperAdminStaffScreen: React.FC = () => {
               <Text style={[styles.th, { flex: 0.8, textAlign: 'right' }]}>ACTION</Text>
             </View>
 
-            {studentList.map((st) => {
-              const deptName =
-                departments.find((d) => d.id === st.departmentId)?.name ||
-                st.departmentId.replace('dept-', '').toUpperCase();
-              const pct = st.attendancePercentage || 88;
-              const isAtRisk = pct < 75;
+            {studentList.length === 0 ? (
+              <View style={styles.emptyTableBox}>
+                <Ionicons name="people-outline" size={32} color="#78716C" />
+                <Text style={styles.emptyTableTitle}>No students found</Text>
+                <Text style={styles.emptyTableSub}>Nothing here yet for the selected filters.</Text>
+              </View>
+            ) : (
+              studentList.map((st) => {
+                const deptName =
+                  departments.find((d) => d.id === st.departmentId)?.name ||
+                  st.departmentId.replace('dept-', '').toUpperCase();
+                const pct = st.attendancePercentage ?? 0;
+                const isAtRisk = pct < 75;
 
-              return (
-                <View key={st.id} style={styles.tableRow}>
-                  {/* Name & Reg No */}
-                  <View style={{ flex: 2.2 }}>
-                    <Text style={styles.rowMainText}>{st.fullName || st.name}</Text>
-                    <Text style={styles.rowSubText}>{st.regNo || st.rollNumber || 'REG-PENDING'}</Text>
-                  </View>
-
-                  {/* Department */}
-                  <View style={{ flex: 1.8 }}>
-                    <Text style={styles.rowBodyText} numberOfLines={1}>
-                      {deptName}
-                    </Text>
-                  </View>
-
-                  {/* Year & Sec */}
-                  <View style={{ flex: 1.2 }}>
-                    <Text style={styles.rowBodyText}>
-                      Year {st.year} · Sec {st.section}
-                    </Text>
-                  </View>
-
-                  {/* Attendance Meter */}
-                  <View style={{ flex: 1.5, gap: 4 }}>
-                    <View style={styles.progressRow}>
-                      <Text style={[styles.pctText, isAtRisk && { color: '#9E2A2B' }]}>{pct}%</Text>
-                      <View style={styles.pctBarTrack}>
-                        <View
-                          style={[
-                            styles.pctBarFill,
-                            {
-                              width: `${Math.min(pct, 100)}%`,
-                              backgroundColor: isAtRisk ? '#9E2A2B' : '#16533D',
-                            },
-                          ]}
-                        />
-                      </View>
+                return (
+                  <View key={st.id} style={styles.tableRow}>
+                    {/* Name & Reg No */}
+                    <View style={{ flex: 2.2 }}>
+                      <Text style={styles.rowMainText}>{st.fullName || st.name}</Text>
+                      <Text style={styles.rowSubText}>{st.regNo || st.rollNumber || 'REG-PENDING'}</Text>
                     </View>
-                  </View>
 
-                  {/* Status Pill */}
-                  <View style={{ flex: 1 }}>
-                    <View style={isAtRisk ? styles.statusAmberPill : styles.statusGreenPill}>
-                      <Text style={isAtRisk ? styles.statusAmberText : styles.statusGreenText}>
-                        {isAtRisk ? 'Low Attd' : 'Active'}
+                    {/* Department */}
+                    <View style={{ flex: 1.8 }}>
+                      <Text style={styles.rowBodyText} numberOfLines={1}>
+                        {deptName}
                       </Text>
                     </View>
-                  </View>
 
-                  {/* Action */}
-                  <View style={{ flex: 0.8, alignItems: 'flex-end' }}>
-                    <TouchableOpacity
-                      style={styles.actionIconBtn}
-                      onPress={() => setSelectedStudent(st)}
-                    >
-                      <Ionicons name="ellipsis-horizontal" size={16} color="#78716C" />
-                    </TouchableOpacity>
+                    {/* Year & Sec */}
+                    <View style={{ flex: 1.2 }}>
+                      <Text style={styles.rowBodyText}>
+                        Year {st.year} · Sec {st.section}
+                      </Text>
+                    </View>
+
+                    {/* Attendance Meter */}
+                    <View style={{ flex: 1.5, gap: 4 }}>
+                      <View style={styles.progressRow}>
+                        <Text style={[styles.pctText, isAtRisk && { color: '#9E2A2B' }]}>{pct}%</Text>
+                        <View style={styles.pctBarTrack}>
+                          <View
+                            style={[
+                              styles.pctBarFill,
+                              {
+                                width: `${Math.min(pct, 100)}%`,
+                                backgroundColor: isAtRisk ? '#9E2A2B' : '#16533D',
+                              },
+                            ]}
+                          />
+                        </View>
+                      </View>
+                    </View>
+
+                    {/* Status Pill */}
+                    <View style={{ flex: 1 }}>
+                      <View style={isAtRisk ? styles.statusAmberPill : styles.statusGreenPill}>
+                        <Text style={isAtRisk ? styles.statusAmberText : styles.statusGreenText}>
+                          {isAtRisk ? 'Low Attd' : 'Active'}
+                        </Text>
+                      </View>
+                    </View>
+
+                    {/* Action */}
+                    <View style={{ flex: 0.8, alignItems: 'flex-end' }}>
+                      <TouchableOpacity
+                        style={styles.actionIconBtn}
+                        onPress={() => setSelectedStudent(st)}
+                      >
+                        <Ionicons name="ellipsis-horizontal" size={16} color="#78716C" />
+                      </TouchableOpacity>
+                    </View>
                   </View>
-                </View>
-              );
-            })}
+                );
+              })
+            )}
           </View>
         ) : (
           /* Faculty Table */
@@ -479,120 +415,133 @@ export const SuperAdminStaffScreen: React.FC = () => {
               <Text style={[styles.th, { flex: 1.5, textAlign: 'right' }]}>ACTIONS</Text>
             </View>
 
-            {staffList.map((user) => {
-              const dept = departments.find((d) => d.id === user.departmentId);
-              const isPending = user.membershipStatus === 'PENDING';
+            {staffList.length === 0 ? (
+              <View style={styles.emptyTableBox}>
+                <Ionicons name="person-outline" size={32} color="#78716C" />
+                <Text style={styles.emptyTableTitle}>No staff members found</Text>
+                <Text style={styles.emptyTableSub}>Nothing here yet for the selected filters.</Text>
+              </View>
+            ) : (
+              staffList.map((user) => {
+                const dept = departments.find((d) => d.id === user.departmentId);
+                const isPending = user.membershipStatus === 'PENDING';
 
-              return (
-                <View key={user.id} style={styles.tableRow}>
-                  {/* Name & ID */}
-                  <View style={{ flex: 2 }}>
-                    <Text style={styles.rowMainText}>{user.fullName}</Text>
-                    <Text style={styles.rowSubText}>{user.staffId} · {user.email}</Text>
-                  </View>
+                return (
+                  <View key={user.id} style={styles.tableRow}>
+                    {/* Name & ID */}
+                    <View style={{ flex: 2 }}>
+                      <Text style={styles.rowMainText}>{user.fullName}</Text>
+                      <Text style={styles.rowSubText}>{user.staffId} · {user.email}</Text>
+                    </View>
 
-                  {/* Role */}
-                  <View style={{ flex: 1.6 }}>
-                    <Badge
-                      label={
-                        user.role === 'PRINCIPAL'
-                          ? 'PRINCIPAL'
-                          : user.role === 'HOD'
-                          ? 'HOD'
-                          : user.isCC
-                          ? `CC · ${user.ccClassId || 'SEC'}`
-                          : 'FACULTY'
-                      }
-                      variant={
-                        user.role === 'PRINCIPAL'
-                          ? 'primary'
-                          : user.role === 'HOD'
-                          ? 'purple'
-                          : user.isCC
-                          ? 'success'
-                          : 'info'
-                      }
-                      size="sm"
-                    />
-                  </View>
-
-                  {/* Dept */}
-                  <View style={{ flex: 1.5 }}>
-                    <Text style={styles.rowBodyText}>
-                      {dept?.name || (user.departmentId ? user.departmentId.replace('dept-', '').toUpperCase() : 'General')}
-                    </Text>
-                  </View>
-
-                  {/* Assigned Classes */}
-                  <View style={{ flex: 1.2 }}>
-                    <Text style={styles.rowBodyText}>
-                      {user.ccClassId || (user.designation ? `${user.designation}` : '1 Class')}
-                    </Text>
-                  </View>
-
-                  {/* Status */}
-                  <View style={{ flex: 1 }}>
-                    <View
-                      style={
-                        user.membershipStatus === 'APPROVED'
-                          ? styles.statusGreenPill
-                          : user.membershipStatus === 'PENDING'
-                          ? styles.statusAmberPill
-                          : styles.statusRedPill
-                      }
-                    >
-                      <Text
-                        style={
-                          user.membershipStatus === 'APPROVED'
-                            ? styles.statusGreenText
-                            : user.membershipStatus === 'PENDING'
-                            ? styles.statusAmberText
-                            : styles.statusRedText
+                    {/* Role */}
+                    <View style={{ flex: 1.6 }}>
+                      <Badge
+                        label={
+                          user.role === 'PRINCIPAL'
+                            ? 'PRINCIPAL'
+                            : user.role === 'HOD'
+                            ? 'HOD'
+                            : user.isCC
+                            ? `CC · ${user.ccClassId || 'SEC'}`
+                            : 'FACULTY'
                         }
-                      >
-                        {user.membershipStatus}
+                        variant={
+                          user.role === 'PRINCIPAL'
+                            ? 'primary'
+                            : user.role === 'HOD'
+                            ? 'purple'
+                            : user.isCC
+                            ? 'success'
+                            : 'info'
+                        }
+                        size="sm"
+                      />
+                    </View>
+
+                    {/* Dept */}
+                    <View style={{ flex: 1.5 }}>
+                      <Text style={styles.rowBodyText}>
+                        {dept?.name || (user.departmentId ? user.departmentId.replace('dept-', '').toUpperCase() : 'General')}
                       </Text>
                     </View>
-                  </View>
 
-                  {/* Actions */}
-                  <View style={[styles.actionBtnRow, { flex: 1.5 }]}>
-                    {isPending ? (
-                      <>
-                        <TouchableOpacity
-                          style={styles.tableActionReject}
-                          onPress={() => handleReject(user.id)}
-                        >
-                          <Text style={styles.tableActionRejectText}>Reject</Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity
-                          style={styles.tableActionApprove}
-                          onPress={() => handleApprove(user.id)}
-                        >
-                          <Text style={styles.tableActionApproveText}>Approve</Text>
-                        </TouchableOpacity>
-                      </>
-                    ) : (
-                      <TouchableOpacity
-                        style={styles.switchSessionBtn}
-                        onPress={() => handleImpersonate(user.staffId)}
+                    {/* Assigned Classes */}
+                    <View style={{ flex: 1.2 }}>
+                      <Text style={styles.rowBodyText}>
+                        {user.ccClassId || (user.designation ? `${user.designation}` : '1 Class')}
+                      </Text>
+                    </View>
+
+                    {/* Status */}
+                    <View style={{ flex: 1 }}>
+                      <View
+                        style={
+                          user.membershipStatus === 'APPROVED'
+                            ? styles.statusGreenPill
+                            : user.membershipStatus === 'PENDING'
+                            ? styles.statusAmberPill
+                            : styles.statusRedPill
+                        }
                       >
-                        <Ionicons name="swap-horizontal" size={13} color="#16533D" />
-                        <Text style={styles.switchSessionBtnText}>Switch</Text>
-                      </TouchableOpacity>
-                    )}
+                        <Text
+                          style={
+                            user.membershipStatus === 'APPROVED'
+                              ? styles.statusGreenText
+                              : user.membershipStatus === 'PENDING'
+                              ? styles.statusAmberText
+                              : styles.statusRedText
+                          }
+                        >
+                          {user.membershipStatus}
+                        </Text>
+                      </View>
+                    </View>
+
+                    {/* Actions */}
+                    <View style={[styles.actionBtnRow, { flex: 1.5 }]}>
+                      {isPending ? (
+                        <>
+                          <TouchableOpacity
+                            style={styles.tableActionReject}
+                            onPress={() => handleReject(user.id)}
+                          >
+                            <Text style={styles.tableActionRejectText}>Reject</Text>
+                          </TouchableOpacity>
+                          <TouchableOpacity
+                            style={styles.tableActionApprove}
+                            onPress={() => handleApprove(user.id)}
+                          >
+                            <Text style={styles.tableActionApproveText}>Approve</Text>
+                          </TouchableOpacity>
+                        </>
+                      ) : (
+                        <TouchableOpacity
+                          style={styles.switchSessionBtn}
+                          onPress={() => handleImpersonate(user.staffId)}
+                        >
+                          <Ionicons name="swap-horizontal" size={13} color="#16533D" />
+                          <Text style={styles.switchSessionBtnText}>Switch</Text>
+                        </TouchableOpacity>
+                      )}
+                    </View>
                   </View>
-                </View>
-              );
-            })}
+                );
+              })
+            )}
           </View>
         )}
 
         {/* Pagination Footer */}
         <View style={styles.paginationFooter}>
           <Text style={styles.paginationText}>
-            Showing 1-{mainTab === 'STUDENTS' ? studentList.length : staffList.length} of{' '}
-            {mainTab === 'STUDENTS' ? studentList.length : staffList.length} records
+            {mainTab === 'STUDENTS'
+              ? studentList.length === 0
+                ? 'Showing 0 records'
+                : `Showing 1-${studentList.length} of ${studentList.length} records`
+              : staffList.length === 0
+              ? 'Showing 0 records'
+              : `Showing 1-${staffList.length} of ${staffList.length} records`}
           </Text>
           <View style={styles.pageButtons}>
             <TouchableOpacity style={styles.pageBtnActive}>
@@ -918,6 +867,24 @@ const styles = StyleSheet.create({
     marginTop: 10,
     fontSize: 13,
     color: '#78716C',
+  },
+  emptyTableBox: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 32,
+    paddingHorizontal: 16,
+  },
+  emptyTableTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#1C1917',
+    marginTop: 8,
+  },
+  emptyTableSub: {
+    fontSize: 12,
+    color: '#78716C',
+    marginTop: 2,
+    textAlign: 'center',
   },
   table: {
     overflow: 'hidden',
