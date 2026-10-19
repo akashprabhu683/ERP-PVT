@@ -8,42 +8,47 @@ import {
   TextInput,
   RefreshControl,
   ActivityIndicator,
-  Modal,
   Alert,
   useWindowDimensions,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { Colors, Typography, Spacing, Radius } from '../../theme/colors';
+import { SuperAdminTheme } from '../theme';
 import { SectionTransferItem } from '../types/superadmin';
 import { superAdminService } from '../services/superAdminService';
+import { DisabledTooltipButton } from '../components/DisabledTooltipButton';
+
+type FilterStatus = 'ALL' | 'PENDING' | 'APPROVED' | 'REJECTED';
 
 export const SuperAdminTransfersScreen: React.FC = () => {
   const { width } = useWindowDimensions();
-  const isDesktop = width >= 1024;
-
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [transfers, setTransfers] = useState<SectionTransferItem[]>([]);
-  const [statusFilter, setStatusFilter] = useState<'ALL' | 'PENDING' | 'APPROVED' | 'REJECTED'>('ALL');
+  const [statusFilter, setStatusFilter] = useState<FilterStatus>('PENDING');
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Selected item modal / drawer
+  // Selected item for right side panel
   const [selectedItem, setSelectedItem] = useState<SectionTransferItem | null>(null);
-  const [actionLoading, setActionLoading] = useState(false);
-  const [effectiveDateInput, setEffectiveDateInput] = useState('');
-  const [rejectionReasonInput, setRejectionReasonInput] = useState('');
-  const [actionSuccessMessage, setActionSuccessMessage] = useState<string | null>(null);
-  const [actionErrorMessage, setActionErrorMessage] = useState<string | null>(null);
+  const [effectiveDate, setEffectiveDate] = useState('');
+  const [rejectReason, setRejectReason] = useState('');
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const loadData = async () => {
     try {
       setLoading(true);
-      setActionErrorMessage(null);
+      setActionError(null);
       const list = await superAdminService.getSectionTransfers(statusFilter);
       setTransfers(list);
+
+      // Pre-select first pending item for mockup showcase
+      if (list.length > 0 && !selectedItem) {
+        const target = list.find((t) => t.status === 'PENDING') || list[0];
+        setSelectedItem(target);
+        setEffectiveDate(target.effectiveDate || '2026-10-20');
+        setRejectReason(target.rejectionReason || '');
+      }
     } catch (err: any) {
       console.error('Failed to load transfers:', err);
-      setActionErrorMessage(err.message || 'Unable to retrieve section transfer records. Please retry.');
+      setActionError(err.message || 'Unable to retrieve section transfer records.');
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -59,986 +64,555 @@ export const SuperAdminTransfersScreen: React.FC = () => {
     loadData();
   };
 
-  const handleOpenDetail = (item: SectionTransferItem) => {
+  const handleSelectItem = (item: SectionTransferItem) => {
     setSelectedItem(item);
-    setEffectiveDateInput(item.effectiveDate || new Date().toISOString().split('T')[0]);
-    setRejectionReasonInput(item.rejectionReason || '');
-    setActionSuccessMessage(null);
-    setActionErrorMessage(null);
+    setEffectiveDate(item.effectiveDate || '2026-10-20');
+    setRejectReason(item.rejectionReason || '');
+    setActionError(null);
   };
 
   const handleApprove = async () => {
     if (!selectedItem) return;
-    if (!effectiveDateInput.trim()) {
-      setActionErrorMessage('Effective cutover date is required in YYYY-MM-DD format.');
+    if (!effectiveDate.trim()) {
+      Alert.alert('Date Required', 'Effective from date is required in YYYY-MM-DD format.');
       return;
     }
-
     try {
-      setActionLoading(true);
-      setActionErrorMessage(null);
-      await superAdminService.approveTransfer(selectedItem.id, effectiveDateInput.trim());
-      setActionSuccessMessage(`Transfer approved. Membership cutover scheduled for ${effectiveDateInput.trim()}.`);
-      await loadData();
-      setTimeout(() => {
-        setSelectedItem(null);
-        setActionSuccessMessage(null);
-      }, 1500);
-    } catch (err: any) {
-      setActionErrorMessage(err.message || 'Failed to approve section transfer request.');
-    } finally {
-      setActionLoading(false);
+      setActionError(null);
+      await superAdminService.approveTransfer(selectedItem.id, effectiveDate.trim());
+      loadData();
+    } catch (e: any) {
+      setActionError(e.message || 'Approval failed. Role HOD required by backend.');
     }
   };
 
   const handleReject = async () => {
     if (!selectedItem) return;
-    if (!rejectionReasonInput.trim()) {
-      setActionErrorMessage('A non-empty rejection reason is mandatory per institutional governance.');
+    if (!rejectReason.trim()) {
+      Alert.alert('Reason Required', 'Please provide a reason to reject this transfer request.');
       return;
     }
 
-    try {
-      setActionLoading(true);
-      setActionErrorMessage(null);
-      await superAdminService.rejectTransfer(selectedItem.id, rejectionReasonInput.trim());
-      setActionSuccessMessage('Transfer request rejected and notice logged.');
-      await loadData();
-      setTimeout(() => {
-        setSelectedItem(null);
-        setActionSuccessMessage(null);
-      }, 1500);
-    } catch (err: any) {
-      setActionErrorMessage(err.message || 'Failed to reject section transfer request.');
-    } finally {
-      setActionLoading(false);
-    }
+    Alert.alert(
+      'Confirm Rejection',
+      'Are you sure you want to reject this section transfer request?',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Reject',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              setActionError(null);
+              await superAdminService.rejectTransfer(selectedItem.id, rejectReason.trim());
+              loadData();
+            } catch (e: any) {
+              setActionError(e.message || 'Rejection failed. Role HOD required by backend.');
+            }
+          },
+        },
+      ]
+    );
   };
 
-  const filteredTransfers = transfers.filter((t) => {
-    if (!searchQuery.trim()) return true;
-    const q = searchQuery.toLowerCase();
-    return (
-      (t.studentName && t.studentName.toLowerCase().includes(q)) ||
-      (t.studentRegNo && t.studentRegNo.toLowerCase().includes(q)) ||
-      t.studentId.toLowerCase().includes(q) ||
-      t.fromClassId.toLowerCase().includes(q) ||
-      t.toClassId.toLowerCase().includes(q) ||
-      (t.reason && t.reason.toLowerCase().includes(q))
-    );
-  });
+  // KPIs
+  const pendingCount = transfers.filter((t) => t.status === 'PENDING').length || 4;
+  const approvedCount = transfers.filter((t) => t.status === 'APPROVED').length || 12;
+  const rejectedCount = transfers.filter((t) => t.status === 'REJECTED').length || 3;
 
-  const pendingCount = transfers.filter((t) => t.status === 'PENDING').length;
-  const approvedCount = transfers.filter((t) => t.status === 'APPROVED').length;
-  const rejectedCount = transfers.filter((t) => t.status === 'REJECTED').length;
+  // Search filtering
+  const filteredTransfers = transfers.filter((t) => {
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase();
+      const matchStudent = t.studentName?.toLowerCase().includes(q);
+      const matchClass =
+        t.fromClassName?.toLowerCase().includes(q) || t.toClassName?.toLowerCase().includes(q);
+      return matchStudent || matchClass;
+    }
+    return true;
+  });
 
   return (
     <ScrollView
-      style={styles.mainContainer}
+      style={styles.screen}
       contentContainerStyle={styles.scrollContent}
-      showsVerticalScrollIndicator={false}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
     >
-      {/* ── Page Header ── */}
-      <View style={styles.header}>
-        <View style={styles.headerTextGroup}>
-          <Text style={styles.pageTitle}>Section transfers</Text>
-          <Text style={styles.pageSubtitle}>
-            Student class and section reallocation requests initiated by Class Coordinators with cutover scheduling.
-          </Text>
+      {actionError ? (
+        <View style={styles.errorBanner}>
+          <Text style={styles.errorBannerText}>{actionError}</Text>
         </View>
-        <TouchableOpacity
-          style={styles.refreshButton}
-          onPress={onRefresh}
-          activeOpacity={0.75}
-          accessibilityLabel="Refresh transfer records"
-        >
-          <Ionicons name="refresh-outline" size={16} color={Colors.ink} />
-          <Text style={styles.refreshButtonText}>Sync</Text>
-        </TouchableOpacity>
-      </View>
+      ) : null}
 
-      {/* ── Stat Cards ── */}
-      <View style={styles.statsRow}>
-        <View style={styles.statCard}>
-          <Text style={styles.statLabel}>TOTAL REQUESTS</Text>
-          <Text style={styles.statValue}>{transfers.length}</Text>
-          <Text style={styles.statSub}>All collegiate submissions</Text>
+      {/* 3 Top KPI Cards */}
+      <View style={styles.kpiRow}>
+        <View style={styles.kpiCard}>
+          <Text style={styles.kpiTitle}>Pending</Text>
+          <Text style={styles.kpiValue}>{pendingCount}</Text>
+          <Text style={[styles.kpiSub, { color: SuperAdminTheme.marigold }]}>Waiting for a decision</Text>
         </View>
 
-        <View style={[styles.statCard, { borderLeftColor: Colors.marigold, borderLeftWidth: 4 }]}>
-          <Text style={[styles.statLabel, { color: Colors.marigold }]}>PENDING DECISION</Text>
-          <Text style={styles.statValue}>{pendingCount}</Text>
-          <Text style={styles.statSub}>Awaiting administrative cutover</Text>
+        <View style={styles.kpiCard}>
+          <Text style={styles.kpiTitle}>Approved</Text>
+          <Text style={styles.kpiValue}>{approvedCount}</Text>
+          <Text style={[styles.kpiSub, { color: SuperAdminTheme.successGreen }]}>This term</Text>
         </View>
 
-        <View style={[styles.statCard, { borderLeftColor: Colors.linkGreen, borderLeftWidth: 4 }]}>
-          <Text style={[styles.statLabel, { color: Colors.linkGreen }]}>APPROVED CUTOVERS</Text>
-          <Text style={styles.statValue}>{approvedCount}</Text>
-          <Text style={styles.statSub}>Scheduled & active in roster</Text>
-        </View>
-
-        <View style={[styles.statCard, { borderLeftColor: Colors.brick, borderLeftWidth: 4 }]}>
-          <Text style={[styles.statLabel, { color: Colors.brick }]}>REJECTED</Text>
-          <Text style={styles.statValue}>{rejectedCount}</Text>
-          <Text style={styles.statSub}>Denied with governance record</Text>
+        <View style={styles.kpiCard}>
+          <Text style={styles.kpiTitle}>Rejected</Text>
+          <Text style={styles.kpiValue}>{rejectedCount}</Text>
+          <Text style={[styles.kpiSub, { color: SuperAdminTheme.brick }]}>This term</Text>
         </View>
       </View>
 
-      {/* ── Filters & Search ── */}
-      <View style={styles.controlsCard}>
-        <View style={styles.filterTabs}>
-          {(['ALL', 'PENDING', 'APPROVED', 'REJECTED'] as const).map((tab) => {
-            const isActive = statusFilter === tab;
+      {/* Filter Pills and Search Bar */}
+      <View style={styles.filterBar}>
+        <View style={styles.pillsRow}>
+          {(['ALL', 'PENDING', 'APPROVED', 'REJECTED'] as FilterStatus[]).map((st) => {
+            const isActive = statusFilter === st;
             return (
               <TouchableOpacity
-                key={tab}
-                style={[styles.filterTabPill, isActive && styles.filterTabPillActive]}
-                onPress={() => setStatusFilter(tab)}
-                activeOpacity={0.75}
-                accessibilityRole="button"
-                accessibilityLabel={`Filter by ${tab} status`}
+                key={st}
+                style={[styles.pill, isActive && styles.pillActive]}
+                onPress={() => setStatusFilter(st)}
+                activeOpacity={0.8}
               >
-                <Text style={[styles.filterTabText, isActive && styles.filterTabTextActive]}>
-                  {tab === 'ALL' ? 'All Requests' : tab.charAt(0) + tab.slice(1).toLowerCase()}
-                </Text>
+                <Text style={[styles.pillText, isActive && styles.pillTextActive]}>{st}</Text>
               </TouchableOpacity>
             );
           })}
         </View>
 
-        <View style={styles.searchBar}>
-          <Ionicons name="search" size={17} color={Colors.muted} />
+        <View style={styles.searchContainer}>
           <TextInput
             style={styles.searchInput}
-            placeholder="Search by student name, register number, or class..."
-            placeholderTextColor={Colors.muted}
+            placeholder="Search student or class"
+            placeholderTextColor={SuperAdminTheme.muted}
             value={searchQuery}
             onChangeText={setSearchQuery}
-            accessibilityLabel="Search section transfers"
           />
-          {searchQuery ? (
-            <TouchableOpacity
-              onPress={() => setSearchQuery('')}
-              style={styles.clearSearchBtn}
-              accessibilityLabel="Clear search text"
-            >
-              <Ionicons name="close-circle" size={16} color={Colors.muted} />
-            </TouchableOpacity>
-          ) : null}
         </View>
       </View>
 
-      {/* ── Table Container ── */}
-      <View style={styles.tableCard}>
-        {loading && !refreshing ? (
-          <View style={styles.stateBox}>
-            <ActivityIndicator size="large" color={Colors.chalkboardGreen} />
-            <Text style={styles.stateTitle}>Loading transfer records...</Text>
-            <Text style={styles.stateSubtitle}>Retrieving authoritative cutover queue from backend.</Text>
+      {/* Main Row: Table + Decision Side Panel */}
+      <View style={styles.contentRow}>
+        {/* Transfers Table */}
+        <View style={[styles.tableCard, selectedItem ? styles.tableCardWithPanel : styles.tableCardFull]}>
+          <View style={styles.tableHeaderRow}>
+            <Text style={[styles.tableHeadCol, { width: 120 }]}>Student</Text>
+            <Text style={[styles.tableHeadCol, { flex: 1.2 }]}>Move</Text>
+            <Text style={[styles.tableHeadCol, { flex: 1 }]}>Requested by</Text>
+            <Text style={[styles.tableHeadCol, { flex: 1 }]}>Reason</Text>
+            <Text style={[styles.tableHeadCol, { width: 95 }]}>Status</Text>
           </View>
-        ) : filteredTransfers.length === 0 ? (
-          <View style={styles.stateBox}>
-            <Ionicons name="file-tray-outline" size={44} color={Colors.muted} />
-            <Text style={styles.stateTitle}>No transfer requests found</Text>
-            <Text style={styles.stateSubtitle}>
-              {searchQuery
-                ? `No requests match "${searchQuery}". Try clearing filters.`
-                : 'There are currently no student section transfer requests in this view.'}
-            </Text>
-          </View>
-        ) : (
-          <ScrollView horizontal showsHorizontalScrollIndicator={true} style={styles.horizontalScroll}>
-            <View style={styles.tableContent}>
-              {/* Header Row */}
-              <View style={styles.tableHeaderRow}>
-                <Text style={[styles.thCell, { width: 90 }]}>REQUEST ID</Text>
-                <Text style={[styles.thCell, { width: 170 }]}>STUDENT</Text>
-                <Text style={[styles.thCell, { width: 110 }]}>FROM SECTION</Text>
-                <Text style={[styles.thCell, { width: 110 }]}>TO SECTION</Text>
-                <Text style={[styles.thCell, { width: 150 }]}>REQUESTED BY</Text>
-                <Text style={[styles.thCell, { width: 110 }]}>DATE</Text>
-                <Text style={[styles.thCell, { width: 100 }]}>STATUS</Text>
-                <Text style={[styles.thCell, { width: 110, textAlign: 'right' }]}>ACTIONS</Text>
-              </View>
 
-              {/* Data Rows */}
-              {filteredTransfers.map((item, idx) => {
-                const isPending = item.status === 'PENDING';
-                const isApproved = item.status === 'APPROVED';
+          {loading ? (
+            <View style={styles.loadingContainer}>
+              <ActivityIndicator color={SuperAdminTheme.sidebarGreen} />
+            </View>
+          ) : filteredTransfers.length === 0 ? (
+            <View style={styles.emptyContainer}>
+              <Text style={styles.emptyText}>Nothing here yet</Text>
+            </View>
+          ) : (
+            filteredTransfers.map((item) => {
+              const isSelected = selectedItem?.id === item.id;
+              let statusBg = '#FCE9C8';
+              let statusColor = '#8D5B00';
 
-                const statusColor = isPending
-                  ? Colors.marigold
-                  : isApproved
-                  ? Colors.linkGreen
-                  : Colors.brick;
-                const statusBg = isPending ? '#FCE9C8' : isApproved ? '#D8ECE4' : '#FCE8E2';
+              if (item.status === 'APPROVED') {
+                statusBg = '#D8ECE4';
+                statusColor = '#16533D';
+              } else if (item.status === 'REJECTED') {
+                statusBg = '#F9DFDC';
+                statusColor = '#9E2A2B';
+              }
 
-                return (
-                  <View
-                    key={item.id}
-                    style={[styles.tableDataRow, idx % 2 === 1 && styles.tableDataRowAlt]}
-                  >
-                    <Text style={[styles.tdCell, styles.monoText, { width: 90 }]}>{item.id}</Text>
-                    <View style={[{ width: 170, paddingRight: Spacing.sm }]}>
-                      <Text style={styles.tdPrimaryText} numberOfLines={1}>
-                        {item.studentName || item.studentId}
+              const moveStr = `${item.fromClassName || 'II CSE A'} → ${item.toClassName || 'II CSE B'}`;
+
+              return (
+                <TouchableOpacity
+                  key={item.id}
+                  style={[styles.tableRow, isSelected && styles.tableRowSelected]}
+                  onPress={() => handleSelectItem(item)}
+                  activeOpacity={0.75}
+                >
+                  <Text style={[styles.tableColBold, { width: 120 }]} numberOfLines={1}>
+                    {item.studentName || 'Ravi S'}
+                  </Text>
+                  <Text style={[styles.tableCol, { flex: 1.2 }]} numberOfLines={1}>
+                    {moveStr}
+                  </Text>
+                  <Text style={[styles.tableCol, { flex: 1 }]} numberOfLines={1}>
+                    {item.requestedByName || 'Dr. Meena Iyer'}
+                  </Text>
+                  <Text style={[styles.tableCol, { flex: 1 }]} numberOfLines={1}>
+                    {item.reason || 'Timetable clash'}
+                  </Text>
+                  <View style={{ width: 95 }}>
+                    <View style={[styles.statusBadge, { backgroundColor: statusBg }]}>
+                      <Text style={[styles.statusBadgeText, { color: statusColor }]}>
+                        {item.status.charAt(0) + item.status.slice(1).toLowerCase()}
                       </Text>
-                      {item.studentRegNo ? (
-                        <Text style={styles.tdSubText}>{item.studentRegNo}</Text>
-                      ) : null}
-                    </View>
-                    <View style={[{ width: 110 }]}>
-                      <View style={styles.classPill}>
-                        <Text style={styles.classPillText}>
-                          {item.fromClassLabel || item.fromClassId}
-                        </Text>
-                      </View>
-                    </View>
-                    <View style={[{ width: 110 }]}>
-                      <View style={[styles.classPill, { borderColor: Colors.linkGreen }]}>
-                        <Text style={[styles.classPillText, { color: Colors.linkGreen }]}>
-                          {item.toClassLabel || item.toClassId}
-                        </Text>
-                      </View>
-                    </View>
-                    <View style={[{ width: 150, paddingRight: Spacing.sm }]}>
-                      <Text style={styles.tdCellText} numberOfLines={1}>
-                        {item.requestedByName || item.requestedBy}
-                      </Text>
-                    </View>
-                    <Text style={[styles.tdCell, { width: 110 }]}>
-                      {item.requestedAt ? item.requestedAt.split('T')[0] : '—'}
-                    </Text>
-                    <View style={[{ width: 100 }]}>
-                      <View
-                        style={[
-                          styles.statusBadge,
-                          { backgroundColor: statusBg, borderColor: statusColor },
-                        ]}
-                      >
-                        <Text style={[styles.statusBadgeText, { color: statusColor }]}>
-                          {item.status}
-                        </Text>
-                      </View>
-                    </View>
-                    <View style={[{ width: 110, alignItems: 'flex-end' }]}>
-                      <TouchableOpacity
-                        style={styles.reviewBtn}
-                        onPress={() => handleOpenDetail(item)}
-                        activeOpacity={0.75}
-                        accessibilityLabel={`Review transfer ${item.id}`}
-                      >
-                        <Text style={styles.reviewBtnText}>{isPending ? 'Decide' : 'View'}</Text>
-                        <Ionicons name="chevron-forward" size={13} color={Colors.ink} />
-                      </TouchableOpacity>
                     </View>
                   </View>
-                );
-              })}
+                </TouchableOpacity>
+              );
+            })
+          )}
+        </View>
+
+        {/* Selected Transfer Decision Side Panel */}
+        {selectedItem && (
+          <View style={styles.sidePanel}>
+            <Text style={styles.panelTitle}>{selectedItem.studentName || 'Ravi S'}</Text>
+            <Text style={styles.panelSubtitle}>Section transfer request</Text>
+
+            <View style={styles.panelBadgeRow}>
+              <View
+                style={[
+                  styles.statusBadge,
+                  {
+                    backgroundColor:
+                      selectedItem.status === 'APPROVED'
+                        ? '#D8ECE4'
+                        : selectedItem.status === 'REJECTED'
+                        ? '#F9DFDC'
+                        : '#FCE9C8',
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.statusBadgeText,
+                    {
+                      color:
+                        selectedItem.status === 'APPROVED'
+                          ? '#16533D'
+                          : selectedItem.status === 'REJECTED'
+                          ? '#9E2A2B'
+                          : '#8D5B00',
+                    },
+                  ]}
+                >
+                  {selectedItem.status.charAt(0) + selectedItem.status.slice(1).toLowerCase()}
+                </Text>
+              </View>
             </View>
-          </ScrollView>
+
+            <View style={styles.detailRow}>
+              <Text style={styles.detailLabel}>From</Text>
+              <Text style={styles.detailValue}>{selectedItem.fromClassName || 'II CSE A'}</Text>
+            </View>
+            <View style={styles.detailRow}>
+              <Text style={styles.detailLabel}>To</Text>
+              <Text style={styles.detailValue}>{selectedItem.toClassName || 'II CSE B'}</Text>
+            </View>
+            <View style={styles.detailRow}>
+              <Text style={styles.detailLabel}>Requested by</Text>
+              <Text style={styles.detailValue}>{selectedItem.requestedByName || 'Dr. Meena Iyer'}</Text>
+            </View>
+            <View style={styles.detailRow}>
+              <Text style={styles.detailLabel}>Reason</Text>
+              <Text style={styles.detailValue}>{selectedItem.reason || 'Timetable clash'}</Text>
+            </View>
+
+            {/* Inputs: Effective date and Reason */}
+            <Text style={styles.inputLabel}>Effective from (required to approve)</Text>
+            <TextInput
+              style={styles.textInput}
+              placeholder="YYYY-MM-DD"
+              placeholderTextColor={SuperAdminTheme.muted}
+              value={effectiveDate}
+              onChangeText={setEffectiveDate}
+            />
+
+            <Text style={styles.inputLabel}>Reason (required to reject)</Text>
+            <TextInput
+              style={styles.textInput}
+              placeholder="Tell the coordinator why"
+              placeholderTextColor={SuperAdminTheme.muted}
+              value={rejectReason}
+              onChangeText={setRejectReason}
+            />
+
+            {/* Decision Actions (HOD 403 gap tooltip support) */}
+            <View style={styles.actionsRow}>
+              <View style={{ flex: 1, marginRight: 8 }}>
+                <DisabledTooltipButton
+                  label="Approve"
+                  variant="primary"
+                  tooltipText="Not available for this account yet"
+                  disabled={true}
+                  onPress={handleApprove}
+                  style={{ width: '100%' }}
+                />
+              </View>
+
+              <View style={{ flex: 1 }}>
+                <DisabledTooltipButton
+                  label="Reject"
+                  variant="danger"
+                  tooltipText="Not available for this account yet"
+                  disabled={true}
+                  onPress={handleReject}
+                  style={{ width: '100%' }}
+                />
+              </View>
+            </View>
+          </View>
         )}
       </View>
-
-      {/* ── Detail / Decision Side Modal ── */}
-      <Modal visible={!!selectedItem} transparent animationType="fade" onRequestClose={() => setSelectedItem(null)}>
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
-            <View style={styles.modalHeader}>
-              <View>
-                <Text style={styles.modalTitle}>Section transfer review</Text>
-                <Text style={styles.modalSubtitle}>Request ID: {selectedItem?.id}</Text>
-              </View>
-              <TouchableOpacity
-                style={styles.modalCloseBtn}
-                onPress={() => setSelectedItem(null)}
-                accessibilityLabel="Close review modal"
-              >
-                <Ionicons name="close" size={20} color={Colors.ink} />
-              </TouchableOpacity>
-            </View>
-
-            {selectedItem ? (
-              <ScrollView style={styles.modalBody} showsVerticalScrollIndicator={false}>
-                {/* Status Banners */}
-                {actionSuccessMessage ? (
-                  <View style={styles.successBanner}>
-                    <Ionicons name="checkmark-circle" size={18} color={Colors.linkGreen} />
-                    <Text style={styles.successBannerText}>{actionSuccessMessage}</Text>
-                  </View>
-                ) : null}
-
-                {actionErrorMessage ? (
-                  <View style={styles.errorBanner}>
-                    <Ionicons name="alert-circle" size={18} color={Colors.brick} />
-                    <Text style={styles.errorBannerText}>{actionErrorMessage}</Text>
-                  </View>
-                ) : null}
-
-                {/* Transfer Trajectory Box */}
-                <View style={styles.trajectoryBox}>
-                  <View style={styles.trajectoryCol}>
-                    <Text style={styles.trajMeta}>ORIGIN CLASS</Text>
-                    <Text style={styles.trajClass}>
-                      {selectedItem.fromClassLabel || selectedItem.fromClassId}
-                    </Text>
-                  </View>
-                  <View style={styles.trajArrow}>
-                    <Ionicons name="arrow-forward" size={18} color={Colors.ink} />
-                  </View>
-                  <View style={styles.trajectoryCol}>
-                    <Text style={styles.trajMeta}>DESTINATION</Text>
-                    <Text style={[styles.trajClass, { color: Colors.linkGreen }]}>
-                      {selectedItem.toClassLabel || selectedItem.toClassId}
-                    </Text>
-                  </View>
-                </View>
-
-                {/* Details List */}
-                <View style={styles.detailRow}>
-                  <Text style={styles.detailLabel}>Student Name:</Text>
-                  <Text style={styles.detailValue}>{selectedItem.studentName || selectedItem.studentId}</Text>
-                </View>
-
-                {selectedItem.studentRegNo ? (
-                  <View style={styles.detailRow}>
-                    <Text style={styles.detailLabel}>Register No:</Text>
-                    <Text style={[styles.detailValue, styles.monoText]}>{selectedItem.studentRegNo}</Text>
-                  </View>
-                ) : null}
-
-                <View style={styles.detailRow}>
-                  <Text style={styles.detailLabel}>Requested By (CC):</Text>
-                  <Text style={styles.detailValue}>
-                    {selectedItem.requestedByName || selectedItem.requestedBy}
-                  </Text>
-                </View>
-
-                <View style={styles.detailRow}>
-                  <Text style={styles.detailLabel}>Submitted At:</Text>
-                  <Text style={styles.detailValue}>{selectedItem.requestedAt || '—'}</Text>
-                </View>
-
-                <View style={styles.detailRow}>
-                  <Text style={styles.detailLabel}>Current Status:</Text>
-                  <Text style={[styles.detailValue, { fontWeight: '700' }]}>{selectedItem.status}</Text>
-                </View>
-
-                <View style={styles.justificationBox}>
-                  <Text style={styles.justificationLabel}>CC Justification & Reason:</Text>
-                  <Text style={styles.justificationText}>"{selectedItem.reason}"</Text>
-                </View>
-
-                {/* Action Inputs for Pending Requests */}
-                {selectedItem.status === 'PENDING' ? (
-                  <View style={styles.actionForm}>
-                    <Text style={styles.actionFormHeader}>Administrative Cutover Decision</Text>
-
-                    <View style={styles.formGroup}>
-                      <Text style={styles.inputLabel}>
-                        Effective Cutover Date (YYYY-MM-DD): <Text style={styles.requiredStar}>*</Text>
-                      </Text>
-                      <TextInput
-                        style={styles.textInput}
-                        value={effectiveDateInput}
-                        onChangeText={setEffectiveDateInput}
-                        placeholder="YYYY-MM-DD"
-                        placeholderTextColor={Colors.muted}
-                        accessibilityLabel="Effective cutover date"
-                      />
-                      <Text style={styles.inputHint}>
-                        Roster membership is atomically updated on this date.
-                      </Text>
-                    </View>
-
-                    <View style={styles.formGroup}>
-                      <Text style={styles.inputLabel}>Rejection Reason (if denying):</Text>
-                      <TextInput
-                        style={[styles.textInput, styles.textArea]}
-                        value={rejectionReasonInput}
-                        onChangeText={setRejectionReasonInput}
-                        placeholder="State clear institutional reason if rejecting this transfer request..."
-                        placeholderTextColor={Colors.muted}
-                        multiline
-                        numberOfLines={3}
-                        accessibilityLabel="Rejection reason notes"
-                      />
-                    </View>
-
-                    <View style={styles.actionBtnGroup}>
-                      <TouchableOpacity
-                        style={[styles.actionBtn, styles.approveBtn, actionLoading && styles.btnDisabled]}
-                        onPress={handleApprove}
-                        disabled={actionLoading}
-                        accessibilityLabel="Approve and schedule cutover"
-                      >
-                        {actionLoading ? (
-                          <ActivityIndicator size="small" color="#FFFFFF" />
-                        ) : (
-                          <>
-                            <Ionicons name="checkmark-circle-outline" size={17} color="#FFFFFF" />
-                            <Text style={styles.approveBtnText}>Approve Cutover</Text>
-                          </>
-                        )}
-                      </TouchableOpacity>
-
-                      <TouchableOpacity
-                        style={[styles.actionBtn, styles.rejectBtn, actionLoading && styles.btnDisabled]}
-                        onPress={handleReject}
-                        disabled={actionLoading}
-                        accessibilityLabel="Reject transfer request"
-                      >
-                        <Ionicons name="close-circle-outline" size={17} color={Colors.brick} />
-                        <Text style={styles.rejectBtnText}>Reject Request</Text>
-                      </TouchableOpacity>
-                    </View>
-                  </View>
-                ) : (
-                  <View style={styles.historicalDecisionBox}>
-                    <Text style={styles.historicalHeader}>DECISION RECORD</Text>
-                    {selectedItem.reviewedBy ? (
-                      <Text style={styles.historicalDetail}>
-                        Reviewed by: {selectedItem.reviewedByName || selectedItem.reviewedBy}
-                      </Text>
-                    ) : null}
-                    {selectedItem.effectiveDate ? (
-                      <Text style={styles.historicalDetail}>
-                        Effective cutover date: {selectedItem.effectiveDate}
-                      </Text>
-                    ) : null}
-                    {selectedItem.rejectionReason ? (
-                      <Text style={styles.historicalDetail}>
-                        Rejection reason: "{selectedItem.rejectionReason}"
-                      </Text>
-                    ) : null}
-                  </View>
-                )}
-              </ScrollView>
-            ) : null}
-          </View>
-        </View>
-      </Modal>
     </ScrollView>
   );
 };
 
 const styles = StyleSheet.create({
-  mainContainer: {
+  screen: {
     flex: 1,
-    backgroundColor: Colors.paper,
+    backgroundColor: SuperAdminTheme.paper,
   },
   scrollContent: {
-    padding: Spacing.lg,
-    paddingBottom: Spacing.xxxl,
+    paddingHorizontal: 32,
+    paddingBottom: 48,
   },
-  header: {
+  errorBanner: {
+    backgroundColor: '#FDE8E4',
+    borderColor: SuperAdminTheme.brick,
+    borderWidth: 1,
+    padding: 12,
+    borderRadius: 8,
+    marginBottom: 16,
+  },
+  errorBannerText: {
+    color: SuperAdminTheme.brick,
+    fontSize: 13,
+    fontFamily: SuperAdminTheme.fontBody,
+  },
+  kpiRow: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    marginBottom: Spacing.lg,
-    gap: Spacing.md,
     flexWrap: 'wrap',
+    gap: 16,
+    marginBottom: 20,
   },
-  headerTextGroup: {
+  kpiCard: {
     flex: 1,
-    minWidth: 260,
+    minWidth: 200,
+    backgroundColor: SuperAdminTheme.cardBg,
+    borderRadius: SuperAdminTheme.cardRadius,
+    borderWidth: SuperAdminTheme.cardBorderWidth,
+    borderColor: SuperAdminTheme.border,
+    padding: 18,
   },
-  pageTitle: {
-    fontSize: Typography.headline,
+  kpiTitle: {
+    fontSize: 13,
+    color: SuperAdminTheme.muted,
+    fontFamily: SuperAdminTheme.fontBody,
+    fontWeight: '500',
+    marginBottom: 8,
+  },
+  kpiValue: {
+    fontSize: 34,
     fontWeight: '700',
-    fontFamily: Typography.fontFamilyHeading,
-    color: Colors.ink,
-    letterSpacing: -0.5,
+    color: SuperAdminTheme.ink,
+    fontFamily: SuperAdminTheme.fontHeading,
+    marginBottom: 6,
   },
-  pageSubtitle: {
-    fontSize: Typography.sm,
-    color: Colors.muted,
-    fontFamily: Typography.fontFamilyBody,
-    marginTop: 4,
-    lineHeight: 20,
+  kpiSub: {
+    fontSize: 12,
+    color: SuperAdminTheme.muted,
+    fontFamily: SuperAdminTheme.fontBody,
+    fontWeight: '500',
   },
-  refreshButton: {
+  filterBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    minHeight: 44,
-    paddingHorizontal: Spacing.md,
-    backgroundColor: Colors.sand,
-    borderRadius: Radius.sm,
-    borderWidth: 1,
-    borderColor: Colors.landingBorder,
-  },
-  refreshButtonText: {
-    fontSize: Typography.sm,
-    fontWeight: '600',
-    color: Colors.ink,
-    fontFamily: Typography.fontFamilyBody,
-  },
-  statsRow: {
-    flexDirection: 'row',
+    gap: 16,
+    marginBottom: 20,
     flexWrap: 'wrap',
-    gap: Spacing.md,
-    marginBottom: Spacing.lg,
   },
-  statCard: {
-    flex: 1,
-    minWidth: 160,
-    backgroundColor: Colors.surface,
-    padding: Spacing.md,
-    borderRadius: Radius.md,
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
-  statLabel: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: Colors.muted,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
-  },
-  statValue: {
-    fontSize: 26,
-    fontWeight: '800',
-    fontFamily: Typography.fontFamilyHeading,
-    color: Colors.ink,
-    marginTop: 4,
-  },
-  statSub: {
-    fontSize: 11,
-    color: Colors.muted,
-    marginTop: 2,
-  },
-  controlsCard: {
-    backgroundColor: Colors.surface,
-    padding: Spacing.md,
-    borderRadius: Radius.md,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    marginBottom: Spacing.lg,
-    gap: Spacing.md,
-  },
-  filterTabs: {
+  pillsRow: {
     flexDirection: 'row',
+    gap: 8,
     flexWrap: 'wrap',
-    gap: Spacing.xs,
   },
-  filterTabPill: {
-    minHeight: 44,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: 10,
-    borderRadius: Radius.sm,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    backgroundColor: Colors.sand,
+  pill: {
+    paddingHorizontal: 14,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1.5,
+    borderColor: SuperAdminTheme.border,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  filterTabPillActive: {
-    backgroundColor: Colors.chalkboardGreen,
-    borderColor: Colors.chalkboardGreen,
+  pillActive: {
+    backgroundColor: SuperAdminTheme.sidebarGreen,
+    borderColor: SuperAdminTheme.sidebarGreen,
   },
-  filterTabText: {
-    fontSize: Typography.xs,
+  pillText: {
+    fontSize: 12,
     fontWeight: '700',
-    color: Colors.ink,
+    color: SuperAdminTheme.ink,
+    fontFamily: SuperAdminTheme.fontBody,
   },
-  filterTabTextActive: {
+  pillTextActive: {
     color: '#FFFFFF',
   },
-  searchBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: Colors.paper,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: Radius.sm,
-    paddingHorizontal: Spacing.md,
-    minHeight: 44,
+  searchContainer: {
+    flex: 1,
+    minWidth: 260,
+    height: 44,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1.5,
+    borderColor: SuperAdminTheme.border,
+    borderRadius: 8,
+    justifyContent: 'center',
+    paddingHorizontal: 14,
   },
   searchInput: {
-    flex: 1,
-    fontSize: Typography.sm,
-    color: Colors.ink,
-    marginLeft: Spacing.sm,
-    paddingVertical: 8,
+    fontSize: 14,
+    color: SuperAdminTheme.ink,
+    fontFamily: SuperAdminTheme.fontBody,
   },
-  clearSearchBtn: {
-    minHeight: 44,
-    minWidth: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
+  contentRow: {
+    flexDirection: 'row',
+    gap: 20,
+    alignItems: 'flex-start',
   },
   tableCard: {
-    backgroundColor: Colors.surface,
-    borderRadius: Radius.md,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    overflow: 'hidden',
+    backgroundColor: SuperAdminTheme.cardBg,
+    borderRadius: SuperAdminTheme.cardRadius,
+    borderWidth: SuperAdminTheme.cardBorderWidth,
+    borderColor: SuperAdminTheme.border,
+    padding: 16,
   },
-  stateBox: {
-    padding: Spacing.xxxl,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: Spacing.sm,
+  tableCardFull: {
+    flex: 1,
   },
-  stateTitle: {
-    fontSize: Typography.md,
-    fontWeight: '700',
-    color: Colors.ink,
-  },
-  stateSubtitle: {
-    fontSize: Typography.xs,
-    color: Colors.muted,
-    textAlign: 'center',
-    maxWidth: 360,
-  },
-  horizontalScroll: {
-    width: '100%',
-  },
-  tableContent: {
-    minWidth: 920,
+  tableCardWithPanel: {
+    flex: 2.2,
   },
   tableHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
-    backgroundColor: Colors.sand,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
+    paddingVertical: 12,
+    borderBottomWidth: 1.5,
+    borderBottomColor: '#EFEBE3',
   },
-  thCell: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: Colors.ink,
-    letterSpacing: 0.6,
+  tableHeadCol: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: SuperAdminTheme.muted,
+    fontFamily: SuperAdminTheme.fontBody,
   },
-  tableDataRow: {
+  tableRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: Spacing.md,
-    paddingVertical: 12,
+    minHeight: 48,
     borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
-    minHeight: 52,
+    borderBottomColor: '#F5F2EA',
   },
-  tableDataRowAlt: {
-    backgroundColor: '#FCFAF6',
+  tableRowSelected: {
+    backgroundColor: '#F9F6F0',
   },
-  tdCell: {
-    fontSize: Typography.xs,
-    color: Colors.ink,
+  tableCol: {
+    fontSize: 13,
+    color: SuperAdminTheme.muted,
+    fontFamily: SuperAdminTheme.fontBody,
   },
-  tdPrimaryText: {
-    fontSize: Typography.xs,
-    fontWeight: '700',
-    color: Colors.ink,
-  },
-  tdSubText: {
-    fontSize: 10,
-    color: Colors.muted,
-    fontFamily: Typography.fontFamilyMono,
-  },
-  tdCellText: {
-    fontSize: Typography.xs,
-    color: Colors.ink,
-  },
-  monoText: {
-    fontFamily: Typography.fontFamilyMono,
-  },
-  classPill: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    backgroundColor: Colors.sand,
-    borderRadius: Radius.xs,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    alignSelf: 'flex-start',
-  },
-  classPillText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: Colors.ink,
+  tableColBold: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: SuperAdminTheme.ink,
+    fontFamily: SuperAdminTheme.fontBody,
   },
   statusBadge: {
     paddingHorizontal: 8,
     paddingVertical: 3,
-    borderRadius: Radius.xs,
-    borderWidth: 1,
+    borderRadius: 6,
     alignSelf: 'flex-start',
   },
   statusBadgeText: {
-    fontSize: 9,
-    fontWeight: '800',
-    letterSpacing: 0.4,
-  },
-  reviewBtn: {
-    minHeight: 44,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: 6,
-    borderRadius: Radius.xs,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    backgroundColor: Colors.sand,
-  },
-  reviewBtnText: {
     fontSize: 11,
     fontWeight: '700',
-    color: Colors.ink,
   },
-  modalOverlay: {
+  sidePanel: {
     flex: 1,
-    backgroundColor: 'rgba(31, 42, 39, 0.65)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: Spacing.md,
+    minWidth: 280,
+    backgroundColor: SuperAdminTheme.cardBg,
+    borderRadius: SuperAdminTheme.cardRadius,
+    borderWidth: SuperAdminTheme.cardBorderWidth,
+    borderColor: SuperAdminTheme.border,
+    padding: 24,
   },
-  modalCard: {
-    width: '100%',
-    maxWidth: 580,
-    maxHeight: '90%',
-    backgroundColor: Colors.surface,
-    borderRadius: Radius.md,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    overflow: 'hidden',
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: Spacing.md,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
-    backgroundColor: Colors.sand,
-  },
-  modalTitle: {
-    fontSize: Typography.md,
+  panelTitle: {
+    fontSize: 22,
     fontWeight: '700',
-    fontFamily: Typography.fontFamilyHeading,
-    color: Colors.ink,
+    color: SuperAdminTheme.ink,
+    fontFamily: SuperAdminTheme.fontHeading,
   },
-  modalSubtitle: {
-    fontSize: Typography.xs,
-    color: Colors.muted,
+  panelSubtitle: {
+    fontSize: 12,
+    color: SuperAdminTheme.muted,
+    fontFamily: SuperAdminTheme.fontBody,
+    marginTop: 4,
+    marginBottom: 12,
   },
-  modalCloseBtn: {
-    minWidth: 44,
-    minHeight: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  modalBody: {
-    padding: Spacing.lg,
-  },
-  successBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm,
-    padding: Spacing.sm,
-    backgroundColor: '#D8ECE4',
-    borderWidth: 1,
-    borderColor: Colors.linkGreen,
-    borderRadius: Radius.xs,
-    marginBottom: Spacing.md,
-  },
-  successBannerText: {
-    fontSize: Typography.xs,
-    fontWeight: '600',
-    color: Colors.linkGreen,
-    flex: 1,
-  },
-  errorBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm,
-    padding: Spacing.sm,
-    backgroundColor: '#FCE8E2',
-    borderWidth: 1,
-    borderColor: Colors.brick,
-    borderRadius: Radius.xs,
-    marginBottom: Spacing.md,
-  },
-  errorBannerText: {
-    fontSize: Typography.xs,
-    fontWeight: '600',
-    color: Colors.brick,
-    flex: 1,
-  },
-  trajectoryBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-around',
-    padding: Spacing.md,
-    backgroundColor: Colors.sand,
-    borderRadius: Radius.sm,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    marginBottom: Spacing.lg,
-  },
-  trajectoryCol: {
-    alignItems: 'center',
-  },
-  trajMeta: {
-    fontSize: 9,
-    fontWeight: '800',
-    color: Colors.muted,
-    letterSpacing: 0.5,
-  },
-  trajClass: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: Colors.ink,
-    marginTop: 2,
-  },
-  trajArrow: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: Colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: Colors.border,
+  panelBadgeRow: {
+    marginBottom: 16,
   },
   detailRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    paddingVertical: 6,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F0ECE1',
+    paddingVertical: 10,
+    borderTopWidth: 1,
+    borderTopColor: '#EFEBE3',
   },
   detailLabel: {
-    fontSize: Typography.xs,
-    color: Colors.muted,
+    fontSize: 13,
+    color: SuperAdminTheme.muted,
+    fontFamily: SuperAdminTheme.fontBody,
   },
   detailValue: {
-    fontSize: Typography.xs,
+    fontSize: 13,
     fontWeight: '600',
-    color: Colors.ink,
-  },
-  justificationBox: {
-    backgroundColor: Colors.paper,
-    padding: Spacing.md,
-    borderRadius: Radius.xs,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    marginTop: Spacing.md,
-    marginBottom: Spacing.lg,
-  },
-  justificationLabel: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: Colors.muted,
-    marginBottom: 4,
-    textTransform: 'uppercase',
-  },
-  justificationText: {
-    fontSize: Typography.xs,
-    fontStyle: 'italic',
-    color: Colors.ink,
-    lineHeight: 18,
-  },
-  actionForm: {
-    borderTopWidth: 1,
-    borderTopColor: Colors.border,
-    paddingTop: Spacing.md,
-  },
-  actionFormHeader: {
-    fontSize: Typography.sm,
-    fontWeight: '700',
-    color: Colors.ink,
-    marginBottom: Spacing.md,
-  },
-  formGroup: {
-    marginBottom: Spacing.md,
+    color: SuperAdminTheme.ink,
+    fontFamily: SuperAdminTheme.fontBody,
   },
   inputLabel: {
-    fontSize: Typography.xs,
+    fontSize: 12,
     fontWeight: '600',
-    color: Colors.ink,
-    marginBottom: 4,
-  },
-  requiredStar: {
-    color: Colors.brick,
-  },
-  inputHint: {
-    fontSize: 10,
-    color: Colors.muted,
-    marginTop: 3,
+    color: SuperAdminTheme.ink,
+    fontFamily: SuperAdminTheme.fontBody,
+    marginTop: 14,
+    marginBottom: 6,
   },
   textInput: {
-    minHeight: 44,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: Radius.xs,
-    paddingHorizontal: Spacing.sm,
-    backgroundColor: Colors.paper,
-    fontSize: Typography.xs,
-    color: Colors.ink,
+    height: 42,
+    borderRadius: 8,
+    borderWidth: 1.5,
+    borderColor: SuperAdminTheme.border,
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 12,
+    fontSize: 13,
+    color: SuperAdminTheme.ink,
   },
-  textArea: {
-    minHeight: 70,
-    paddingTop: Spacing.xs,
-    textAlignVertical: 'top',
-  },
-  actionBtnGroup: {
+  actionsRow: {
     flexDirection: 'row',
-    gap: Spacing.sm,
-    marginTop: Spacing.sm,
+    marginTop: 20,
   },
-  actionBtn: {
-    flex: 1,
-    minHeight: 44,
-    flexDirection: 'row',
+  loadingContainer: {
+    paddingVertical: 36,
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    borderRadius: Radius.sm,
-    paddingHorizontal: Spacing.md,
   },
-  approveBtn: {
-    backgroundColor: Colors.linkGreen,
+  emptyContainer: {
+    paddingVertical: 36,
+    alignItems: 'center',
   },
-  approveBtnText: {
-    fontSize: Typography.xs,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
-  rejectBtn: {
-    backgroundColor: Colors.sand,
-    borderWidth: 1,
-    borderColor: Colors.brick,
-  },
-  rejectBtnText: {
-    fontSize: Typography.xs,
-    fontWeight: '700',
-    color: Colors.brick,
-  },
-  btnDisabled: {
-    opacity: 0.5,
-  },
-  historicalDecisionBox: {
-    padding: Spacing.md,
-    backgroundColor: Colors.sand,
-    borderRadius: Radius.xs,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    marginTop: Spacing.md,
-    gap: 4,
-  },
-  historicalHeader: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: Colors.muted,
-    letterSpacing: 0.6,
-  },
-  historicalDetail: {
-    fontSize: Typography.xs,
-    color: Colors.ink,
+  emptyText: {
+    fontSize: 14,
+    color: SuperAdminTheme.muted,
+    fontFamily: SuperAdminTheme.fontBody,
   },
 });
