@@ -18,14 +18,16 @@ import { AdminBarChart, BarChartItem } from '../components/AdminBarChart';
 import { AdminLineChart, LineChartPoint } from '../components/AdminLineChart';
 import { AttendanceSession } from '../../types/attendance';
 import { useNow, formatWeekdayDateIST, getNow, getTodayIST } from '../../utils/dateTime';
-import { DisabledTooltipButton } from '../components/DisabledTooltipButton';
+import { ScreenId } from '../../utils/permissions';
 
-interface SuperAdminDashboardScreenProps {
-  onNavigateTo?: (screen: string) => void;
+export interface SuperAdminDashboardScreenProps {
+  onNavigateTo?: (screen: ScreenId) => void;
+  onNavigate?: (screen: any) => void;
 }
 
 export const SuperAdminDashboardScreen: React.FC<SuperAdminDashboardScreenProps> = ({
   onNavigateTo,
+  onNavigate,
 }) => {
   const { width } = useWindowDimensions();
   const isDesktop = width >= 1024;
