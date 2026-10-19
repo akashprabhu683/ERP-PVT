@@ -19,6 +19,7 @@ import { AdminLineChart, LineChartPoint } from '../components/AdminLineChart';
 import { AttendanceSession } from '../../types/attendance';
 import { useNow, formatWeekdayDateIST, getNow, getTodayIST } from '../../utils/dateTime';
 import { ScreenId } from '../../utils/permissions';
+import { DisabledTooltipButton } from '../components/DisabledTooltipButton';
 
 export interface SuperAdminDashboardScreenProps {
   onNavigateTo?: (screen: ScreenId) => void;
