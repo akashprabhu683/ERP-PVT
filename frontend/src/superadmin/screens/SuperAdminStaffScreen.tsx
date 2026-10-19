@@ -23,6 +23,27 @@ import { DisabledTooltipButton } from '../components/DisabledTooltipButton';
 type MainTab = 'Students' | 'Faculty';
 type RoleFilter = 'ALL' | 'PRINCIPAL' | 'HOD' | 'CC' | 'FACULTY' | 'PENDING' | 'REJECTED';
 
+const getDeptCode = (u: User): string => {
+  if (u.role === 'SUPERADMIN') return 'ADMIN';
+  if ((u as any).departmentCode) return (u as any).departmentCode;
+  if (u.departmentId) {
+    const id = u.departmentId.replace(/^dept-/, '').toUpperCase();
+    if (id.length <= 5) return id;
+  }
+  if (u.departmentName) {
+    const name = u.departmentName;
+    if (name.includes('Central ERP') || name.includes('Institutional')) return 'ADMIN';
+    if (name.includes('Computer Science')) return 'CSE';
+    if (name.includes('Information Tech')) return 'IT';
+    if (name.includes('Electronics')) return 'ECE';
+    if (name.includes('Mechanical')) return 'MECH';
+    if (name.includes('Civil')) return 'CIVIL';
+    if (name.length <= 6) return name.toUpperCase();
+    return name.split(' ').map((w) => w[0]).join('').slice(0, 4).toUpperCase();
+  }
+  return 'CSE';
+};
+
 export const SuperAdminStaffScreen: React.FC = () => {
   const { width } = useWindowDimensions();
   const isDesktop = width >= 1024;
@@ -242,84 +263,94 @@ export const SuperAdminStaffScreen: React.FC = () => {
       <View style={styles.contentRow}>
         {/* Table Card */}
         <View style={[styles.tableCard, selectedUser ? styles.tableCardWithPanel : styles.tableCardFull]}>
-          <View style={styles.tableHeaderRow}>
-            <Text style={[styles.tableHeadCol, { width: 100 }]}>Staff ID</Text>
-            <Text style={[styles.tableHeadCol, { flex: 1 }]}>Name</Text>
-            <Text style={[styles.tableHeadCol, { width: 70 }]}>Dept</Text>
-            <Text style={[styles.tableHeadCol, { width: 95 }]}>Role</Text>
-            <Text style={[styles.tableHeadCol, { width: 85 }]}>Status</Text>
-            <Text style={[styles.tableHeadCol, { width: 60 }]}>Action</Text>
-          </View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ minWidth: 620 }}>
+            <View style={{ flex: 1 }}>
+              <View style={styles.tableHeaderRow}>
+                <Text style={[styles.tableHeadCol, { width: 110 }]}>Staff ID</Text>
+                <Text style={[styles.tableHeadCol, { flex: 1.6, minWidth: 160 }]}>Name</Text>
+                <Text style={[styles.tableHeadCol, { width: 90 }]}>Dept</Text>
+                <Text style={[styles.tableHeadCol, { width: 110 }]}>Role</Text>
+                <Text style={[styles.tableHeadCol, { width: 90 }]}>Status</Text>
+                <Text style={[styles.tableHeadCol, { width: 60, textAlign: 'right' }]}>Action</Text>
+              </View>
 
-          {loading ? (
-            <View style={styles.loadingContainer}>
-              <ActivityIndicator color={SuperAdminTheme.sidebarGreen} />
+              {loading ? (
+                <View style={styles.loadingContainer}>
+                  <ActivityIndicator color={SuperAdminTheme.sidebarGreen} />
+                </View>
+              ) : staffList.length === 0 ? (
+                <View style={styles.emptyContainer}>
+                  <Text style={styles.emptyText}>Nothing here yet</Text>
+                </View>
+              ) : (
+                staffList.map((user) => {
+                  const isSelected = selectedUser?.id === user.id;
+
+                  // Role tag styling
+                  let roleBg = '#F3EFE6';
+                  let roleColor = SuperAdminTheme.ink;
+                  let roleText = user.role;
+
+                  if (user.membershipStatus === 'PENDING') {
+                    roleBg = '#EDE6F6';
+                    roleColor = '#5B3B8C';
+                    roleText = 'PENDING' as any;
+                  } else if (user.membershipStatus === 'REJECTED') {
+                    roleBg = '#F9DFDC';
+                    roleColor = '#9E2A2B';
+                    roleText = 'REJECTED' as any;
+                  } else if (user.isCC) {
+                    roleBg = '#D8ECE4';
+                    roleColor = '#16533D';
+                    roleText = 'CC' as any;
+                  } else if (user.role === 'HOD') {
+                    roleBg = '#FCE9C8';
+                    roleColor = '#8D5B00';
+                  }
+
+                  const statusText =
+                    user.membershipStatus === 'PENDING'
+                      ? 'Waiting'
+                      : user.membershipStatus === 'REJECTED'
+                      ? 'Closed'
+                      : 'Active';
+
+                  const deptText = getDeptCode(user);
+
+                  return (
+                    <TouchableOpacity
+                      key={user.id}
+                      style={[styles.tableRow, isSelected && styles.tableRowSelected]}
+                      onPress={() => setSelectedUser(user)}
+                      activeOpacity={0.75}
+                    >
+                      <Text style={[styles.tableCol, { width: 110 }]}>{user.staffId || 'EMP1042'}</Text>
+                      <Text style={[styles.tableColName, { flex: 1.6, minWidth: 160 }]} numberOfLines={1}>
+                        {user.fullName}
+                      </Text>
+                      <Text style={[styles.tableCol, { width: 90 }]} numberOfLines={1}>
+                        {deptText}
+                      </Text>
+                      <View style={{ width: 110 }}>
+                        <View style={[styles.roleTag, { backgroundColor: roleBg }]}>
+                          <Text style={[styles.roleTagText, { color: roleColor }]}>{roleText}</Text>
+                        </View>
+                      </View>
+                      <Text style={[styles.tableCol, { width: 90 }]}>{statusText}</Text>
+                      <View style={{ width: 60, alignItems: 'flex-end' }}>
+                        <TouchableOpacity
+                          style={styles.viewActionBtn}
+                          onPress={() => setSelectedUser(user)}
+                        >
+                          <Text style={styles.viewLinkText}>View</Text>
+                        </TouchableOpacity>
+                      </View>
+                    </TouchableOpacity>
+                  );
+                })
+              )}
             </View>
-          ) : staffList.length === 0 ? (
-            <View style={styles.emptyContainer}>
-              <Text style={styles.emptyText}>Nothing here yet</Text>
-            </View>
-          ) : (
-            staffList.map((user) => {
-              const isSelected = selectedUser?.id === user.id;
-
-              // Role tag styling
-              let roleBg = '#F3EFE6';
-              let roleColor = SuperAdminTheme.ink;
-              let roleText = user.role;
-
-              if (user.membershipStatus === 'PENDING') {
-                roleBg = '#EDE6F6';
-                roleColor = '#5B3B8C';
-                roleText = 'PENDING' as any;
-              } else if (user.membershipStatus === 'REJECTED') {
-                roleBg = '#F9DFDC';
-                roleColor = '#9E2A2B';
-                roleText = 'REJECTED' as any;
-              } else if (user.isCC) {
-                roleBg = '#D8ECE4';
-                roleColor = '#16533D';
-                roleText = 'CC' as any;
-              } else if (user.role === 'HOD') {
-                roleBg = '#FCE9C8';
-                roleColor = '#8D5B00';
-              }
-
-              const statusText =
-                user.membershipStatus === 'PENDING'
-                  ? 'Waiting'
-                  : user.membershipStatus === 'REJECTED'
-                  ? 'Closed'
-                  : 'Active';
-
-              return (
-                <TouchableOpacity
-                  key={user.id}
-                  style={[styles.tableRow, isSelected && styles.tableRowSelected]}
-                  onPress={() => setSelectedUser(user)}
-                  activeOpacity={0.75}
-                >
-                  <Text style={[styles.tableCol, { width: 100 }]}>{user.staffId || 'EMP1042'}</Text>
-                  <Text style={[styles.tableColName, { flex: 1 }]}>{user.fullName}</Text>
-                  <Text style={[styles.tableCol, { width: 70 }]}>
-                    {user.departmentName || user.departmentId?.replace('dept-', '').toUpperCase() || 'CSE'}
-                  </Text>
-                  <View style={{ width: 95 }}>
-                    <View style={[styles.roleTag, { backgroundColor: roleBg }]}>
-                      <Text style={[styles.roleTagText, { color: roleColor }]}>{roleText}</Text>
-                    </View>
-                  </View>
-                  <Text style={[styles.tableCol, { width: 85 }]}>{statusText}</Text>
-                  <TouchableOpacity
-                    style={{ width: 60 }}
-                    onPress={() => setSelectedUser(user)}
-                  >
-                    <Text style={styles.viewLinkText}>View</Text>
-                  </TouchableOpacity>
-                </TouchableOpacity>
-              );
-            })
-          )}
+          </ScrollView>
         </View>
 
         {/* Selected Faculty Side Panel */}
@@ -563,7 +594,7 @@ const styles = StyleSheet.create({
     borderRadius: SuperAdminTheme.cardRadius,
     borderWidth: SuperAdminTheme.cardBorderWidth,
     borderColor: SuperAdminTheme.border,
-    padding: 16,
+    padding: 24,
   },
   tableCardFull: {
     flex: 1,
@@ -574,46 +605,56 @@ const styles = StyleSheet.create({
   tableHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 12,
+    paddingVertical: 14,
+    paddingHorizontal: 12,
     borderBottomWidth: 1.5,
-    borderBottomColor: '#EFEBE3',
+    borderBottomColor: SuperAdminTheme.border,
   },
   tableHeadCol: {
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: 13,
+    fontWeight: '500',
     color: SuperAdminTheme.muted,
     fontFamily: SuperAdminTheme.fontBody,
   },
   tableRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    minHeight: 48,
+    paddingVertical: 14,
+    paddingHorizontal: 12,
+    minHeight: 52,
     borderBottomWidth: 1,
-    borderBottomColor: '#F5F2EA',
+    borderBottomColor: SuperAdminTheme.sand,
   },
   tableRowSelected: {
     backgroundColor: '#F9F6F0',
+    borderRadius: 8,
   },
   tableCol: {
-    fontSize: 13,
-    color: SuperAdminTheme.muted,
-    fontFamily: SuperAdminTheme.fontBody,
-  },
-  tableColName: {
-    fontSize: 13,
-    fontWeight: '600',
+    fontSize: 14,
     color: SuperAdminTheme.ink,
     fontFamily: SuperAdminTheme.fontBody,
   },
+  tableColName: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: SuperAdminTheme.ink,
+    fontFamily: SuperAdminTheme.fontBody,
+  },
+  viewActionBtn: {
+    minHeight: 44,
+    justifyContent: 'center',
+    alignItems: 'flex-end',
+    paddingHorizontal: 4,
+  },
   viewLinkText: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '600',
     color: SuperAdminTheme.successGreen,
     fontFamily: SuperAdminTheme.fontBody,
   },
   roleTag: {
     paddingHorizontal: 8,
-    paddingVertical: 3,
+    paddingVertical: 4,
     borderRadius: 6,
     alignSelf: 'flex-start',
   },
