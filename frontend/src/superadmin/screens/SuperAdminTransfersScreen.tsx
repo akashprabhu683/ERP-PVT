@@ -126,7 +126,8 @@ export const SuperAdminTransfersScreen: React.FC = () => {
       const q = searchQuery.toLowerCase();
       const matchStudent = t.studentName?.toLowerCase().includes(q);
       const matchClass =
-        t.fromClassName?.toLowerCase().includes(q) || t.toClassName?.toLowerCase().includes(q);
+        (t.fromClassName || t.fromClassLabel || '').toLowerCase().includes(q) ||
+        (t.toClassName || t.toClassLabel || '').toLowerCase().includes(q);
       return matchStudent || matchClass;
     }
     return true;
@@ -228,7 +229,7 @@ export const SuperAdminTransfersScreen: React.FC = () => {
                 statusColor = '#9E2A2B';
               }
 
-              const moveStr = `${item.fromClassName || 'II CSE A'} → ${item.toClassName || 'II CSE B'}`;
+              const moveStr = `${item.fromClassName || item.fromClassLabel || 'II CSE A'} → ${item.toClassName || item.toClassLabel || 'II CSE B'}`;
 
               return (
                 <TouchableOpacity
@@ -302,11 +303,11 @@ export const SuperAdminTransfersScreen: React.FC = () => {
 
             <View style={styles.detailRow}>
               <Text style={styles.detailLabel}>From</Text>
-              <Text style={styles.detailValue}>{selectedItem.fromClassName || 'II CSE A'}</Text>
+              <Text style={styles.detailValue}>{selectedItem.fromClassName || selectedItem.fromClassLabel || 'II CSE A'}</Text>
             </View>
             <View style={styles.detailRow}>
               <Text style={styles.detailLabel}>To</Text>
-              <Text style={styles.detailValue}>{selectedItem.toClassName || 'II CSE B'}</Text>
+              <Text style={styles.detailValue}>{selectedItem.toClassName || selectedItem.toClassLabel || 'II CSE B'}</Text>
             </View>
             <View style={styles.detailRow}>
               <Text style={styles.detailLabel}>Requested by</Text>

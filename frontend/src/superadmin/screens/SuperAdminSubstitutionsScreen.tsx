@@ -229,7 +229,7 @@ export const SuperAdminSubstitutionsScreen: React.FC = () => {
                 >
                   <Text style={[styles.tableColBold, { width: 70 }]}>{sub.periodId}</Text>
                   <Text style={[styles.tableCol, { width: 100 }]}>
-                    {sub.className || 'II CSE A'}
+                    {sub.className || sub.classLabel || 'II CSE A'}
                   </Text>
                   <Text style={[styles.tableCol, { flex: 1.2 }]} numberOfLines={1}>
                     {sub.regularFacultyName || 'Dr. Rajesh Sharma'} · leave
@@ -265,7 +265,7 @@ export const SuperAdminSubstitutionsScreen: React.FC = () => {
             <Text style={styles.panelSubtitle}>Pick someone who is free</Text>
 
             <Text style={styles.panelContextText}>
-              {selectedItem.periodId} · {selectedItem.className || 'II CSE B'} · {selectedItem.regularFacultyName || 'Dr. K. Anand'} away
+              {selectedItem.periodId} · {selectedItem.className || selectedItem.classLabel || 'II CSE B'} · {selectedItem.regularFacultyName || 'Dr. K. Anand'} away
             </Text>
 
             {/* Candidates with Free / Conflict status */}

@@ -95,7 +95,7 @@ export const SuperAdminStaffScreen: React.FC = () => {
   const handleApprove = async (userId: string) => {
     try {
       setActionError(null);
-      await superAdminService.approveMember(userId);
+      await superAdminService.approveFaculty(userId);
       setStaffList((prev) =>
         prev.map((u) => (u.id === userId ? { ...u, membershipStatus: 'APPROVED' } : u))
       );
@@ -119,7 +119,7 @@ export const SuperAdminStaffScreen: React.FC = () => {
           onPress: async () => {
             try {
               setActionError(null);
-              await superAdminService.rejectMember(userId);
+              await superAdminService.rejectFaculty(userId, 'Administrative rejection');
               setStaffList((prev) =>
                 prev.map((u) => (u.id === userId ? { ...u, membershipStatus: 'REJECTED' } : u))
               );
@@ -135,9 +135,9 @@ export const SuperAdminStaffScreen: React.FC = () => {
     );
   };
 
-  const handleSwitchSession = (user: User) => {
+  const handleSwitchSession = async (user: User) => {
     try {
-      switchUser(user);
+      await switchUser(user.staffId);
     } catch (e: any) {
       setActionError(e.message || 'Failed to switch session');
     }
@@ -302,7 +302,7 @@ export const SuperAdminStaffScreen: React.FC = () => {
                   <Text style={[styles.tableCol, { width: 100 }]}>{user.staffId || 'EMP1042'}</Text>
                   <Text style={[styles.tableColName, { flex: 1 }]}>{user.fullName}</Text>
                   <Text style={[styles.tableCol, { width: 70 }]}>
-                    {user.departmentCode || user.departmentId?.replace('dept-', '').toUpperCase() || 'CSE'}
+                    {user.departmentName || user.departmentId?.replace('dept-', '').toUpperCase() || 'CSE'}
                   </Text>
                   <View style={{ width: 95 }}>
                     <View style={[styles.roleTag, { backgroundColor: roleBg }]}>
@@ -375,7 +375,7 @@ export const SuperAdminStaffScreen: React.FC = () => {
             <View style={styles.detailRow}>
               <Text style={styles.detailLabel}>Department</Text>
               <Text style={styles.detailValue}>
-                {selectedUser.departmentCode || selectedUser.departmentName || 'ECE'}
+                {selectedUser.departmentName || selectedUser.departmentId?.replace('dept-', '').toUpperCase() || 'ECE'}
               </Text>
             </View>
             <View style={styles.detailRow}>
