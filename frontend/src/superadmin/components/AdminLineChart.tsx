@@ -1,40 +1,35 @@
 import React from 'react';
 import { View, Text, StyleSheet, Platform, AccessibilityRole } from 'react-native';
-import { Colors, Typography, Radius, Spacing } from '../../theme/colors';
+import { SuperAdminTheme } from '../theme';
 
 export interface LineChartPoint {
-  date: string; // e.g. "Mon 09", "Tue 10", "13 Oct"
+  date: string; // e.g. "Tue 13", "Wed 14"
   value: number; // percentage 0 - 100
-  label?: string;
 }
 
 interface AdminLineChartProps {
   title?: string;
-  subtitle?: string;
   data: LineChartPoint[];
   benchmark?: number; // 75
-  strokeColor?: string;
   height?: number;
 }
 
 export const AdminLineChart: React.FC<AdminLineChartProps> = ({
   title,
-  subtitle,
   data,
   benchmark = 75,
-  strokeColor = Colors.linkGreen,
-  height = 160,
+  height = 190,
 }) => {
   const chartWidth = 520;
-  const paddingLeft = 40;
-  const paddingRight = 30;
-  const paddingTop = 20;
-  const paddingBottom = 30;
+  const paddingLeft = 36;
+  const paddingRight = 24;
+  const paddingTop = 28;
+  const paddingBottom = 28;
 
   const innerWidth = chartWidth - paddingLeft - paddingRight;
   const innerHeight = height - paddingTop - paddingBottom;
 
-  const minY = 0;
+  const minY = 65;
   const maxY = 100;
 
   const getX = (index: number) => {
@@ -52,243 +47,184 @@ export const AdminLineChart: React.FC<AdminLineChartProps> = ({
   const benchmarkY = getY(benchmark);
 
   const textSummary =
-    data.length === 0 ? 'No attendance sessions recorded yet.' : data.map((d) => `${d.date}: ${d.value}%`).join(', ');
+    data.length === 0
+      ? 'No attendance sessions recorded yet.'
+      : data.map((d) => `${d.date}: ${d.value}%`).join(', ');
 
   return (
     <View
       style={styles.container}
       accessible={true}
       accessibilityRole={'summary' as AccessibilityRole}
-      accessibilityLabel={`Attendance trend line chart over time. ${textSummary}`}
+      accessibilityLabel={`Last 5 teaching days attendance trend. ${textSummary}`}
     >
-      {title ? (
-        <View style={styles.header}>
-          <View>
-            <Text style={styles.title}>{title}</Text>
-            {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
-          </View>
-          <View style={styles.legendRow}>
-            <View style={styles.legendItem}>
-              <View style={[styles.legendDot, { backgroundColor: strokeColor }]} />
-              <Text style={styles.legendText}>Overall Rate</Text>
-            </View>
-            <View style={styles.legendItem}>
-              <View style={[styles.legendDash, { backgroundColor: Colors.brick }]} />
-              <Text style={styles.legendText}>75% Cutoff</Text>
-            </View>
-          </View>
+      {title ? <Text style={styles.title}>{title}</Text> : null}
+
+      {data.length === 0 ? (
+        <View style={styles.emptyContainer}>
+          <Text style={styles.emptyText}>Nothing here yet</Text>
         </View>
-      ) : null}
-
-      <View style={[styles.chartWrapper, { height }]}>
-        {Platform.OS === 'web' ? (
-          React.createElement(
-            'svg',
-            {
-              width: '100%',
-              height: height,
-              viewBox: `0 0 ${chartWidth} ${height}`,
-              preserveAspectRatio: 'xMidYMid meet',
-            },
-            // Background horizontal grid lines
-            [0, 25, 50, 75, 100].map((level) => {
-              const y = getY(level);
-              return React.createElement(
-                'g',
-                { key: level },
-                React.createElement('line', {
-                  x1: paddingLeft,
-                  y1: y,
-                  x2: chartWidth - paddingRight,
-                  y2: y,
-                  stroke: level === benchmark ? Colors.brick : '#EFE7D6',
-                  strokeWidth: level === benchmark ? 1.5 : 1,
-                  strokeDasharray: level === benchmark ? '4 4' : 'none',
-                }),
-                React.createElement(
-                  'text',
-                  {
-                    x: paddingLeft - 8,
-                    y: y + 4,
-                    textAnchor: 'end',
-                    fontSize: '10',
-                    fill: level === benchmark ? Colors.brick : Colors.muted,
-                    fontFamily: Typography.fontFamilyBody,
-                  },
-                  `${level}%`
-                )
-              );
-            }),
-            data.length === 0
-              ? React.createElement(
-                  'text',
-                  {
-                    x: chartWidth / 2,
-                    y: height / 2,
-                    textAnchor: 'middle',
-                    fontSize: '13',
-                    fill: Colors.muted,
-                    fontFamily: Typography.fontFamilyBody,
-                  },
-                  'Nothing here yet'
-                )
-              : [
-                  // Area fill under polyline
-                  React.createElement('polygon', {
-                    key: 'area-fill',
-                    points: `${getX(0)},${height - paddingBottom} ${pointsString} ${getX(data.length - 1)},${height - paddingBottom}`,
-                    fill: '#D8ECE4',
-                    opacity: 0.45,
+      ) : (
+        <View style={[styles.chartWrapper, { height }]}>
+          {Platform.OS === 'web' ? (
+            React.createElement(
+              'svg',
+              {
+                width: '100%',
+                height: height,
+                viewBox: `0 0 ${chartWidth} ${height}`,
+                preserveAspectRatio: 'xMidYMid meet',
+              },
+              // Horizontal grid lines (70, 80, 90, 100)
+              [70, 80, 90, 100].map((level) => {
+                const y = getY(level);
+                return React.createElement(
+                  'g',
+                  { key: level },
+                  React.createElement('line', {
+                    x1: paddingLeft,
+                    y1: y,
+                    x2: chartWidth - paddingRight,
+                    y2: y,
+                    stroke: '#E8E2D8',
+                    strokeWidth: 1,
                   }),
-                  // Main Trend line
-                  React.createElement('polyline', {
-                    key: 'trend-line',
-                    points: pointsString,
-                    fill: 'none',
-                    stroke: strokeColor,
-                    strokeWidth: 2.5,
-                    strokeLinecap: 'round',
-                    strokeLinejoin: 'round',
-                  }),
-                ],
-            // Point markers and labels
-            ...data.map((point, idx) => {
-              const cx = getX(idx);
-              const cy = getY(point.value);
-              const isBelowCutoff = point.value < benchmark;
+                  React.createElement(
+                    'text',
+                    {
+                      x: paddingLeft - 8,
+                      y: y + 4,
+                      fill: SuperAdminTheme.muted,
+                      fontSize: 11,
+                      textAnchor: 'end',
+                      fontFamily: SuperAdminTheme.fontBody,
+                    },
+                    level.toString()
+                  )
+                );
+              }),
 
-              return React.createElement(
-                'g',
-                { key: `pt-${idx}` },
-                // Outer circle ring
-                React.createElement('circle', {
-                  cx,
-                  cy,
-                  r: 5,
-                  fill: isBelowCutoff ? Colors.brick : Colors.surface,
-                  stroke: isBelowCutoff ? Colors.brick : strokeColor,
-                  strokeWidth: 2,
+              // 75% red dashed benchmark line
+              React.createElement('line', {
+                x1: paddingLeft,
+                y1: benchmarkY,
+                x2: chartWidth - paddingRight,
+                y2: benchmarkY,
+                stroke: SuperAdminTheme.brick,
+                strokeWidth: 1.5,
+                strokeDasharray: '4 4',
+              }),
+
+              // Trend Polyline
+              data.length > 1 &&
+                React.createElement('polyline', {
+                  fill: 'none',
+                  stroke: SuperAdminTheme.sidebarGreen,
+                  strokeWidth: 2.5,
+                  points: pointsString,
                 }),
-                // Value text label above point
-                React.createElement(
-                  'text',
-                  {
-                    x: cx,
-                    y: cy - 9,
-                    textAnchor: 'middle',
-                    fontSize: '11',
-                    fontWeight: '700',
-                    fill: isBelowCutoff ? Colors.brick : Colors.ink,
-                    fontFamily: Typography.fontFamilyBody,
-                  },
-                  `${point.value}%`
-                ),
-                // X-axis date label
-                React.createElement(
-                  'text',
-                  {
-                    x: cx,
-                    y: height - 10,
-                    textAnchor: 'middle',
-                    fontSize: '10',
-                    fontWeight: '500',
-                    fill: Colors.muted,
-                    fontFamily: Typography.fontFamilyBody,
-                  },
-                  point.date
-                )
-              );
-            })
-          )
-        ) : (
-          <View style={styles.nativeFallback}>
-            <Text style={styles.nativeFallbackText}>Trend: {textSummary}</Text>
-          </View>
-        )}
-      </View>
 
-      {/* Text Alternative for Screen Readers */}
-      <View style={styles.altTextFooter}>
-        <Text style={styles.altTextContent}>Data points: {textSummary}</Text>
-      </View>
+              // Point markers and value labels
+              ...data.map((d, i) => {
+                const cx = getX(i);
+                const cy = getY(d.value);
+
+                return React.createElement(
+                  'g',
+                  { key: i },
+                  // Percentage label above node
+                  React.createElement(
+                    'text',
+                    {
+                      x: cx,
+                      y: cy - 9,
+                      fill: SuperAdminTheme.ink,
+                      fontSize: 12,
+                      fontWeight: '700',
+                      textAnchor: 'middle',
+                      fontFamily: SuperAdminTheme.fontBody,
+                    },
+                    `${d.value}%`
+                  ),
+                  // Outer node circle
+                  React.createElement('circle', {
+                    cx: cx,
+                    cy: cy,
+                    r: 4.5,
+                    fill: SuperAdminTheme.sidebarGreen,
+                  }),
+                  // X-axis date label below
+                  React.createElement(
+                    'text',
+                    {
+                      x: cx,
+                      y: height - 6,
+                      fill: SuperAdminTheme.muted,
+                      fontSize: 12,
+                      textAnchor: 'middle',
+                      fontFamily: SuperAdminTheme.fontBody,
+                    },
+                    d.date
+                  )
+                );
+              })
+            )
+          ) : (
+            <View style={styles.nativeFallback}>
+              {data.map((d, i) => (
+                <View key={i} style={styles.nativePoint}>
+                  <Text style={styles.nativeVal}>{d.value}%</Text>
+                  <Text style={styles.nativeDate}>{d.date}</Text>
+                </View>
+              ))}
+            </View>
+          )}
+        </View>
+      )}
     </View>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: Colors.surface,
-    borderRadius: Radius.md,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    padding: Spacing.lg,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    marginBottom: Spacing.md,
-    flexWrap: 'wrap',
-    gap: Spacing.sm,
+    width: '100%',
   },
   title: {
-    fontSize: Typography.md,
-    fontWeight: '700',
-    color: Colors.ink,
-    letterSpacing: -0.2,
-  },
-  subtitle: {
-    fontSize: Typography.xs,
-    color: Colors.muted,
-    marginTop: 2,
-  },
-  legendRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.md,
-  },
-  legendItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-  },
-  legendDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-  },
-  legendDash: {
-    width: 12,
-    height: 2,
-    borderRadius: 1,
-  },
-  legendText: {
-    fontSize: 11,
-    color: Colors.ink,
-    fontWeight: '500',
+    fontSize: 18,
+    fontWeight: '600',
+    color: SuperAdminTheme.ink,
+    fontFamily: SuperAdminTheme.fontHeading,
+    marginBottom: 8,
   },
   chartWrapper: {
     width: '100%',
-    overflow: 'hidden',
+  },
+  emptyContainer: {
+    paddingVertical: 36,
+    alignItems: 'center',
+  },
+  emptyText: {
+    fontSize: 13,
+    color: SuperAdminTheme.muted,
+    fontFamily: SuperAdminTheme.fontBody,
   },
   nativeFallback: {
-    padding: Spacing.md,
-    backgroundColor: Colors.surfaceSubtle,
-    borderRadius: Radius.sm,
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    alignItems: 'center',
+    height: '100%',
   },
-  nativeFallbackText: {
-    fontSize: Typography.sm,
-    color: Colors.ink,
+  nativePoint: {
+    alignItems: 'center',
   },
-  altTextFooter: {
-    marginTop: Spacing.sm,
-    paddingTop: Spacing.xs,
-    borderTopWidth: 1,
-    borderTopColor: Colors.border,
+  nativeVal: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: SuperAdminTheme.ink,
   },
-  altTextContent: {
-    fontSize: 10,
-    color: Colors.muted,
-    fontStyle: 'italic',
+  nativeDate: {
+    fontSize: 11,
+    color: SuperAdminTheme.muted,
+    marginTop: 4,
   },
 });
