@@ -30,6 +30,7 @@ export interface ERPSummaryMetrics {
     estimatedSizeBytes: number;
     formattedSize: string;
   };
+  dailyTrend?: Array<{ date: string; percentage: number }>;
 }
 
 export interface DepartmentFullOverview {
@@ -44,6 +45,7 @@ export interface DepartmentFullOverview {
   attendancePercentage: number;
   pendingReviewsCount?: number;
   sections: SectionItem[];
+  classes?: SectionItem[];
 }
 
 export interface ClassSectionOverview {
@@ -56,7 +58,9 @@ export interface ClassSectionOverview {
   code: string;
   name: string;
   ccUser?: User;
+  classCoordinator?: User | { name: string; staffId?: string };
   studentsCount: number;
+  studentCount?: number;
   totalStudents?: number;
   averageAttendance: number;
   timetableImportStatus?: string;
@@ -80,8 +84,10 @@ export interface SectionTransferItem {
   studentRegNo?: string;
   fromClassId: string;
   fromClassLabel?: string;
+  fromClassName?: string;
   toClassId: string;
   toClassLabel?: string;
+  toClassName?: string;
   reason: string;
   status: 'PENDING' | 'APPROVED' | 'REJECTED';
   requestedBy: string;
@@ -100,6 +106,7 @@ export interface FacultySubstitutionItem {
   periodId: string;
   classId: string;
   classLabel?: string;
+  className?: string;
   subjectId: string;
   subjectName?: string;
   regularFacultyId: string;
@@ -127,11 +134,4 @@ export interface AuditLogItem {
   details?: Record<string, any>;
   reason?: string;
   ipAddress?: string;
-}
-
-export interface ChartDataPoint {
-  label: string;
-  value: number;
-  secondaryValue?: number;
-  color?: string;
 }
