@@ -216,15 +216,15 @@ export const SuperAdminDashboardScreen: React.FC<SuperAdminDashboardScreenProps>
 
   // Bar Chart: Top departments
   const barChartData: BarChartItem[] = departments.slice(0, 6).map((d) => ({
-    id: d.id,
-    label: d.code,
+    id: d.department.id,
+    label: d.department.code,
     value: d.attendancePercentage ?? 0,
   }));
 
   // Line Chart: Last 5 teaching days
   const lineChartData: LineChartPoint[] =
     metrics?.dailyTrend && metrics.dailyTrend.length > 0
-      ? metrics.dailyTrend.slice(-5).map((t) => ({
+      ? metrics.dailyTrend.slice(-5).map((t: { date: string; percentage: number }) => ({
           date: t.date,
           value: t.percentage,
         }))
@@ -336,7 +336,7 @@ export const SuperAdminDashboardScreen: React.FC<SuperAdminDashboardScreenProps>
               <View key={session.id} style={styles.reviewRow}>
                 <View style={styles.reviewLeft}>
                   <Text style={styles.reviewClass}>
-                    {session.classCode || 'CSE · Year 2 · A'} · P{session.periodNumber || 1}
+                    {session.className || 'CSE · Year 2 · A'} · {session.periodId || 'P1'}
                   </Text>
                   <Text style={styles.reviewFaculty}>
                     {session.facultyName || 'Dr. Rajesh Sharma'}
@@ -345,7 +345,7 @@ export const SuperAdminDashboardScreen: React.FC<SuperAdminDashboardScreenProps>
 
                 <View style={styles.reviewActions}>
                   <View style={styles.statusPill}>
-                    <Text style={styles.statusPillText}>{session.status || 'Submitted'}</Text>
+                    <Text style={styles.statusPillText}>{session.academicStatus || 'Submitted'}</Text>
                   </View>
 
                   <DisabledTooltipButton

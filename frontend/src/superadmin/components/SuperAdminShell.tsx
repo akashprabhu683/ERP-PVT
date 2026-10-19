@@ -92,7 +92,7 @@ export const SuperAdminShell: React.FC = () => {
   const renderActiveScreen = () => {
     switch (activeScreen) {
       case 'Dashboard':
-        return <SuperAdminDashboardScreen onNavigate={(screen) => handleSelectScreen(screen as SuperAdminScreenKey)} />;
+        return <SuperAdminDashboardScreen onNavigateTo={(screen) => handleSelectScreen(screen as SuperAdminScreenKey)} />;
       case 'LiveAttendance':
         return <SuperAdminDeptAttendanceScreen />;
       case 'StudentsFaculty':

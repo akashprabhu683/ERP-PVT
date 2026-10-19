@@ -188,8 +188,8 @@ export const SuperAdminDepartmentsScreen: React.FC = () => {
 
               <ScrollView style={{ maxHeight: 380 }}>
                 <Text style={styles.sectionHeading}>Sections & Classes</Text>
-                {selectedDept.classes && selectedDept.classes.length > 0 ? (
-                  selectedDept.classes.map((cls) => (
+                {selectedDept.sections && selectedDept.sections.length > 0 ? (
+                  selectedDept.sections.map((cls) => (
                     <View key={cls.id} style={styles.sectionItemRow}>
                       <Text style={styles.sectionItemName}>
                         Year {cls.year} · Section {cls.section}

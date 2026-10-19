@@ -15,7 +15,7 @@ import { googleSheetService } from '../../services/googleSheetService';
 
 export const SuperAdminProfileScreen: React.FC = () => {
   const { currentUser, logout } = useAuth();
-  const now = useNow();
+  const { now } = useNow();
   const [syncLoading, setSyncLoading] = useState(false);
   const [lastSyncText, setLastSyncText] = useState('Last sync 2 min ago');
 
@@ -72,7 +72,7 @@ export const SuperAdminProfileScreen: React.FC = () => {
 
   const staffId = currentUser?.staffId || 'SUPER001';
   const designation = currentUser?.designation || 'Super Administrator';
-  const name = currentUser?.name || 'Super Administrator';
+  const name = currentUser?.fullName || 'Super Administrator';
 
   return (
     <ScrollView

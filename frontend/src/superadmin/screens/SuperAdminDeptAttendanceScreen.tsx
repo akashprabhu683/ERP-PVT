@@ -104,8 +104,8 @@ export const SuperAdminDeptAttendanceScreen: React.FC = () => {
           classSessions.forEach((sess) => {
             const rec = sess.records?.find((r) => r.studentId === st.id);
             if (rec) {
-              if (rec.status === 'PRESENT') attended++;
-              else if (rec.status === 'ABSENT') absent++;
+              if (rec.status === 'P' || (rec.status as string) === 'PRESENT') attended++;
+              else if (rec.status === 'A' || (rec.status as string) === 'ABSENT') absent++;
               else if (rec.status === 'OD') od++;
             }
           });

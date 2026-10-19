@@ -124,7 +124,7 @@ export const SuperAdminAttendanceLogsScreen: React.FC = () => {
           onPress: async () => {
             try {
               setActionError(null);
-              await superAdminService.updateSessionStatus(sessionId, 'FINAL');
+              await superAdminService.finalizeAttendanceSession(sessionId);
               loadData();
             } catch (e: any) {
               setActionError(e.message || 'Finalize failed. Role HOD required by backend.');
@@ -247,9 +247,9 @@ export const SuperAdminAttendanceLogsScreen: React.FC = () => {
                 >
                   <Text style={[styles.tableCol, { width: 80 }]}>{dateStr}</Text>
                   <Text style={[styles.tableColBold, { width: 95 }]}>
-                    {sess.classCode || 'II CSE A'}
+                    {sess.className || 'II CSE A'}
                   </Text>
-                  <Text style={[styles.tableCol, { width: 65 }]}>P{sess.periodNumber || 1}</Text>
+                  <Text style={[styles.tableCol, { width: 65 }]}>{sess.periodId || 'P1'}</Text>
                   <Text style={[styles.tableCol, { flex: 1 }]} numberOfLines={1}>
                     {sess.facultyName || 'Dr. Rajesh Sharma'}
                   </Text>
@@ -273,7 +273,7 @@ export const SuperAdminAttendanceLogsScreen: React.FC = () => {
         {selectedSession && (
           <View style={styles.sidePanel}>
             <Text style={styles.panelTitle}>
-              {selectedSession.classCode || 'II CSE A'} · P{selectedSession.periodNumber || 3}
+              {selectedSession.className || 'II CSE A'} · {selectedSession.periodId || 'P3'}
             </Text>
             <Text style={styles.panelSubtitle}>
               {selectedSession.sessionDate || 'Mon 19 Oct'} · {selectedSession.facultyName || 'Dr. Rajesh Sharma'}
@@ -282,7 +282,7 @@ export const SuperAdminAttendanceLogsScreen: React.FC = () => {
             <View style={styles.panelBadgeRow}>
               <View style={[styles.statusBadge, { backgroundColor: '#FCE9C8' }]}>
                 <Text style={[styles.statusBadgeText, { color: '#8D5B00' }]}>
-                  {selectedSession.academicStatus || selectedSession.status || 'SUBMITTED'}
+                  {selectedSession.academicStatus || 'SUBMITTED'}
                 </Text>
               </View>
             </View>

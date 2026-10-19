@@ -348,11 +348,11 @@ export const SuperAdminClassesScreen: React.FC = () => {
                   </Text>
                   <Text style={[styles.tableCol, { width: 50 }]}>{sec.year}</Text>
                   <Text style={[styles.tableCol, { width: 50 }]}>{sec.section}</Text>
-                  <Text style={[styles.tableCol, { width: 75 }]}>{sec.studentCount || 45}</Text>
+                  <Text style={[styles.tableCol, { width: 75 }]}>{sec.studentsCount ?? sec.studentCount ?? 0}</Text>
                   <View style={{ flex: 1, paddingRight: 8 }}>
                     {hasCc ? (
                       <Text style={styles.tableColCcName} numberOfLines={1}>
-                        {sec.classCoordinator}
+                        {typeof sec.classCoordinator === 'object' ? sec.classCoordinator?.name : String(sec.classCoordinator)}
                       </Text>
                     ) : (
                       <View style={styles.notAssignedBadge}>
@@ -407,7 +407,7 @@ export const SuperAdminClassesScreen: React.FC = () => {
                     </View>
                     <Text style={styles.candidateName}>{f.fullName}</Text>
                     <Text style={styles.candidateDept}>
-                      {f.departmentCode || selectedClassForCc.departmentCode || 'CSE'}
+                      {f.departmentName || f.departmentId?.replace('dept-', '').toUpperCase() || selectedClassForCc.departmentCode || 'CSE'}
                     </Text>
                   </TouchableOpacity>
                 );
