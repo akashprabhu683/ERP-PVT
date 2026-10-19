@@ -151,7 +151,10 @@ export const SuperAdminClassesScreen: React.FC = () => {
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
       const matchName = s.name?.toLowerCase().includes(q) || s.code?.toLowerCase().includes(q);
-      const matchCc = s.classCoordinator?.toLowerCase().includes(q);
+      const ccName = typeof s.classCoordinator === 'string'
+        ? s.classCoordinator
+        : (s.classCoordinator as any)?.fullName || (s.classCoordinator as any)?.name || '';
+      const matchCc = ccName.toLowerCase().includes(q);
       return matchName || matchCc;
     }
     return true;
@@ -352,7 +355,9 @@ export const SuperAdminClassesScreen: React.FC = () => {
                   <View style={{ flex: 1, paddingRight: 8 }}>
                     {hasCc ? (
                       <Text style={styles.tableColCcName} numberOfLines={1}>
-                        {typeof sec.classCoordinator === 'object' ? sec.classCoordinator?.name : String(sec.classCoordinator)}
+                        {typeof sec.classCoordinator === 'string'
+                          ? sec.classCoordinator
+                          : (sec.classCoordinator as any)?.fullName || (sec.classCoordinator as any)?.name || 'Assigned'}
                       </Text>
                     ) : (
                       <View style={styles.notAssignedBadge}>
