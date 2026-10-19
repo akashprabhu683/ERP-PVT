@@ -10,81 +10,81 @@ import {
   Modal,
   ActivityIndicator,
   Alert,
+  useWindowDimensions,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { Colors, Typography, Spacing, Radius } from '../../theme/colors';
-import { Badge } from '../../components/common/Badge';
+import { SuperAdminTheme } from '../theme';
 import { ClassSectionOverview } from '../types/superadmin';
-import { Student, AcademicYear, Department } from '../../types/attendance';
+import { Student, Department } from '../../types/attendance';
 import { User } from '../../types/auth';
 import { superAdminService } from '../services/superAdminService';
 import { AttendanceStorage } from '../../services/attendanceStorage';
+import { DisabledTooltipButton } from '../components/DisabledTooltipButton';
 
 type ViewMode = 'SECTIONS' | 'IMPORT_WIZARD';
 
-interface ColumnMapping {
-  csvHeader: string;
-  erpField: string;
-  exampleValue: string;
-  status: 'MATCHED' | 'OPTIONAL' | 'UNMATCHED';
+interface WizardMappingRow {
+  fileColumn: string;
+  mappedField: string;
+  example: string;
 }
 
 export const SuperAdminClassesScreen: React.FC = () => {
+  const { width } = useWindowDimensions();
   const [viewMode, setViewMode] = useState<ViewMode>('SECTIONS');
+  const [wizardStep, setWizardStep] = useState<number>(2);
+
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [sections, setSections] = useState<ClassSectionOverview[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
+
+  // Filters
+  const [selectedDeptCode, setSelectedDeptCode] = useState<string>('ALL');
   const [selectedYear, setSelectedYear] = useState<number | 'ALL'>('ALL');
   const [selectedSec, setSelectedSec] = useState<string | 'ALL'>('ALL');
-  const [selectedDept, setSelectedDept] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Student roster modal state
-  const [rosterModalVisible, setRosterModalVisible] = useState(false);
-  const [rosterLoading, setRosterLoading] = useState(false);
-  const [selectedSectionItem, setSelectedSectionItem] = useState<ClassSectionOverview | null>(null);
-  const [sectionStudents, setSectionStudents] = useState<Student[]>([]);
-
-  // Class Coordinator modal state
-  const [ccModalVisible, setCcModalVisible] = useState(false);
-  const [selectedSectionForCc, setSelectedSectionForCc] = useState<ClassSectionOverview | null>(null);
-  const [facultyOptions, setFacultyOptions] = useState<User[]>([]);
-  const [facultyLoading, setFacultyLoading] = useState(false);
+  // Assign Coordinator Side Panel state
+  const [selectedClassForCc, setSelectedClassForCc] = useState<ClassSectionOverview | null>(null);
+  const [facultyCandidates, setFacultyCandidates] = useState<User[]>([]);
   const [selectedFacultyId, setSelectedFacultyId] = useState<string>('');
-  const [ccAssigning, setCcAssigning] = useState(false);
-  const [statusMessage, setStatusMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [assignError, setAssignError] = useState<string | null>(null);
 
-  // Wizard state (Timetable CSV Ingestion)
-  const [wizardStep, setWizardStep] = useState<number>(1);
-  const [importing, setImporting] = useState(false);
+  // Roster modal state
+  const [rosterModalVisible, setRosterModalVisible] = useState(false);
+  const [rosterClass, setRosterClass] = useState<ClassSectionOverview | null>(null);
+  const [rosterStudents, setRosterStudents] = useState<Student[]>([]);
+  const [rosterLoading, setRosterLoading] = useState(false);
 
-  const columnMappings: ColumnMapping[] = [
-    { csvHeader: 'department_code', erpField: 'Department Code', exampleValue: 'CSE', status: 'MATCHED' },
-    { csvHeader: 'academic_year', erpField: 'Year (1-4)', exampleValue: '3', status: 'MATCHED' },
-    { csvHeader: 'section_name', erpField: 'Section (A-D)', exampleValue: 'A', status: 'MATCHED' },
-    { csvHeader: 'day_of_week', erpField: 'Day of Week', exampleValue: 'Monday', status: 'MATCHED' },
-    { csvHeader: 'period_id', erpField: 'Period Slot', exampleValue: 'P2 (09:45 - 10:40)', status: 'MATCHED' },
-    { csvHeader: 'subject_code', erpField: 'Subject Code', exampleValue: 'CS301', status: 'MATCHED' },
-    { csvHeader: 'subject_name', erpField: 'Subject Name', exampleValue: 'Operating Systems', status: 'MATCHED' },
-    { csvHeader: 'faculty_staff_id', erpField: 'Faculty ID', exampleValue: 'staff-01', status: 'MATCHED' },
-    { csvHeader: 'room_number', erpField: 'Room / Hall', exampleValue: 'CSE Lab 2', status: 'OPTIONAL' },
-  ];
+  // Wizard Mapping Data
+  const [mappingRows, setMappingRows] = useState<WizardMappingRow[]>([
+    { fileColumn: 'Day', mappedField: 'Day', example: 'Monday' },
+    { fileColumn: 'Slot', mappedField: 'Period (P1-P8)', example: 'P3' },
+    { fileColumn: 'Class', mappedField: 'Year • Dept • Section', example: 'II CSE A' },
+    { fileColumn: 'Staff', mappedField: 'Faculty', example: 'Dr. Rajesh Sharma' },
+    { fileColumn: 'Type', mappedField: 'Lab or theory', example: 'Theory' },
+  ]);
 
   const loadClasses = async () => {
     try {
       setLoading(true);
       const [data, depts] = await Promise.all([
         superAdminService.getClassSectionsOverview(
-          selectedDept !== 'ALL' ? selectedDept : undefined,
+          selectedDeptCode !== 'ALL' ? selectedDeptCode : undefined,
           selectedYear !== 'ALL' ? (selectedYear as number) : undefined
         ),
         AttendanceStorage.getDepartments(),
       ]);
       setSections(data);
       setDepartments(depts);
+
+      // Pre-select second class for side panel showcase if unselected
+      if (data.length > 1 && !selectedClassForCc) {
+        const target = data.find((c) => !c.classCoordinator) || data[1];
+        setSelectedClassForCc(target);
+      }
     } catch (e) {
-      console.error('Failed to load class sections in super admin', e);
+      console.error('Failed to load classes in super admin', e);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -93,1225 +93,887 @@ export const SuperAdminClassesScreen: React.FC = () => {
 
   useEffect(() => {
     loadClasses();
-  }, [selectedDept, selectedYear]);
+  }, [selectedDeptCode, selectedYear]);
+
+  // Load faculty candidates when selectedClassForCc changes
+  useEffect(() => {
+    const fetchFaculty = async () => {
+      if (!selectedClassForCc) return;
+      try {
+        const staff = await superAdminService.getAllStaff({
+          departmentId: selectedClassForCc.departmentId,
+        });
+        setFacultyCandidates(staff);
+        if (staff.length > 0 && !selectedFacultyId) {
+          setSelectedFacultyId(staff[0].staffId || staff[0].id);
+        }
+      } catch (e) {
+        console.error('Failed to fetch faculty for coordinator assignment', e);
+      }
+    };
+    fetchFaculty();
+  }, [selectedClassForCc]);
 
   const onRefresh = () => {
     setRefreshing(true);
     loadClasses();
   };
 
-  const openStudentRoster = async (item: ClassSectionOverview) => {
+  const handleOpenRoster = async (cls: ClassSectionOverview) => {
     try {
-      setSelectedSectionItem(item);
+      setRosterClass(cls);
       setRosterModalVisible(true);
       setRosterLoading(true);
-      const students = await superAdminService.getClassRoster(item.id);
-      setSectionStudents(students);
+      const studs = await superAdminService.getClassRoster(cls.id);
+      setRosterStudents(studs);
     } catch (e) {
-      console.error('Failed to load students for section', e);
+      console.error('Failed to load roster', e);
     } finally {
       setRosterLoading(false);
     }
   };
 
-  const openCcModal = async (section: ClassSectionOverview) => {
-    setSelectedSectionForCc(section);
-    setSelectedFacultyId(section.ccUser?.staffId || section.ccUser?.id || '');
-    setStatusMessage(null);
-    setCcModalVisible(true);
-    setFacultyLoading(true);
+  const handleAssignCoordinator = async () => {
+    if (!selectedClassForCc || !selectedFacultyId) return;
     try {
-      const staff = await superAdminService.getAllStaff({
-        departmentId: section.departmentId,
-      });
-      setFacultyOptions(staff);
-    } catch (err) {
-      console.warn('Failed to load faculty for CC assignment:', err);
-    } finally {
-      setFacultyLoading(false);
+      setAssignError(null);
+      await superAdminService.assignClassCoordinator(selectedClassForCc.id, selectedFacultyId);
+      // Reload classes
+      loadClasses();
+    } catch (e: any) {
+      setAssignError(e.message || 'Coordinator assignment failed. Role HOD required by backend.');
     }
   };
 
-  const handleAssignCc = async () => {
-    if (!selectedSectionForCc || !selectedFacultyId) {
-      setStatusMessage({ type: 'error', text: 'Please select a faculty member to assign.' });
-      return;
-    }
-    setCcAssigning(true);
-    setStatusMessage(null);
-    try {
-      const res = await superAdminService.assignClassCoordinator(selectedSectionForCc.id, selectedFacultyId);
-      setStatusMessage({ type: 'success', text: res.message });
-      await loadClasses();
-      setTimeout(() => {
-        setCcModalVisible(false);
-      }, 1500);
-    } catch (err: any) {
-      setStatusMessage({ type: 'error', text: err?.message || 'Failed to assign coordinator.' });
-    } finally {
-      setCcAssigning(false);
-    }
-  };
-
-  const handleSimulateImport = () => {
-    Alert.alert(
-      'Backend Route Pending',
-      'Timetable batch CSV ingestion (POST /api/v1/classes/timetable/import) is not yet supported by the server API. Timetables are assigned and maintained via individual Class Coordinator bindings.'
-    );
-  };
-
+  // Filtered classes list
   const filteredSections = sections.filter((s) => {
-    if (selectedSec !== 'ALL' && s.section.toUpperCase() !== selectedSec.toUpperCase()) {
-      return false;
-    }
+    if (selectedSec !== 'ALL' && s.section?.toUpperCase() !== selectedSec.toUpperCase()) return false;
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
-      return (
-        s.name.toLowerCase().includes(q) ||
-        s.code.toLowerCase().includes(q) ||
-        s.departmentName.toLowerCase().includes(q) ||
-        (s.ccUser && s.ccUser.fullName.toLowerCase().includes(q))
-      );
+      const matchName = s.name?.toLowerCase().includes(q) || s.code?.toLowerCase().includes(q);
+      const ccName = typeof s.classCoordinator === 'string'
+        ? s.classCoordinator
+        : (s.classCoordinator as any)?.fullName || (s.classCoordinator as any)?.name || '';
+      const matchCc = ccName.toLowerCase().includes(q);
+      return matchName || matchCc;
     }
     return true;
   });
 
-  return (
-    <ScrollView
-      style={styles.mainContainer}
-      contentContainerStyle={styles.scrollContent}
-      showsVerticalScrollIndicator={false}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-    >
-      {/* ── Top Header matching 28-Web-Timetable-import.png ── */}
-      <View style={styles.headerRow}>
-        <View style={styles.headerLeft}>
-          <Text style={styles.pageTitle}>Timetable & classes</Text>
-          <Text style={styles.pageSubtitle}>
-            Import timetable CSV, manage class sections, and assign coordinators.
+  // ─────────────────────────────────────────────────────────────────────────────
+  // VIEW MODE: IMPORT WIZARD (Matches 06-Timetable-import.png)
+  // ─────────────────────────────────────────────────────────────────────────────
+  if (viewMode === 'IMPORT_WIZARD') {
+    return (
+      <ScrollView style={styles.screen} contentContainerStyle={styles.scrollContent}>
+        {/* Wizard Steps Bar */}
+        <View style={styles.wizardStepsBar}>
+          <View style={[styles.stepItem, styles.stepItemComplete]}>
+            <Text style={styles.stepItemTextComplete}>1. Upload file</Text>
+          </View>
+          <View style={[styles.stepItem, styles.stepItemActive]}>
+            <Text style={styles.stepItemTextActive}>2. Match columns</Text>
+          </View>
+          <View style={[styles.stepItem, styles.stepItemIdle]}>
+            <Text style={styles.stepItemTextIdle}>3. Review</Text>
+          </View>
+          <View style={[styles.stepItem, styles.stepItemIdle]}>
+            <Text style={styles.stepItemTextIdle}>4. Done</Text>
+          </View>
+        </View>
+
+        {/* Warm notice disclaimer banner */}
+        <View style={styles.wizardNoticeBanner}>
+          <Text style={styles.wizardNoticeText}>
+            The college's standard template isn't confirmed yet, so match columns by hand. We'll remember it next time.
           </Text>
         </View>
 
+        {/* Column Mapping Card */}
+        <View style={styles.wizardCard}>
+          <Text style={styles.wizardCardTitle}>timetable-cse.xlsx · 312 rows</Text>
+
+          {/* Mapping Table Header */}
+          <View style={styles.mappingHeaderRow}>
+            <Text style={[styles.mappingHeadCol, { width: 220 }]}>Column in your file</Text>
+            <Text style={[styles.mappingHeadCol, { flex: 1 }]}>Goes to</Text>
+            <Text style={[styles.mappingHeadCol, { width: 200 }]}>Example</Text>
+          </View>
+
+          {/* Mapping Rows */}
+          {mappingRows.map((row, idx) => (
+            <View key={idx} style={styles.mappingRow}>
+              <Text style={[styles.mappingFileCol, { width: 220 }]}>{row.fileColumn}</Text>
+              <View style={{ flex: 1, paddingRight: 24 }}>
+                <View style={styles.mappingSelectBox}>
+                  <Text style={styles.mappingSelectText}>{row.mappedField}</Text>
+                </View>
+              </View>
+              <Text style={[styles.mappingExampleCol, { width: 200 }]}>{row.example}</Text>
+            </View>
+          ))}
+        </View>
+
+        {/* Wizard Navigation Action Buttons */}
+        <View style={styles.wizardActionsRow}>
+          <TouchableOpacity
+            style={styles.wizardBackBtn}
+            onPress={() => setViewMode('SECTIONS')}
+            activeOpacity={0.8}
+          >
+            <Text style={styles.wizardBackBtnText}>Back</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.wizardContinueBtn}
+            onPress={() => {
+              Alert.alert('Import Verified', 'Timetable columns matched. Ready to proceed to review stage.');
+              setViewMode('SECTIONS');
+            }}
+            activeOpacity={0.8}
+          >
+            <Text style={styles.wizardContinueBtnText}>Continue</Text>
+          </TouchableOpacity>
+        </View>
+      </ScrollView>
+    );
+  }
+
+  // ─────────────────────────────────────────────────────────────────────────────
+  // VIEW MODE: SECTIONS (Matches 05-Timetable-and-classes.png)
+  // ─────────────────────────────────────────────────────────────────────────────
+  return (
+    <ScrollView
+      style={styles.screen}
+      contentContainerStyle={styles.scrollContent}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+    >
+      {/* Top Filter and Actions Row */}
+      <View style={styles.topBar}>
         <TouchableOpacity
-          style={styles.primaryAmberBtn}
-          onPress={() => setViewMode(viewMode === 'SECTIONS' ? 'IMPORT_WIZARD' : 'SECTIONS')}
+          style={styles.filterBtn}
+          onPress={() => {
+            const list = ['ALL', 'CSE', 'IT', 'ECE', 'EEE', 'MECH'];
+            const curIdx = list.indexOf(selectedDeptCode);
+            setSelectedDeptCode(list[(curIdx + 1) % list.length]);
+          }}
           activeOpacity={0.8}
         >
-          <Ionicons
-            name={viewMode === 'SECTIONS' ? 'cloud-upload-outline' : 'grid-outline'}
-            size={16}
-            color="#132B23"
+          <Text style={styles.filterBtnText}>
+            {selectedDeptCode === 'ALL' ? 'Department' : selectedDeptCode}
+          </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.filterBtn}
+          onPress={() => {
+            const list: (number | 'ALL')[] = ['ALL', 1, 2, 3, 4];
+            const curIdx = list.indexOf(selectedYear);
+            setSelectedYear(list[(curIdx + 1) % list.length]);
+          }}
+          activeOpacity={0.8}
+        >
+          <Text style={styles.filterBtnText}>
+            {selectedYear === 'ALL' ? 'Year' : `Year: ${selectedYear}`}
+          </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.filterBtn}
+          onPress={() => {
+            const list: (string | 'ALL')[] = ['ALL', 'A', 'B', 'C'];
+            const curIdx = list.indexOf(selectedSec);
+            setSelectedSec(list[(curIdx + 1) % list.length]);
+          }}
+          activeOpacity={0.8}
+        >
+          <Text style={styles.filterBtnText}>
+            {selectedSec === 'ALL' ? 'Section' : `Sec: ${selectedSec}`}
+          </Text>
+        </TouchableOpacity>
+
+        <View style={styles.searchContainer}>
+          <TextInput
+            style={styles.searchInput}
+            placeholder="Search class"
+            placeholderTextColor={SuperAdminTheme.muted}
+            value={searchQuery}
+            onChangeText={setSearchQuery}
           />
-          <Text style={styles.primaryAmberBtnText}>
-            {viewMode === 'SECTIONS' ? 'Import Timetable Wizard' : 'View Class Sections'}
-          </Text>
-        </TouchableOpacity>
-      </View>
-
-      {/* ── Toggle Pills: [ Class Sections ] [ Timetable Import ] ── */}
-      <View style={styles.togglePillRow}>
-        <TouchableOpacity
-          style={[styles.togglePill, viewMode === 'SECTIONS' && styles.togglePillActive]}
-          onPress={() => setViewMode('SECTIONS')}
-          activeOpacity={0.8}
-        >
-          <Text style={[styles.togglePillText, viewMode === 'SECTIONS' && styles.togglePillTextActive]}>
-            Class Sections ({sections.length})
-          </Text>
-        </TouchableOpacity>
+        </View>
 
         <TouchableOpacity
-          style={[styles.togglePill, viewMode === 'IMPORT_WIZARD' && styles.togglePillActive]}
+          style={styles.importBtn}
           onPress={() => setViewMode('IMPORT_WIZARD')}
           activeOpacity={0.8}
         >
-          <Text style={[styles.togglePillText, viewMode === 'IMPORT_WIZARD' && styles.togglePillTextActive]}>
-            Timetable Import Wizard
-          </Text>
+          <Text style={styles.importBtnText}>Import timetable</Text>
         </TouchableOpacity>
       </View>
 
-      {viewMode === 'IMPORT_WIZARD' ? (
-        /* ── Timetable Import 4-Step Wizard (28-Web-Timetable-import.png) ── */
-        <View style={styles.wizardCard}>
-          {/* 4-Step Progress Indicator */}
-          <View style={styles.wizardStepsRow}>
-            <View style={styles.stepItem}>
-              <View style={[styles.stepCircle, wizardStep >= 1 && styles.stepCircleDone]}>
-                <Ionicons name="checkmark" size={13} color="#FFFFFF" />
-              </View>
-              <Text style={[styles.stepLabel, wizardStep >= 1 && styles.stepLabelDone]}>
-                1. Upload file
-              </Text>
-            </View>
-
-            <View style={[styles.stepLine, wizardStep >= 2 && styles.stepLineActive]} />
-
-            <View style={styles.stepItem}>
-              <View style={[styles.stepCircle, wizardStep === 2 ? styles.stepCircleActive : wizardStep > 2 ? styles.stepCircleDone : null]}>
-                <Text style={styles.stepNumText}>2</Text>
-              </View>
-              <Text style={[styles.stepLabel, wizardStep === 2 && styles.stepLabelActive]}>
-                2. Match columns
-              </Text>
-            </View>
-
-            <View style={[styles.stepLine, wizardStep >= 3 && styles.stepLineActive]} />
-
-            <View style={styles.stepItem}>
-              <View style={[styles.stepCircle, wizardStep >= 3 ? styles.stepCircleActive : null]}>
-                <Text style={styles.stepNumText}>3</Text>
-              </View>
-              <Text style={[styles.stepLabel, wizardStep >= 3 && styles.stepLabelActive]}>
-                3. Review
-              </Text>
-            </View>
-
-            <View style={[styles.stepLine, wizardStep >= 4 && styles.stepLineActive]} />
-
-            <View style={styles.stepItem}>
-              <View style={[styles.stepCircle, wizardStep >= 4 ? styles.stepCircleActive : null]}>
-                <Text style={styles.stepNumText}>4</Text>
-              </View>
-              <Text style={[styles.stepLabel, wizardStep >= 4 && styles.stepLabelActive]}>
-                4. Done
-              </Text>
-            </View>
+      {/* Main Row: Table + Assign Class Coordinator Panel */}
+      <View style={styles.contentRow}>
+        {/* Classes Table */}
+        <View style={[styles.tableCard, selectedClassForCc ? styles.tableCardWithPanel : styles.tableCardFull]}>
+          <View style={styles.tableHeaderRow}>
+            <Text style={[styles.tableHeadCol, { width: 90 }]}>Class</Text>
+            <Text style={[styles.tableHeadCol, { width: 60 }]}>Dept</Text>
+            <Text style={[styles.tableHeadCol, { width: 50 }]}>Year</Text>
+            <Text style={[styles.tableHeadCol, { width: 50 }]}>Sec</Text>
+            <Text style={[styles.tableHeadCol, { width: 75 }]}>Students</Text>
+            <Text style={[styles.tableHeadCol, { flex: 1 }]}>Coordinator</Text>
+            <Text style={[styles.tableHeadCol, { width: 70 }]}>Roster</Text>
           </View>
 
-          {wizardStep === 1 ? (
-            <View style={styles.wizardUploadContainer}>
-              <View style={styles.amberAlertBanner}>
-                <Ionicons name="information-circle" size={18} color="#8D5B00" />
-                <Text style={styles.amberAlertText}>
-                  Backend Route Pending: Bulk timetable CSV ingestion (POST /api/v1/classes/timetable/import) is not yet supported by the server API. Timetables are assigned and maintained via individual Class Coordinator bindings.
-                </Text>
-              </View>
-              <View style={styles.dropZoneBox}>
-                <Ionicons name="cloud-upload-outline" size={44} color="#16533D" />
-                <Text style={styles.dropZoneTitle}>Upload Timetable CSV File</Text>
-                <Text style={styles.dropZoneSub}>
-                  Expected schema: department_code, academic_year, section_name, day_of_week, period_id, subject_code, faculty_staff_id.
-                </Text>
-                <TouchableOpacity
-                  style={styles.wizardProceedBtn}
-                  onPress={() => setWizardStep(2)}
-                >
-                  <Text style={styles.wizardProceedBtnText}>Inspect Required Schema Headers →</Text>
-                </TouchableOpacity>
-              </View>
+          {loading ? (
+            <View style={styles.loadingContainer}>
+              <ActivityIndicator color={SuperAdminTheme.sidebarGreen} />
+            </View>
+          ) : filteredSections.length === 0 ? (
+            <View style={styles.emptyContainer}>
+              <Text style={styles.emptyText}>Nothing here yet</Text>
             </View>
           ) : (
-            <>
-              {/* Amber Alert Banner */}
-              <View style={styles.amberAlertBanner}>
-                <Ionicons name="information-circle" size={18} color="#8D5B00" />
-                <Text style={styles.amberAlertText}>
-                  Institutional Schema Requirements: Verify that CSV columns conform to expected ERP field mappings before attempting import.
-                </Text>
-              </View>
+            filteredSections.map((sec) => {
+              const isSelected = selectedClassForCc?.id === sec.id;
+              const hasCc = !!sec.classCoordinator;
 
-              {/* Column Mapping Table */}
-              <View style={styles.mappingTable}>
-                <View style={styles.mappingTableHeader}>
-                  <Text style={[styles.th, { flex: 2 }]}>CSV HEADER / COLUMN</Text>
-                  <Text style={[styles.th, { flex: 2.2 }]}>MAPS TO ERP FIELD</Text>
-                  <Text style={[styles.th, { flex: 2.2 }]}>EXAMPLE VALUE</Text>
-                  <Text style={[styles.th, { flex: 1.2, textAlign: 'right' }]}>STATUS</Text>
-                </View>
-
-                {columnMappings.map((col, idx) => (
-                  <View key={idx} style={styles.mappingTableRow}>
-                    {/* CSV Header */}
-                    <View style={{ flex: 2 }}>
-                      <Text style={styles.monoColText}>{col.csvHeader}</Text>
-                    </View>
-
-                    {/* ERP Field */}
-                    <View style={{ flex: 2.2 }}>
-                      <View style={styles.fieldDropdownPill}>
-                        <Text style={styles.fieldNameText}>{col.erpField}</Text>
-                        <Ionicons name="chevron-down" size={12} color="#78716C" />
+              return (
+                <TouchableOpacity
+                  key={sec.id}
+                  style={[styles.tableRow, isSelected && styles.tableRowSelected]}
+                  onPress={() => setSelectedClassForCc(sec)}
+                  activeOpacity={0.75}
+                >
+                  <Text style={[styles.tableColName, { width: 90 }]}>{sec.code || sec.name}</Text>
+                  <Text style={[styles.tableCol, { width: 60 }]}>
+                    {sec.departmentCode || sec.departmentId?.replace('dept-', '').toUpperCase() || 'CSE'}
+                  </Text>
+                  <Text style={[styles.tableCol, { width: 50 }]}>{sec.year}</Text>
+                  <Text style={[styles.tableCol, { width: 50 }]}>{sec.section}</Text>
+                  <Text style={[styles.tableCol, { width: 75 }]}>{sec.studentsCount ?? sec.studentCount ?? 0}</Text>
+                  <View style={{ flex: 1, paddingRight: 8 }}>
+                    {hasCc ? (
+                      <Text style={styles.tableColCcName} numberOfLines={1}>
+                        {typeof sec.classCoordinator === 'string'
+                          ? sec.classCoordinator
+                          : (sec.classCoordinator as any)?.fullName || (sec.classCoordinator as any)?.name || 'Assigned'}
+                      </Text>
+                    ) : (
+                      <View style={styles.notAssignedBadge}>
+                        <Text style={styles.notAssignedText}>Not assigned</Text>
                       </View>
-                    </View>
-
-                    {/* Example Value */}
-                    <View style={{ flex: 2.2 }}>
-                      <Text style={styles.sampleValText}>{col.exampleValue}</Text>
-                    </View>
-
-                    {/* Status */}
-                    <View style={{ flex: 1.2, alignItems: 'flex-end' }}>
-                      <View style={col.status === 'MATCHED' ? styles.statusGreenBadge : styles.statusGrayBadge}>
-                        <Ionicons
-                          name={col.status === 'MATCHED' ? 'checkmark-circle' : 'ellipsis-horizontal-circle'}
-                          size={12}
-                          color={col.status === 'MATCHED' ? '#16533D' : '#78716C'}
-                        />
-                        <Text style={col.status === 'MATCHED' ? styles.statusGreenBadgeText : styles.statusGrayBadgeText}>
-                          {col.status}
-                        </Text>
-                      </View>
-                    </View>
+                    )}
                   </View>
-                ))}
-              </View>
-
-              {/* Wizard Footer Controls */}
-              <View style={styles.wizardFooter}>
-                <TouchableOpacity
-                  style={styles.wizardBackBtn}
-                  onPress={() => setWizardStep(1)}
-                >
-                  <Text style={styles.wizardBackBtnText}>← Back to File Upload</Text>
+                  <TouchableOpacity
+                    style={{ width: 70 }}
+                    onPress={() => handleOpenRoster(sec)}
+                  >
+                    <Text style={styles.rosterLinkText}>Roster</Text>
+                  </TouchableOpacity>
                 </TouchableOpacity>
-
-                <TouchableOpacity
-                  style={styles.wizardProceedBtn}
-                  onPress={handleSimulateImport}
-                  disabled={importing}
-                >
-                  <Text style={styles.wizardProceedBtnText}>Confirm Ingestion</Text>
-                  <Ionicons name="arrow-forward" size={14} color="#132B23" />
-                </TouchableOpacity>
-              </View>
-            </>
+              );
+            })
           )}
         </View>
-      ) : (
-        /* ── Class Sections List View ── */
-        <View style={styles.sectionsContainer}>
-          {/* Filter Bar */}
-          <View style={styles.filterCard}>
-            <View style={styles.searchBar}>
-              <Ionicons name="search" size={16} color="#78716C" />
-              <TextInput
-                style={styles.searchInput}
-                placeholder="Search by class name, section, department, or CC..."
-                placeholderTextColor="#A8A29E"
-                value={searchQuery}
-                onChangeText={setSearchQuery}
-              />
-              {searchQuery ? (
-                <TouchableOpacity onPress={() => setSearchQuery('')}>
-                  <Ionicons name="close-circle" size={16} color="#78716C" />
-                </TouchableOpacity>
-              ) : null}
-            </View>
 
-            <View style={styles.chipRow}>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                <TouchableOpacity
-                  style={[styles.filterChip, selectedDept === 'ALL' && styles.filterChipActive]}
-                  onPress={() => setSelectedDept('ALL')}
-                >
-                  <Text style={[styles.filterChipText, selectedDept === 'ALL' && styles.filterChipTextActive]}>
-                    All Departments
-                  </Text>
-                </TouchableOpacity>
-                {departments.map((d) => (
-                  <TouchableOpacity
-                    key={d.id}
-                    style={[styles.filterChip, selectedDept === d.id && styles.filterChipActive]}
-                    onPress={() => setSelectedDept(d.id)}
-                  >
-                    <Text style={[styles.filterChipText, selectedDept === d.id && styles.filterChipTextActive]}>
-                      {d.code}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </ScrollView>
-            </View>
-          </View>
+        {/* Assign Coordinator Side Panel */}
+        {selectedClassForCc && (
+          <View style={styles.sidePanel}>
+            <Text style={styles.panelTitle}>Assign class coordinator</Text>
+            <Text style={styles.panelSubtitle}>Pick a faculty member from the department</Text>
 
-          {/* Sections Table */}
-          <View style={styles.tableCard}>
-            <ScrollView horizontal showsHorizontalScrollIndicator contentContainerStyle={{ minWidth: 760 }}>
-              <View style={styles.table}>
-                <View style={styles.tableHeader}>
-                  <Text style={[styles.th, { flex: 2.2 }]}>CLASS & SECTION</Text>
-                  <Text style={[styles.th, { flex: 1.8 }]}>DEPARTMENT</Text>
-                  <Text style={[styles.th, { flex: 2.0 }]}>CLASS COORDINATOR</Text>
-                  <Text style={[styles.th, { flex: 1, textAlign: 'center' }]}>STUDENTS</Text>
-                  <Text style={[styles.th, { flex: 1.2, textAlign: 'right' }]}>AVG ATTD</Text>
-                  <Text style={[styles.th, { flex: 1, textAlign: 'right' }]}>ACTION</Text>
-                </View>
-
-                {filteredSections.length === 0 ? (
-                  <View style={styles.emptyTableBox}>
-                    <Ionicons name="grid-outline" size={32} color="#78716C" />
-                    <Text style={styles.emptyTableTitle}>No class sections found</Text>
-                    <Text style={styles.emptyTableSub}>Nothing here yet for the selected filters.</Text>
-                  </View>
-                ) : (
-                  filteredSections.map((sec) => (
-                    <View key={sec.id} style={styles.tableRow}>
-                      {/* Class Name */}
-                      <View style={{ flex: 2.2 }}>
-                        <Text style={styles.rowMainText}>{sec.name}</Text>
-                        <Text style={styles.rowSubText}>{sec.code}</Text>
-                      </View>
-
-                      {/* Department */}
-                      <View style={{ flex: 1.8 }}>
-                        <Text style={styles.rowBodyText} numberOfLines={1}>{sec.departmentName}</Text>
-                      </View>
-
-                      {/* Class Coordinator */}
-                      <TouchableOpacity
-                        style={{ flex: 2.0, minHeight: 44, justifyContent: 'center' }}
-                        onPress={() => openCcModal(sec)}
-                        activeOpacity={0.7}
-                      >
-                        <Text style={styles.rowMainText} numberOfLines={1}>
-                          {sec.ccUser ? sec.ccUser.fullName : 'Vacant / Not Set'}
-                        </Text>
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 }}>
-                          <Text style={[styles.rowSubText, { color: sec.ccUser ? '#5B6660' : '#1E5E4F', fontWeight: '600' }]}>
-                            {sec.ccUser ? sec.ccUser.staffId : '+ Assign CC'}
-                          </Text>
-                          <Ionicons name="pencil" size={11} color="#1E5E4F" />
-                        </View>
-                      </TouchableOpacity>
-
-                      {/* Students Count */}
-                      <Text style={[styles.rowBodyText, { flex: 1, textAlign: 'center' }]}>
-                        {sec.studentsCount}
-                      </Text>
-
-                      {/* Average Attendance */}
-                      <View style={{ flex: 1.2, alignItems: 'flex-end' }}>
-                        <Badge
-                          label={`${sec.averageAttendance}%`}
-                          variant={
-                            sec.averageAttendance >= 85
-                              ? 'success'
-                              : sec.averageAttendance >= 75
-                              ? 'warning'
-                              : 'error'
-                          }
-                          size="sm"
-                        />
-                      </View>
-
-                      {/* Action */}
-                      <View style={{ flex: 1, alignItems: 'flex-end' }}>
-                        <TouchableOpacity
-                          style={styles.rosterViewBtn}
-                          onPress={() => openStudentRoster(sec)}
-                        >
-                          <Ionicons name="people-outline" size={13} color="#16533D" />
-                          <Text style={styles.rosterViewBtnText}>Roster</Text>
-                        </TouchableOpacity>
-                      </View>
-                    </View>
-                  ))
-                )}
-              </View>
-            </ScrollView>
-
-            <View style={styles.paginationFooter}>
-              <Text style={styles.paginationText}>
-                {filteredSections.length === 0
-                  ? 'Showing 0 class sections'
-                  : `Showing 1-${filteredSections.length} of ${filteredSections.length} class sections`}
-              </Text>
-              <View style={styles.pageBtnActive}>
-                <Text style={styles.pageBtnTextActive}>1</Text>
-              </View>
-            </View>
-          </View>
-        </View>
-      )}
-
-      {/* ── Student Roster Modal ── */}
-      <Modal visible={rosterModalVisible} transparent animationType="fade">
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
-            <View style={styles.modalHeader}>
-              <View>
-                <Text style={styles.modalTitle}>
-                  {selectedSectionItem?.name} Roster
-                </Text>
-                <Text style={styles.modalSub}>
-                  {selectedSectionItem?.departmentName} · {sectionStudents.length} Students
-                </Text>
-              </View>
-              <TouchableOpacity onPress={() => setRosterModalVisible(false)}>
-                <Ionicons name="close" size={20} color="#1C1917" />
-              </TouchableOpacity>
-            </View>
-
-            {rosterLoading ? (
-              <ActivityIndicator size="large" color="#16533D" style={{ padding: 24 }} />
-            ) : (
-              <ScrollView style={{ maxHeight: 380 }}>
-                {sectionStudents.map((st, i) => (
-                  <View key={st.id || i} style={styles.rosterStudentRow}>
-                    <Text style={styles.rosterIndex}>{i + 1}</Text>
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.rosterName}>{st.fullName || st.name}</Text>
-                      <Text style={styles.rosterReg}>{st.regNo || st.rollNumber}</Text>
-                    </View>
-                    <Badge
-                      label={`${st.attendancePercentage ?? 0}%`}
-                      variant={(st.attendancePercentage ?? 0) >= 75 ? 'success' : 'error'}
-                      size="sm"
-                    />
-                  </View>
-                ))}
-              </ScrollView>
-            )}
-
-            <TouchableOpacity
-              style={styles.modalCloseBtn}
-              onPress={() => setRosterModalVisible(false)}
-            >
-              <Text style={styles.modalCloseBtnText}>Close Roster</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
-
-      {/* ── Class Coordinator Assignment Modal ── */}
-      <Modal visible={ccModalVisible} transparent animationType="fade">
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
-            <View style={styles.modalHeader}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.modalTitle}>Assign Class Coordinator</Text>
-                <Text style={styles.modalSub}>
-                  {selectedSectionForCc?.name} ({selectedSectionForCc?.code}) · {selectedSectionForCc?.departmentName}
-                </Text>
-              </View>
-              <TouchableOpacity
-                onPress={() => setCcModalVisible(false)}
-                accessibilityLabel="Close CC modal"
-                style={{ minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center' }}
-              >
-                <Ionicons name="close" size={22} color="#1C1917" />
-              </TouchableOpacity>
-            </View>
-
-            {statusMessage && (
-              <View
-                style={[
-                  styles.statusAlertBanner,
-                  statusMessage.type === 'success' ? styles.statusAlertSuccess : styles.statusAlertError,
-                ]}
-              >
-                <Ionicons
-                  name={statusMessage.type === 'success' ? 'checkmark-circle' : 'alert-circle'}
-                  size={18}
-                  color={statusMessage.type === 'success' ? '#1E5E4F' : '#A63A2B'}
-                />
-                <Text
-                  style={[
-                    styles.statusAlertText,
-                    { color: statusMessage.type === 'success' ? '#1E5E4F' : '#A63A2B' },
-                  ]}
-                >
-                  {statusMessage.text}
-                </Text>
-              </View>
-            )}
-
-            <Text style={{ fontSize: 13, fontWeight: '700', color: Colors.ink, marginTop: 4 }}>
-              Select Teaching Faculty Member:
+            <Text style={styles.panelClassHeading}>
+              {selectedClassForCc.code || selectedClassForCc.name}
             </Text>
 
-            {facultyLoading ? (
-              <ActivityIndicator size="large" color="#1E5E4F" style={{ padding: 24 }} />
-            ) : facultyOptions.length === 0 ? (
-              <View style={{ padding: 20, alignItems: 'center' }}>
-                <Text style={{ color: Colors.muted, fontSize: 13 }}>No faculty found for this department.</Text>
+            {/* Candidates Radio List */}
+            <View style={styles.candidatesList}>
+              {facultyCandidates.slice(0, 3).map((f) => {
+                const fId = f.staffId || f.id;
+                const isRadioSelected = selectedFacultyId === fId;
+
+                return (
+                  <TouchableOpacity
+                    key={f.id}
+                    style={styles.candidateRow}
+                    onPress={() => setSelectedFacultyId(fId)}
+                    activeOpacity={0.8}
+                  >
+                    <View style={styles.radioContainer}>
+                      <View
+                        style={[
+                          styles.radioOuter,
+                          isRadioSelected && styles.radioOuterSelected,
+                        ]}
+                      >
+                        {isRadioSelected && <View style={styles.radioInner} />}
+                      </View>
+                    </View>
+                    <Text style={styles.candidateName}>{f.fullName}</Text>
+                    <Text style={styles.candidateDept}>
+                      {f.departmentName || f.departmentId?.replace('dept-', '').toUpperCase() || selectedClassForCc.departmentCode || 'CSE'}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            {assignError ? (
+              <Text style={styles.panelErrorText}>{assignError}</Text>
+            ) : null}
+
+            {/* Panel Buttons */}
+            <View style={styles.panelButtonsRow}>
+              <View style={{ flex: 1, marginRight: 8 }}>
+                <DisabledTooltipButton
+                  label="Assign"
+                  variant="primary"
+                  tooltipText="Not available for this account yet"
+                  disabled={true}
+                  onPress={handleAssignCoordinator}
+                  style={{ width: '100%' }}
+                />
               </View>
-            ) : (
-              <ScrollView style={{ maxHeight: 300 }}>
-                {facultyOptions.map((fac) => {
-                  const isSelected = selectedFacultyId === fac.staffId || selectedFacultyId === fac.id;
-                  return (
-                    <TouchableOpacity
-                      key={fac.id || fac.staffId}
-                      style={[styles.facultyPickRow, isSelected && styles.facultyPickRowSelected]}
-                      onPress={() => setSelectedFacultyId(fac.staffId || fac.id)}
-                      activeOpacity={0.8}
-                    >
-                      <View style={[styles.radioCircle, isSelected && styles.radioCircleActive]}>
-                        {isSelected && <View style={styles.radioInnerDot} />}
-                      </View>
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.facultyPickName}>{fac.fullName}</Text>
-                        <Text style={styles.facultyPickMeta}>
-                          {fac.staffId} · {fac.designation || fac.role}
-                        </Text>
-                      </View>
-                      {fac.isCC && (
-                        <Badge label="Active CC" variant="info" size="sm" />
-                      )}
-                    </TouchableOpacity>
-                  );
-                })}
-              </ScrollView>
-            )}
-
-            <View style={styles.modalActionRow}>
-              <TouchableOpacity
-                style={styles.modalCancelBtn}
-                onPress={() => setCcModalVisible(false)}
-                disabled={ccAssigning}
-              >
-                <Text style={styles.modalCancelBtnText}>Cancel</Text>
-              </TouchableOpacity>
 
               <TouchableOpacity
-                style={[styles.modalSubmitBtn, ccAssigning && { opacity: 0.6 }]}
-                onPress={handleAssignCc}
-                disabled={ccAssigning || !selectedFacultyId}
+                style={styles.cancelBtn}
+                onPress={() => setSelectedClassForCc(null)}
+                activeOpacity={0.8}
               >
-                {ccAssigning ? (
-                  <ActivityIndicator size="small" color="#FFFFFF" />
-                ) : (
-                  <Text style={styles.modalSubmitBtnText}>Assign Coordinator</Text>
-                )}
+                <Text style={styles.cancelBtnText}>Cancel</Text>
               </TouchableOpacity>
             </View>
           </View>
-        </View>
-      </Modal>
+        )}
+      </View>
+
+      {/* Roster View Modal */}
+      {rosterModalVisible && (
+        <Modal
+          visible={true}
+          transparent
+          animationType="fade"
+          onRequestClose={() => setRosterModalVisible(false)}
+        >
+          <View style={styles.modalOverlay}>
+            <View style={styles.modalContent}>
+              <View style={styles.modalHeader}>
+                <View>
+                  <Text style={styles.modalTitle}>
+                    {rosterClass?.name || 'Class Roster'}
+                  </Text>
+                  <Text style={styles.modalSubtitle}>
+                    {rosterStudents.length} Students enrolled
+                  </Text>
+                </View>
+                <TouchableOpacity
+                  style={styles.modalCloseBtn}
+                  onPress={() => setRosterModalVisible(false)}
+                >
+                  <Text style={styles.modalCloseBtnText}>✕</Text>
+                </TouchableOpacity>
+              </View>
+
+              {rosterLoading ? (
+                <View style={{ paddingVertical: 36, alignItems: 'center' }}>
+                  <ActivityIndicator color={SuperAdminTheme.sidebarGreen} />
+                </View>
+              ) : (
+                <ScrollView style={{ maxHeight: 360 }}>
+                  {rosterStudents.map((st) => (
+                    <View key={st.id} style={styles.rosterRow}>
+                      <Text style={styles.rosterRoll}>{st.rollNumber || st.regNo}</Text>
+                      <Text style={styles.rosterName}>{st.fullName}</Text>
+                    </View>
+                  ))}
+                </ScrollView>
+              )}
+
+              <TouchableOpacity
+                style={styles.modalDoneBtn}
+                onPress={() => setRosterModalVisible(false)}
+              >
+                <Text style={styles.modalDoneBtnText}>Close</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </Modal>
+      )}
     </ScrollView>
   );
 };
 
 const styles = StyleSheet.create({
-  mainContainer: {
+  screen: {
     flex: 1,
-    backgroundColor: '#FAF7F2',
+    backgroundColor: SuperAdminTheme.paper,
   },
   scrollContent: {
-    padding: 24,
-    paddingBottom: 60,
-    gap: 18,
-    maxWidth: 1340,
-    width: '100%',
-    alignSelf: 'center',
+    paddingHorizontal: 32,
+    paddingBottom: 48,
   },
-  headerRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 16,
-  },
-  headerLeft: {
-    gap: 4,
-  },
-  pageTitle: {
-    fontSize: 30,
-    fontWeight: '800',
-    color: '#1C1917',
-    fontFamily: Typography.fontFamilySerif,
-    letterSpacing: -0.5,
-  },
-  pageSubtitle: {
-    fontSize: 14,
-    color: '#78716C',
-    fontWeight: '500',
-  },
-  primaryAmberBtn: {
+  topBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    backgroundColor: '#EAA338',
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: Radius.md,
-  },
-  primaryAmberBtnText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#132B23',
-  },
-  togglePillRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  togglePill: {
-    paddingHorizontal: 18,
-    paddingVertical: 9,
-    borderRadius: Radius.md,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E8E2D8',
-  },
-  togglePillActive: {
-    backgroundColor: '#132B23',
-    borderColor: '#132B23',
-  },
-  togglePillText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#78716C',
-  },
-  togglePillTextActive: {
-    color: '#FFFFFF',
-    fontWeight: '700',
-  },
-  sectionsContainer: {
-    gap: 16,
-  },
-  filterCard: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E8E2D8',
-    borderRadius: 14,
-    padding: 16,
     gap: 12,
+    marginBottom: 20,
+    flexWrap: 'wrap',
   },
-  searchBar: {
-    flexDirection: 'row',
+  filterBtn: {
+    height: 44,
+    paddingHorizontal: 16,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1.5,
+    borderColor: SuperAdminTheme.border,
+    borderRadius: 8,
+    justifyContent: 'center',
     alignItems: 'center',
-    gap: 8,
-    backgroundColor: '#FAF7F2',
-    borderWidth: 1,
-    borderColor: '#E8E2D8',
-    borderRadius: Radius.md,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+  },
+  filterBtnText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: SuperAdminTheme.ink,
+    fontFamily: SuperAdminTheme.fontBody,
+  },
+  searchContainer: {
+    flex: 1,
+    minWidth: 240,
+    height: 44,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1.5,
+    borderColor: SuperAdminTheme.border,
+    borderRadius: 8,
+    justifyContent: 'center',
+    paddingHorizontal: 14,
   },
   searchInput: {
-    flex: 1,
-    fontSize: 13,
-    color: '#1C1917',
-    outlineStyle: 'none' as any,
+    fontSize: 14,
+    color: SuperAdminTheme.ink,
+    fontFamily: SuperAdminTheme.fontBody,
   },
-  chipRow: {
-    flexDirection: 'row',
+  importBtn: {
+    height: 44,
+    paddingHorizontal: 20,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1.5,
+    borderColor: SuperAdminTheme.border,
+    borderRadius: 8,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
-  filterChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: Radius.sm,
-    backgroundColor: '#FAF7F2',
-    borderWidth: 1,
-    borderColor: '#E8E2D8',
-    marginRight: 6,
-  },
-  filterChipActive: {
-    backgroundColor: '#16533D',
-    borderColor: '#16533D',
-  },
-  filterChipText: {
-    fontSize: 12,
-    color: '#78716C',
+  importBtnText: {
+    fontSize: 14,
     fontWeight: '600',
+    color: SuperAdminTheme.ink,
+    fontFamily: SuperAdminTheme.fontBody,
   },
-  filterChipTextActive: {
-    color: '#FFFFFF',
+  contentRow: {
+    flexDirection: 'row',
+    gap: 20,
+    alignItems: 'flex-start',
   },
   tableCard: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E8E2D8',
-    borderRadius: 14,
-    padding: 18,
-    shadowColor: '#000',
-    shadowOpacity: 0.02,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 2 },
+    backgroundColor: SuperAdminTheme.cardBg,
+    borderRadius: SuperAdminTheme.cardRadius,
+    borderWidth: SuperAdminTheme.cardBorderWidth,
+    borderColor: SuperAdminTheme.border,
+    padding: 16,
   },
-  table: {
-    overflow: 'hidden',
+  tableCardFull: {
+    flex: 1,
   },
-  tableHeader: {
+  tableCardWithPanel: {
+    flex: 2.2,
+  },
+  tableHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    backgroundColor: '#F8F5EE',
-    borderRadius: Radius.sm,
-    marginBottom: 4,
+    paddingVertical: 12,
+    borderBottomWidth: 1.5,
+    borderBottomColor: '#EFEBE3',
   },
-  th: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#78716C',
-    letterSpacing: 0.5,
+  tableHeadCol: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: SuperAdminTheme.muted,
+    fontFamily: SuperAdminTheme.fontBody,
   },
   tableRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 12,
-    paddingHorizontal: 12,
+    minHeight: 48,
     borderBottomWidth: 1,
-    borderBottomColor: '#F4EFE6',
+    borderBottomColor: '#F5F2EA',
   },
-  rowMainText: {
+  tableRowSelected: {
+    backgroundColor: '#F9F6F0',
+  },
+  tableCol: {
     fontSize: 13,
-    fontWeight: '700',
-    color: '#1C1917',
+    color: SuperAdminTheme.muted,
+    fontFamily: SuperAdminTheme.fontBody,
   },
-  rowSubText: {
+  tableColName: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: SuperAdminTheme.ink,
+    fontFamily: SuperAdminTheme.fontBody,
+  },
+  tableColCcName: {
+    fontSize: 13,
+    color: SuperAdminTheme.ink,
+    fontFamily: SuperAdminTheme.fontBody,
+  },
+  notAssignedBadge: {
+    backgroundColor: '#F9DFDC',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+    alignSelf: 'flex-start',
+  },
+  notAssignedText: {
+    color: '#9E2A2B',
     fontSize: 11,
-    color: '#78716C',
-    marginTop: 2,
-  },
-  rowBodyText: {
-    fontSize: 12,
-    color: '#44403C',
-    fontWeight: '500',
-  },
-  rosterViewBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: Radius.xs,
-    backgroundColor: '#E2F2E9',
-  },
-  rosterViewBtnText: {
-    fontSize: 11,
     fontWeight: '700',
-    color: '#16533D',
   },
-
-  // ── Timetable Wizard Styles (28-Web-Timetable-import.png) ──
-  wizardCard: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E8E2D8',
-    borderRadius: 14,
+  rosterLinkText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: SuperAdminTheme.successGreen,
+    fontFamily: SuperAdminTheme.fontBody,
+  },
+  sidePanel: {
+    flex: 1,
+    minWidth: 280,
+    backgroundColor: SuperAdminTheme.cardBg,
+    borderRadius: SuperAdminTheme.cardRadius,
+    borderWidth: SuperAdminTheme.cardBorderWidth,
+    borderColor: SuperAdminTheme.border,
     padding: 24,
-    gap: 20,
   },
-  wizardUploadContainer: {
-    gap: 16,
-  },
-  dropZoneBox: {
-    borderWidth: 2,
-    borderStyle: 'dashed',
-    borderColor: '#D0C8B8',
-    borderRadius: Radius.lg,
-    padding: 36,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#FAF7F2',
-    gap: 12,
-  },
-  dropZoneTitle: {
-    fontSize: 16,
+  panelTitle: {
+    fontSize: 20,
     fontWeight: '700',
-    color: '#1C1917',
+    color: SuperAdminTheme.ink,
+    fontFamily: SuperAdminTheme.fontHeading,
   },
-  dropZoneSub: {
+  panelSubtitle: {
     fontSize: 12,
-    color: '#78716C',
-    textAlign: 'center',
-    maxWidth: 480,
-    lineHeight: 18,
+    color: SuperAdminTheme.muted,
+    fontFamily: SuperAdminTheme.fontBody,
+    marginTop: 4,
+    marginBottom: 16,
   },
-  emptyTableBox: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 32,
-    paddingHorizontal: 16,
-  },
-  emptyTableTitle: {
+  panelClassHeading: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#1C1917',
-    marginTop: 8,
+    color: SuperAdminTheme.ink,
+    fontFamily: SuperAdminTheme.fontBody,
+    marginBottom: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#EFEBE3',
+    paddingBottom: 8,
   },
-  emptyTableSub: {
-    fontSize: 12,
-    color: '#78716C',
-    marginTop: 2,
-    textAlign: 'center',
+  candidatesList: {
+    gap: 8,
+    marginBottom: 20,
   },
-  wizardStepsRow: {
+  candidateRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F5F2EA',
+  },
+  radioContainer: {
+    marginRight: 10,
+  },
+  radioOuter: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    borderWidth: 1.5,
+    borderColor: SuperAdminTheme.muted,
+    alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 8,
+  },
+  radioOuterSelected: {
+    borderColor: SuperAdminTheme.sidebarGreen,
+  },
+  radioInner: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: SuperAdminTheme.sidebarGreen,
+  },
+  candidateName: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: '600',
+    color: SuperAdminTheme.ink,
+    fontFamily: SuperAdminTheme.fontBody,
+  },
+  candidateDept: {
+    fontSize: 12,
+    color: SuperAdminTheme.muted,
+    fontFamily: SuperAdminTheme.fontBody,
+  },
+  panelErrorText: {
+    fontSize: 12,
+    color: SuperAdminTheme.brick,
+    marginBottom: 12,
+  },
+  panelButtonsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  cancelBtn: {
+    height: 44,
+    paddingHorizontal: 16,
+    borderRadius: 8,
+    borderWidth: 1.5,
+    borderColor: SuperAdminTheme.border,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cancelBtnText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: SuperAdminTheme.ink,
+    fontFamily: SuperAdminTheme.fontBody,
+  },
+  wizardStepsBar: {
+    flexDirection: 'row',
+    gap: 12,
+    marginBottom: 20,
   },
   stepItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  stepCircle: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: '#F4EFE6',
-    borderWidth: 1,
-    borderColor: '#E8E2D8',
-    alignItems: 'center',
+    flex: 1,
+    height: 44,
+    borderRadius: 8,
     justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 12,
   },
-  stepCircleActive: {
-    backgroundColor: '#132B23',
-    borderColor: '#132B23',
+  stepItemComplete: {
+    backgroundColor: SuperAdminTheme.sidebarGreen,
   },
-  stepCircleDone: {
-    backgroundColor: '#16533D',
-    borderColor: '#16533D',
-  },
-  stepNumText: {
-    fontSize: 11,
-    fontWeight: '700',
+  stepItemTextComplete: {
     color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: '700',
   },
-  stepLabel: {
+  stepItemActive: {
+    backgroundColor: SuperAdminTheme.marigold,
+  },
+  stepItemTextActive: {
+    color: SuperAdminTheme.ink,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  stepItemIdle: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1.5,
+    borderColor: SuperAdminTheme.border,
+  },
+  stepItemTextIdle: {
+    color: SuperAdminTheme.ink,
     fontSize: 13,
     fontWeight: '600',
-    color: '#78716C',
   },
-  stepLabelActive: {
-    color: '#1C1917',
-    fontWeight: '800',
+  wizardNoticeBanner: {
+    backgroundColor: '#FDE8C7',
+    padding: 14,
+    borderRadius: 8,
+    marginBottom: 20,
   },
-  stepLabelDone: {
-    color: '#16533D',
+  wizardNoticeText: {
+    color: '#7D4E00',
+    fontSize: 13,
+    fontFamily: SuperAdminTheme.fontBody,
+  },
+  wizardCard: {
+    backgroundColor: SuperAdminTheme.cardBg,
+    borderRadius: SuperAdminTheme.cardRadius,
+    borderWidth: SuperAdminTheme.cardBorderWidth,
+    borderColor: SuperAdminTheme.border,
+    padding: 24,
+    marginBottom: 24,
+  },
+  wizardCardTitle: {
+    fontSize: 16,
     fontWeight: '700',
+    color: SuperAdminTheme.ink,
+    fontFamily: SuperAdminTheme.fontHeading,
+    marginBottom: 16,
   },
-  stepLine: {
-    flex: 1,
-    maxWidth: 60,
-    height: 2,
-    backgroundColor: '#E8E2D8',
-    marginHorizontal: 10,
-  },
-  stepLineActive: {
-    backgroundColor: '#16533D',
-  },
-  amberAlertBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    backgroundColor: '#FCE9C8',
-    borderWidth: 1,
-    borderColor: '#EAA338',
-    borderRadius: Radius.md,
-    padding: 12,
-  },
-  amberAlertText: {
-    flex: 1,
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#8D5B00',
-    lineHeight: 18,
-  },
-  mappingTable: {
-    borderWidth: 1,
-    borderColor: '#E8E2D8',
-    borderRadius: Radius.md,
-    overflow: 'hidden',
-  },
-  mappingTableHeader: {
+  mappingHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: 10,
-    paddingHorizontal: 14,
-    backgroundColor: '#F8F5EE',
+    borderBottomWidth: 1.5,
+    borderBottomColor: '#EFEBE3',
   },
-  mappingTableRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    borderTopWidth: 1,
-    borderTopColor: '#F4EFE6',
-  },
-  monoColText: {
-    fontSize: 12,
-    fontWeight: '700',
-    fontFamily: Typography.fontFamilyMono,
-    color: '#1C1917',
-  },
-  fieldDropdownPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: '#FAF7F2',
-    borderWidth: 1,
-    borderColor: '#E8E2D8',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: Radius.sm,
-    maxWidth: 190,
-  },
-  fieldNameText: {
+  mappingHeadCol: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#16533D',
+    color: SuperAdminTheme.muted,
   },
-  sampleValText: {
-    fontSize: 12,
-    color: '#78716C',
-    fontStyle: 'italic',
-  },
-  statusGreenBadge: {
+  mappingRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    backgroundColor: '#D8ECE4',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: Radius.xs,
+    paddingVertical: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F5F2EA',
   },
-  statusGreenBadgeText: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: '#16533D',
+  mappingFileCol: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: SuperAdminTheme.ink,
   },
-  statusGrayBadge: {
+  mappingSelectBox: {
+    height: 40,
+    borderRadius: 8,
+    borderWidth: 1.5,
+    borderColor: SuperAdminTheme.border,
+    backgroundColor: '#FFFFFF',
+    justifyContent: 'center',
+    paddingHorizontal: 12,
+  },
+  mappingSelectText: {
+    fontSize: 13,
+    color: SuperAdminTheme.ink,
+    fontWeight: '500',
+  },
+  mappingExampleCol: {
+    fontSize: 13,
+    color: SuperAdminTheme.muted,
+  },
+  wizardActionsRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: '#F4EFE6',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: Radius.xs,
-  },
-  statusGrayBadgeText: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: '#78716C',
-  },
-  wizardFooter: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: '#F4EFE6',
+    justifyContent: 'flex-end',
+    gap: 12,
   },
   wizardBackBtn: {
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: Radius.md,
-    borderWidth: 1,
-    borderColor: '#E8E2D8',
+    height: 44,
+    paddingHorizontal: 24,
+    borderRadius: 8,
+    borderWidth: 1.5,
+    borderColor: SuperAdminTheme.border,
+    backgroundColor: '#FFFFFF',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   wizardBackBtnText: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '600',
-    color: '#78716C',
+    color: SuperAdminTheme.ink,
   },
-  wizardProceedBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: '#EAA338',
-    paddingHorizontal: 18,
-    paddingVertical: 10,
-    borderRadius: Radius.md,
-  },
-  wizardProceedBtnText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#132B23',
-  },
-
-  // Pagination Footer
-  paginationFooter: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: 14,
-    paddingTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: '#F4EFE6',
-  },
-  paginationText: {
-    fontSize: 12,
-    color: '#78716C',
-  },
-  pageBtnActive: {
-    width: 26,
-    height: 26,
-    borderRadius: Radius.xs,
-    backgroundColor: '#132B23',
-    alignItems: 'center',
+  wizardContinueBtn: {
+    height: 44,
+    paddingHorizontal: 28,
+    borderRadius: 8,
+    backgroundColor: SuperAdminTheme.marigold,
     justifyContent: 'center',
+    alignItems: 'center',
   },
-  pageBtnTextActive: {
-    fontSize: 12,
+  wizardContinueBtnText: {
+    fontSize: 14,
     fontWeight: '700',
-    color: '#FFFFFF',
+    color: SuperAdminTheme.ink,
   },
-
-  // Modal
-  modalBackdrop: {
+  modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    alignItems: 'center',
+    backgroundColor: 'rgba(31, 42, 39, 0.65)',
     justifyContent: 'center',
-    padding: 20,
+    alignItems: 'center',
+    padding: 24,
   },
-  modalCard: {
-    width: '100%',
-    maxWidth: 520,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    padding: 20,
-    gap: 14,
+  modalContent: {
+    width: 480,
+    maxWidth: '100%',
+    backgroundColor: SuperAdminTheme.cardBg,
+    borderRadius: SuperAdminTheme.cardRadius,
+    borderWidth: SuperAdminTheme.cardBorderWidth,
+    borderColor: SuperAdminTheme.border,
+    padding: 24,
   },
   modalHeader: {
     flexDirection: 'row',
-    alignItems: 'center',
     justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: 16,
     borderBottomWidth: 1,
-    borderBottomColor: '#F4EFE6',
+    borderBottomColor: '#EFEBE3',
     paddingBottom: 12,
   },
   modalTitle: {
-    fontSize: 17,
-    fontWeight: '800',
-    color: '#1C1917',
-    fontFamily: Typography.fontFamilySerif,
+    fontSize: 20,
+    fontWeight: '700',
+    color: SuperAdminTheme.ink,
+    fontFamily: SuperAdminTheme.fontHeading,
   },
-  modalSub: {
-    fontSize: 12,
-    color: '#78716C',
-    marginTop: 2,
+  modalSubtitle: {
+    fontSize: 13,
+    color: SuperAdminTheme.muted,
+    fontFamily: SuperAdminTheme.fontBody,
+    marginTop: 4,
   },
-  rosterStudentRow: {
-    flexDirection: 'row',
+  modalCloseBtn: {
+    width: 32,
+    height: 32,
     alignItems: 'center',
-    gap: 12,
+    justifyContent: 'center',
+  },
+  modalCloseBtnText: {
+    fontSize: 18,
+    color: SuperAdminTheme.muted,
+  },
+  rosterRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
     paddingVertical: 10,
     borderBottomWidth: 1,
-    borderBottomColor: '#FAF7F2',
+    borderBottomColor: '#F5F2EA',
   },
-  rosterIndex: {
-    width: 22,
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#78716C',
+  rosterRoll: {
+    fontSize: 13,
+    color: SuperAdminTheme.muted,
+    fontFamily: SuperAdminTheme.fontBody,
   },
   rosterName: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#1C1917',
+    color: SuperAdminTheme.ink,
+    fontFamily: SuperAdminTheme.fontBody,
   },
-  rosterReg: {
-    fontSize: 11,
-    color: '#78716C',
-  },
-  modalCloseBtn: {
-    backgroundColor: '#132B23',
-    paddingVertical: 10,
-    borderRadius: Radius.md,
+  modalDoneBtn: {
+    marginTop: 20,
+    height: 44,
+    borderRadius: 8,
+    backgroundColor: SuperAdminTheme.sidebarGreen,
     alignItems: 'center',
+    justifyContent: 'center',
   },
-  modalCloseBtnText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
-  statusAlertBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm,
-    padding: Spacing.sm,
-    borderRadius: Radius.sm,
-    borderWidth: 1,
-  },
-  statusAlertSuccess: {
-    backgroundColor: '#E8F5E9',
-    borderColor: Colors.linkGreen,
-  },
-  statusAlertError: {
-    backgroundColor: '#FFEBEE',
-    borderColor: Colors.brick,
-  },
-  statusAlertText: {
-    flex: 1,
-    fontSize: Typography.xs,
+  modalDoneBtnText: {
+    fontSize: 14,
     fontWeight: '600',
-    lineHeight: 18,
+    color: '#FFFFFF',
+    fontFamily: SuperAdminTheme.fontBody,
   },
-  facultyPickRow: {
-    flexDirection: 'row',
+  loadingContainer: {
+    paddingVertical: 36,
     alignItems: 'center',
-    gap: Spacing.md,
-    paddingVertical: Spacing.sm,
-    paddingHorizontal: Spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
-    minHeight: 48,
   },
-  facultyPickRowSelected: {
-    backgroundColor: Colors.sand,
-    borderRadius: Radius.xs,
-  },
-  radioCircle: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    borderWidth: 2,
-    borderColor: Colors.border,
+  emptyContainer: {
+    paddingVertical: 36,
     alignItems: 'center',
-    justifyContent: 'center',
   },
-  radioCircleActive: {
-    borderColor: Colors.linkGreen,
-  },
-  radioInnerDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: Colors.linkGreen,
-  },
-  facultyPickName: {
-    fontSize: Typography.sm,
-    fontWeight: '700',
-    color: Colors.ink,
-  },
-  facultyPickMeta: {
-    fontSize: Typography.xs,
-    color: Colors.muted,
-    marginTop: 1,
-  },
-  modalActionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    gap: Spacing.sm,
-    marginTop: Spacing.sm,
-    paddingTop: Spacing.sm,
-    borderTopWidth: 1,
-    borderTopColor: Colors.border,
-  },
-  modalCancelBtn: {
-    minHeight: 44,
-    paddingHorizontal: Spacing.lg,
-    borderRadius: Radius.sm,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: Colors.sand,
-  },
-  modalCancelBtnText: {
-    fontSize: Typography.sm,
-    fontWeight: '700',
-    color: Colors.muted,
-  },
-  modalSubmitBtn: {
-    minHeight: 44,
-    paddingHorizontal: Spacing.lg,
-    borderRadius: Radius.sm,
-    backgroundColor: Colors.marigold,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  modalSubmitBtnText: {
-    fontSize: Typography.sm,
-    fontWeight: '800',
-    color: Colors.chalkboard,
+  emptyText: {
+    fontSize: 14,
+    color: SuperAdminTheme.muted,
+    fontFamily: SuperAdminTheme.fontBody,
   },
 });

@@ -247,15 +247,16 @@ const styles = StyleSheet.create({
     lineHeight: 16,
   },
   detailsBlock: {
-    paddingVertical: 14,
+    paddingVertical: 18,
     borderBottomWidth: 1,
     borderBottomColor: Colors.border,
-    gap: 10,
+    gap: 8,
   },
   detailItem: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    paddingVertical: 4,
   },
   detailKey: {
     fontSize: 12,

@@ -132,6 +132,14 @@ export const Colors = {
   brick: '#A63A2B',            // Semantic brick red accent (#A63A2B)
   chalkboardText: '#F2EFE6',   // Chalk text color on dark green board (#F2EFE6)
   chalkboardMuted: '#C9D8D0',  // Chalk subtitle & list headers (#C9D8D0)
+
+  // ── Super Admin Specific Theme Tokens ────────────────────────────────────────
+  sidebarGreen: '#1E3A34',     // Left sidebar base (#1E3A34)
+  sidebarSelected: '#2B4C44',  // Selected item background (#2B4C44)
+  sidebarHeader: '#8FA79E',    // Section header text (#8FA79E)
+  sidebarIdle: '#C9D8D0',      // Idle nav item text (#C9D8D0)
+  successGreen: '#1E5E4F',     // Success green (#1E5E4F)
+  adminBorder: '#CFC8B8',      // Card and container border (#CFC8B8)
 };
 
 // =============================================================================
