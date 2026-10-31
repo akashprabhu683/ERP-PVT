@@ -1,0 +1,1094 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Jaya Engineering College — Institutional Super Admin Cockpit</title>
+  <meta name="description" content="Unified Super Admin Central Command for Jaya Engineering College: Institutional ERP Database and MongoDB Question Paper Generator Engine.">
+  
+  <!-- Campus ERP Design System Fonts: Fraunces (Headings), DM Sans (UI & Body), Caveat (Script), Fira Code (Mono) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400;1,9..40,500&family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;0,9..144,800;1,9..144,600&family=Fira+Code:wght@400;500;600&display=swap" rel="stylesheet">
+  
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="light-theme">
+  <!-- Top Global Header -->
+  <header class="app-header" id="appHeader">
+    <div class="header-container">
+      <div class="brand-block">
+        <div class="brand-logo-badge">
+          <i data-lucide="shield-check" class="brand-icon"></i>
+        </div>
+        <div class="brand-text">
+          <h1>JAYA ENGINEERING COLLEGE</h1>
+          <span class="brand-subtitle">INSTITUTIONAL SUPER ADMIN CENTRAL COMMAND • DUAL DATABASE COCKPIT</span>
+        </div>
+      </div>
+
+      <div class="header-right">
+        <!-- Live Dual DB Health Badges -->
+        <div class="db-badges-group">
+          <div class="db-badge erp-badge" id="erpDbBadge" title="Institutional ERP (Google Sheet & Cloud)">
+            <span class="status-dot green"></span>
+            <span class="db-name">ERP Database</span>
+            <span class="db-meta" id="erpBadgeCount">525+ Students</span>
+          </div>
+
+          <div class="db-badge mongo-badge" id="mongoDbBadge" title="MongoDB Atlas: question_paper_generator">
+            <span class="status-dot green"></span>
+            <span class="db-name">QP MongoDB</span>
+            <span class="db-meta" id="mongoBadgeCount">32,641 Qs</span>
+          </div>
+
+          <div class="db-badge ccr-badge" id="ccrDbBadge" title="MongoDB Atlas: ccms (Course Coverage & Timetable)">
+            <span class="status-dot green"></span>
+            <span class="db-name">CCR / CCMS DB</span>
+            <span class="db-meta" id="ccrBadgeCount">103 Slots</span>
+          </div>
+        </div>
+
+        <!-- Quick Actions -->
+        <div class="header-actions">
+          <a href="http://localhost:8081" target="_blank" class="action-btn erp-portal-btn" title="Open Main Campus ERP Portal (Port 8081)">
+            <i data-lucide="external-link"></i>
+            <span>Open ERP App</span>
+          </a>
+          <button id="themeToggleBtn" class="action-btn icon-btn" title="Toggle Dark/Light Mode">
+            <i data-lucide="moon" id="themeIcon"></i>
+          </button>
+          <button id="refreshAllBtn" class="action-btn refresh-btn" title="Reload live data from all three databases">
+            <i data-lucide="refresh-cw"></i>
+            <span>Refresh</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Primary Top Navigation: Sections -->
+    <nav class="primary-nav" id="primaryNav">
+      <div class="nav-container">
+        <button class="nav-tab-btn active" id="tabBtnErp" data-section="erp-section">
+          <i data-lucide="building-2"></i>
+          <span>SECTION 1: ERP Cockpit & Classes</span>
+          <span class="tab-pill" id="erpPillCount">21 Depts</span>
+        </button>
+
+        <button class="nav-tab-btn" id="tabBtnQp" data-section="qp-section">
+          <i data-lucide="file-question"></i>
+          <span>SECTION 2: QP Gen Database</span>
+          <span class="tab-pill" id="qpPillCount">32,641 Questions</span>
+        </button>
+
+        <button class="nav-tab-btn" id="tabBtnCcr" data-section="ccr-section">
+          <i data-lucide="calendar-clock"></i>
+          <span>SECTION 3: CCR Course Coverage</span>
+          <span class="tab-pill" id="ccrPillCount">103 Slots</span>
+        </button>
+
+        <button class="nav-tab-btn" id="tabBtnCross" data-section="cross-section">
+          <i data-lucide="sparkles"></i>
+          <span>Tri-System Central Intel</span>
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="main-content" id="mainContent">
+
+    <!-- ===================================================================== -->
+    <!-- SECTION 1: INSTITUTIONAL ERP DATABASE                                 -->
+    <!-- ===================================================================== -->
+    <section class="section-pane active" id="erp-section">
+      <!-- Section Hero Bar -->
+      <div class="section-hero erp-hero">
+        <div class="hero-left">
+          <div class="hero-tag">
+            <i data-lucide="layers"></i>
+            <span>INSTITUTIONAL ERP • CENTRAL CLASS & ATTENDANCE OVERSIGHT</span>
+          </div>
+          <h2>Enterprise Academic & Class Directory</h2>
+          <p>
+            Complete live visibility across all 21 UG & PG Academic Departments, Class Coordinators, Faculty, 
+            Master Student Directory with real-time Google Form synchronization.
+          </p>
+        </div>
+        <div class="hero-right">
+          <button id="syncGoogleSheetBtn" class="action-btn primary-glow-btn">
+            <i data-lucide="cloud-lightning"></i>
+            <span>Force Google Sheet Re-Sync</span>
+          </button>
+          <span class="sync-timestamp" id="erpLastSyncText">Checking sync status...</span>
+        </div>
+      </div>
+
+      <!-- Quick Metrics Ribbon -->
+      <div class="metrics-grid">
+        <div class="metric-card">
+          <div class="metric-icon-wrap blue">
+            <i data-lucide="users"></i>
+          </div>
+          <div class="metric-data">
+            <span class="metric-num" id="mErpTotalStudents">525</span>
+            <span class="metric-label">Enrolled Students</span>
+          </div>
+          <span class="metric-sub" id="mErpSyncSource">Live Google Sheet Sync</span>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-icon-wrap purple">
+            <i data-lucide="school"></i>
+          </div>
+          <div class="metric-data">
+            <span class="metric-num" id="mErpTotalClasses">34</span>
+            <span class="metric-label">Academic Classes & Sections</span>
+          </div>
+          <span class="metric-sub">Years I, II, III & IV</span>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-icon-wrap emerald">
+            <i data-lucide="network"></i>
+          </div>
+          <div class="metric-data">
+            <span class="metric-num" id="mErpTotalDepts">21</span>
+            <span class="metric-label">UG & PG Departments</span>
+          </div>
+          <span class="metric-sub">Full Institutional Spectrum</span>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-icon-wrap amber">
+            <i data-lucide="user-check"></i>
+          </div>
+          <div class="metric-data">
+            <span class="metric-num" id="mErpTotalStaff">9+</span>
+            <span class="metric-label">Faculty & Leadership</span>
+          </div>
+          <span class="metric-sub">Principal, HODs, CCs</span>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-icon-wrap rose">
+            <i data-lucide="activity"></i>
+          </div>
+          <div class="metric-data">
+            <span class="metric-num" id="mErpAvgAttendance">89%</span>
+            <span class="metric-label">Attendance Rate</span>
+          </div>
+          <span class="metric-sub">Daily Roll Call Average</span>
+        </div>
+      </div>
+
+      <!-- Sub-Tabs for Section 1 -->
+      <div class="subnav-bar">
+        <button class="subnav-btn active" data-sub="erp-classes-view">
+          <i data-lucide="layout-grid"></i>
+          <span>All Classes & Sections</span>
+        </button>
+        <button class="subnav-btn" data-sub="erp-students-view">
+          <i data-lucide="graduation-cap"></i>
+          <span>Master Student Directory</span>
+        </button>
+        <button class="subnav-btn" data-sub="erp-departments-view">
+          <i data-lucide="landmark"></i>
+          <span>21 Academic Departments</span>
+        </button>
+        <button class="subnav-btn" data-sub="erp-staff-view">
+          <i data-lucide="badge-check"></i>
+          <span>Faculty & Staff Accounts</span>
+        </button>
+        <button class="subnav-btn" data-sub="erp-attendance-view">
+          <i data-lucide="calendar-check"></i>
+          <span>Attendance Sessions</span>
+        </button>
+      </div>
+
+      <!-- View 1.1: All Classes & Sections -->
+      <div class="sub-view-pane active" id="erp-classes-view">
+        <div class="filter-toolbar">
+          <div class="search-box">
+            <i data-lucide="search"></i>
+            <input type="text" id="classSearchInput" placeholder="Filter classes by department, coordinator, or code...">
+          </div>
+
+          <div class="filters-group">
+            <div class="filter-item">
+              <label for="classDeptFilter">Department:</label>
+              <select id="classDeptFilter" class="custom-select">
+                <option value="ALL">All Departments (21)</option>
+              </select>
+            </div>
+
+            <div class="filter-item">
+              <label for="classYearFilter">Academic Year:</label>
+              <select id="classYearFilter" class="custom-select">
+                <option value="ALL">All Years</option>
+                <option value="1">Year I (1st Year)</option>
+                <option value="2">Year II (2nd Year)</option>
+                <option value="3">Year III (3rd Year)</option>
+                <option value="4">Year IV (4th Year)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="classes-grid" id="classesGridContainer">
+          <!-- Populated dynamically via app.js -->
+          <div class="loading-state">
+            <div class="spinner"></div>
+            <p>Loading institutional classes & section rosters...</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- View 1.2: Master Student Directory -->
+      <div class="sub-view-pane" id="erp-students-view">
+        <div class="filter-toolbar">
+          <div class="search-box wide">
+            <i data-lucide="search"></i>
+            <input type="text" id="studentSearchInput" placeholder="Search by student name, registration number, parent phone, address...">
+          </div>
+
+          <div class="filters-group">
+            <div class="filter-item">
+              <label for="studentDeptFilter">Department:</label>
+              <select id="studentDeptFilter" class="custom-select">
+                <option value="ALL">All Departments</option>
+              </select>
+            </div>
+
+            <div class="filter-item">
+              <label for="studentYearFilter">Year:</label>
+              <select id="studentYearFilter" class="custom-select">
+                <option value="ALL">All</option>
+                <option value="1">Year 1</option>
+                <option value="2">Year 2</option>
+                <option value="3">Year 3</option>
+                <option value="4">Year 4</option>
+              </select>
+            </div>
+
+            <div class="filter-item">
+              <label for="studentSectionFilter">Section:</label>
+              <select id="studentSectionFilter" class="custom-select">
+                <option value="ALL">All</option>
+                <option value="A">Section A</option>
+                <option value="B">Section B</option>
+                <option value="E">Section E</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Student Table -->
+        <div class="table-container">
+          <table class="data-table" id="studentsTable">
+            <thead>
+              <tr>
+                <th>Reg. Number</th>
+                <th>Student Name</th>
+                <th>Department</th>
+                <th>Class / Year</th>
+                <th>Parent Phone</th>
+                <th>Student Phone</th>
+                <th>Address</th>
+                <th>Attendance</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="studentsTableBody">
+              <tr>
+                <td colspan="9" class="text-center py-4">Loading student directory...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Pagination Bar -->
+        <div class="pagination-bar" id="studentPaginationBar">
+          <div class="pagination-info" id="studentPaginationInfo">Showing 0 of 0 students</div>
+          <div class="pagination-controls">
+            <button id="stuPrevBtn" class="page-btn"><i data-lucide="chevron-left"></i> Previous</button>
+            <span id="stuCurrentPage" class="page-current">Page 1</span>
+            <button id="stuNextBtn" class="page-btn">Next <i data-lucide="chevron-right"></i></button>
+          </div>
+        </div>
+      </div>
+
+      <!-- View 1.3: 21 Academic Departments -->
+      <div class="sub-view-pane" id="erp-departments-view">
+        <div class="departments-grid" id="departmentsGridContainer">
+          <!-- Dynamically populated -->
+        </div>
+      </div>
+
+      <!-- View 1.4: Faculty & Staff Directory -->
+      <div class="sub-view-pane" id="erp-staff-view">
+        <div class="staff-grid" id="staffGridContainer">
+          <!-- Dynamically populated -->
+        </div>
+      </div>
+
+      <!-- View 1.5: Attendance Sessions -->
+      <div class="sub-view-pane" id="erp-attendance-view">
+        <div class="table-container">
+          <table class="data-table" id="attendanceTable">
+            <thead>
+              <tr>
+                <th>Session ID</th>
+                <th>Class</th>
+                <th>Subject</th>
+                <th>Faculty In-Charge</th>
+                <th>Date / Period</th>
+                <th>Present / Total</th>
+                <th>Percentage</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="attendanceTableBody">
+              <!-- Dynamically populated -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- SECTION 2: QUESTION PAPER GENERATOR (QP GEN) MONGODB DATABASE         -->
+    <!-- ===================================================================== -->
+    <section class="section-pane" id="qp-section">
+      <!-- Section Hero Bar -->
+      <div class="section-hero qp-hero">
+        <div class="hero-left">
+          <div class="hero-tag mongo-tag">
+            <i data-lucide="database"></i>
+            <span>MONGODB ATLAS CLUSTER • REPLICA SET: ATLAS-GORARN-SHARD-0</span>
+          </div>
+          <h2>Question Paper Generator Repository</h2>
+          <p>
+            Connected to database <code class="db-code">question_paper_generator</code>. Live repository of 
+            <strong>32,641 Questions</strong>, <strong>140 Academic Subjects</strong>, and Faculty Question Banks.
+          </p>
+        </div>
+        <div class="hero-right">
+          <div class="cluster-status-pill">
+            <span class="status-dot green"></span>
+            <span>Cluster Shard 00-00/01/02 Online</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- QP Metrics Ribbon -->
+      <div class="metrics-grid">
+        <div class="metric-card">
+          <div class="metric-icon-wrap emerald">
+            <i data-lucide="help-circle"></i>
+          </div>
+          <div class="metric-data">
+            <span class="metric-num" id="mQpTotalQuestions">32,641</span>
+            <span class="metric-label">Questions in Bank</span>
+          </div>
+          <span class="metric-sub">Parts A, B & C Classified</span>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-icon-wrap blue">
+            <i data-lucide="book-open"></i>
+          </div>
+          <div class="metric-data">
+            <span class="metric-num" id="mQpTotalSubjects">140</span>
+            <span class="metric-label">Academic Subjects</span>
+          </div>
+          <span class="metric-sub">Regulations 2021 & 2025</span>
+        </div>
+
+        <div class="metric-card clickable-card" id="cardStaffUploaders" onclick="switchQpSubTab('qp-staff-uploads-view')" title="Click to view all Staff QB Uploaders and how many QBs they uploaded">
+          <div class="metric-icon-wrap emerald">
+            <i data-lucide="award"></i>
+          </div>
+          <div class="metric-data">
+            <span class="metric-num" id="mQpTotalStaffUploaders">64</span>
+            <span class="metric-label">Staff QB Uploaders</span>
+          </div>
+          <span class="metric-sub" style="color: #047857; font-weight: 700;">140 Question Banks Uploaded →</span>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-icon-wrap amber">
+            <i data-lucide="brain"></i>
+          </div>
+          <div class="metric-data">
+            <span class="metric-num" id="mQpBloomLevels">K1 – K6</span>
+            <span class="metric-label">Bloom's Taxonomy Levels</span>
+          </div>
+          <span class="metric-sub">Remember to Create</span>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-icon-wrap cyan">
+            <i data-lucide="server"></i>
+          </div>
+          <div class="metric-data">
+            <span class="metric-num" id="mQpStorageSize">Atlas Cloud</span>
+            <span class="metric-label">Replica Status</span>
+          </div>
+          <span class="metric-sub">SSL Encrypted Shards</span>
+        </div>
+      </div>
+
+      <!-- Sub-Tabs for Section 2 -->
+      <div class="subnav-bar">
+        <button class="subnav-btn active" data-sub="qp-explorer-view">
+          <i data-lucide="search"></i>
+          <span>Question Bank Explorer (32,641 Qs)</span>
+        </button>
+        <button class="subnav-btn" data-sub="qp-staff-uploads-view" id="subnavStaffUploadsBtn">
+          <i data-lucide="award"></i>
+          <span>Staff QB Uploaders (64 Staff • 140 QBs)</span>
+        </button>
+        <button class="subnav-btn" data-sub="qp-subjects-view">
+          <i data-lucide="library"></i>
+          <span>140 Academic Subjects & QBs</span>
+        </button>
+        <button class="subnav-btn" data-sub="qp-users-view">
+          <i data-lucide="shield-alert"></i>
+          <span>QP System Users (31 Accounts)</span>
+        </button>
+        <button class="subnav-btn" data-sub="qp-analytics-view">
+          <i data-lucide="bar-chart-2"></i>
+          <span>Question Distribution Analytics</span>
+        </button>
+      </div>
+
+      <!-- View 2.1: Question Bank Explorer -->
+      <div class="sub-view-pane active" id="qp-explorer-view">
+        <div class="filter-toolbar">
+          <div class="search-box wide">
+            <i data-lucide="search"></i>
+            <input type="text" id="qpSearchInput" placeholder="Search question text (e.g. intermediate code, distributed systems, pipeline)...">
+          </div>
+
+          <div class="filters-group wrap-group">
+            <div class="filter-item">
+              <label for="qpSubjectFilter">Subject Code:</label>
+              <select id="qpSubjectFilter" class="custom-select">
+                <option value="ALL">All Subjects</option>
+              </select>
+            </div>
+
+            <div class="filter-item">
+              <label for="qpUnitFilter">Unit:</label>
+              <select id="qpUnitFilter" class="custom-select">
+                <option value="ALL">All Units</option>
+                <option value="Unit I">Unit I</option>
+                <option value="Unit II">Unit II</option>
+                <option value="Unit III">Unit III</option>
+                <option value="Unit IV">Unit IV</option>
+                <option value="Unit V">Unit V</option>
+              </select>
+            </div>
+
+            <div class="filter-item">
+              <label for="qpPartFilter">Part:</label>
+              <select id="qpPartFilter" class="custom-select">
+                <option value="ALL">All Parts</option>
+                <option value="A">Part A (2 Marks)</option>
+                <option value="B">Part B (13/16 Marks)</option>
+                <option value="C">Part C (15 Marks)</option>
+              </select>
+            </div>
+
+            <div class="filter-item">
+              <label for="qpKlFilter">Bloom's (KL):</label>
+              <select id="qpKlFilter" class="custom-select">
+                <option value="ALL">All KL</option>
+                <option value="K1">K1 - Remember</option>
+                <option value="K2">K2 - Understand</option>
+                <option value="K3">K3 - Apply</option>
+                <option value="K4">K4 - Analyze</option>
+                <option value="K5">K5 - Evaluate</option>
+                <option value="K6">K6 - Create</option>
+              </select>
+            </div>
+
+            <div class="filter-item">
+              <label for="qpMarksFilter">Marks:</label>
+              <select id="qpMarksFilter" class="custom-select">
+                <option value="ALL">All</option>
+                <option value="2">2 Marks</option>
+                <option value="13">13 Marks</option>
+                <option value="15">15 Marks</option>
+                <option value="16">16 Marks</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Questions Data List -->
+        <div class="questions-list-container" id="questionsListContainer">
+          <div class="loading-state">
+            <div class="spinner"></div>
+            <p>Querying MongoDB Atlas questions collection (32,641 records)...</p>
+          </div>
+        </div>
+
+        <!-- Pagination Bar -->
+        <div class="pagination-bar" id="qpPaginationBar">
+          <div class="pagination-info" id="qpPaginationInfo">Showing 0 of 0 questions</div>
+          <div class="pagination-controls">
+            <button id="qpPrevBtn" class="page-btn"><i data-lucide="chevron-left"></i> Previous</button>
+            <span id="qpCurrentPage" class="page-current">Page 1</span>
+            <button id="qpNextBtn" class="page-btn">Next <i data-lucide="chevron-right"></i></button>
+          </div>
+        </div>
+      </div>
+
+      <!-- View 2.2: 140 Academic Subjects & QBs -->
+      <div class="sub-view-pane" id="qp-subjects-view">
+        <div class="filter-toolbar">
+          <div class="search-box">
+            <i data-lucide="search"></i>
+            <input type="text" id="subjectSearchInput" placeholder="Filter subjects by code, name, uploader...">
+          </div>
+        </div>
+
+        <div class="table-container">
+          <table class="data-table" id="subjectsTable">
+            <thead>
+              <tr>
+                <th>Subject Code</th>
+                <th>Subject Name</th>
+                <th>Regulation</th>
+                <th>Semester</th>
+                <th>Questions Count</th>
+                <th>Uploaded QB File</th>
+                <th>Uploaded by (Staff & Total QBs)</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="subjectsTableBody">
+              <!-- Dynamically populated -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- View 2.3: QP System Users -->
+      <div class="sub-view-pane" id="qp-users-view">
+        <div class="table-container">
+          <table class="data-table" id="qpUsersTable">
+            <thead>
+              <tr>
+                <th>Username</th>
+                <th>Full Name</th>
+                <th>Email Address</th>
+                <th>System Role</th>
+                <th>Account Created</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="qpUsersTableBody">
+              <!-- Dynamically populated -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- View 2.3B: QP Staff & QB Uploads Breakdown -->
+      <div class="sub-view-pane" id="qp-staff-uploads-view">
+        <!-- Admin Spotlight Card -->
+        <div class="qp-admin-spotlight-card" id="qpAdminSpotlight">
+          <div class="admin-spotlight-left">
+            <div class="admin-badge-crest">
+              <i data-lucide="shield-check"></i>
+            </div>
+            <div class="admin-spotlight-info">
+              <div class="admin-crown-row">
+                <span class="admin-crown-tag">QP GEN SYSTEM ADMINISTRATOR</span>
+                <span class="admin-live-pill"><span class="status-dot green"></span> ACTIVE ROOT ADMIN</span>
+              </div>
+              <h3 id="spotlightAdminName">System Admin (admin)</h3>
+              <p id="spotlightAdminEmail">admin@jaya.edu</p>
+              <div class="admin-meta-chips">
+                <span class="meta-chip"><i data-lucide="database"></i> DB: question_paper_generator</span>
+                <span class="meta-chip"><i data-lucide="server"></i> Replica Set: atlas-gorarn-shard-0</span>
+                <span class="meta-chip"><i data-lucide="key"></i> Role: Global Admin</span>
+              </div>
+            </div>
+          </div>
+          <div class="admin-spotlight-stats">
+            <div class="admin-stat-box">
+              <span class="admin-stat-val" id="adminManagedQBs">140</span>
+              <span class="admin-stat-lbl">Total Question Banks</span>
+            </div>
+            <div class="admin-stat-box">
+              <span class="admin-stat-val" id="adminManagedQs">32,641</span>
+              <span class="admin-stat-lbl">Questions in Bank</span>
+            </div>
+            <div class="admin-stat-box">
+              <span class="admin-stat-val" id="adminTotalFaculty">70</span>
+              <span class="admin-stat-lbl">Faculty Uploaders</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Filter Toolbar for Staff -->
+        <div class="filter-toolbar">
+          <div class="search-box">
+            <i data-lucide="search"></i>
+            <input type="text" id="staffQbSearchInput" placeholder="Filter staff by name, username, email, or subject code...">
+          </div>
+          <div class="filters-group">
+            <div class="filter-item">
+              <label for="staffQbSortFilter">Sort by:</label>
+              <select id="staffQbSortFilter" class="custom-select">
+                <option value="qbDesc">Most QBs Uploaded (High → Low)</option>
+                <option value="qDesc">Most Questions Generated (High → Low)</option>
+                <option value="nameAsc">Staff Name (A → Z)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Staff Uploaders Table -->
+        <div class="table-container">
+          <table class="data-table" id="staffQbTable">
+            <thead>
+              <tr>
+                <th>Staff Name</th>
+                <th>Username / Email</th>
+                <th>Role in QP Gen</th>
+                <th>QBs Uploaded</th>
+                <th>Total Questions</th>
+                <th>Uploaded Subjects</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="staffQbTableBody">
+              <tr>
+                <td colspan="7" style="text-align: center; padding: 40px 20px;">
+                  <div class="spinner" style="width: 28px; height: 28px; margin: 0 auto 12px auto;"></div>
+                  <div style="font-weight: 600; color: var(--navy-800);">Loading 64 Staff Question Bank Uploaders...</div>
+                  <div style="font-size: 0.8rem; color: var(--text-muted); margin-top: 4px;">Aggregating 140 Question Banks and 32,641 questions from MongoDB Atlas</div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- View 2.4: Analytics -->
+      <div class="sub-view-pane" id="qp-analytics-view">
+        <div class="analytics-row" id="qpAnalyticsContainer">
+          <!-- Dynamically populated -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- SECTION 3: CCR (COURSE COVERAGE & TIMETABLE - CCMS) MONGODB           -->
+    <!-- ===================================================================== -->
+    <section class="section-pane" id="ccr-section">
+      <!-- Section Hero Bar -->
+      <div class="section-hero ccr-hero">
+        <div class="hero-left">
+          <div class="hero-tag ccr-tag">
+            <i data-lucide="calendar-check-2"></i>
+            <span>MONGODB ATLAS CLUSTER • REPLICA SET: ATLAS-O5WK9U-SHARD-0</span>
+          </div>
+          <h2>Course Coverage Register & Master Timetable (CCMS)</h2>
+          <p>
+            Connected to database <code class="db-code">ccms</code>. Live institutional monitoring of 
+            <strong>103 Timetable Slots</strong>, <strong>41 Teaching Faculty & Coordinators</strong>, 
+            <strong>35 Curriculum Syllabus Nodes</strong>, and Weekly Course Coverage Velocity.
+          </p>
+        </div>
+        <div class="hero-right">
+          <div class="cluster-status-pill">
+            <span class="status-dot green"></span>
+            <span>Cluster Shard 00-00/01/02 Online</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- CCR Metrics Ribbon -->
+      <div class="metrics-grid">
+        <div class="metric-card">
+          <div class="metric-icon-wrap indigo">
+            <i data-lucide="calendar"></i>
+          </div>
+          <div class="metric-data">
+            <span class="metric-num" id="mCcrTotalSlots">103</span>
+            <span class="metric-label">Timetable Slots</span>
+          </div>
+          <span class="metric-sub">Monday – Friday Periods 1–6</span>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-icon-wrap blue">
+            <i data-lucide="users"></i>
+          </div>
+          <div class="metric-data">
+            <span class="metric-num" id="mCcrTotalFaculty">41</span>
+            <span class="metric-label">Registered Faculty</span>
+          </div>
+          <span class="metric-sub">HODs, CCs & Teaching Staff</span>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-icon-wrap emerald">
+            <i data-lucide="book-marked"></i>
+          </div>
+          <div class="metric-data">
+            <span class="metric-num" id="mCcrTotalSyllabus">35</span>
+            <span class="metric-label">Curriculum Topics</span>
+          </div>
+          <span class="metric-sub">Units I – V Syllabus Nodes</span>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-icon-wrap amber">
+            <i data-lucide="file-check-2"></i>
+          </div>
+          <div class="metric-data">
+            <span class="metric-num" id="mCcrTotalLogs">5</span>
+            <span class="metric-label">Coverage Logs Filed</span>
+          </div>
+          <span class="metric-sub">Weekly Faculty Reports</span>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-icon-wrap rose">
+            <i data-lucide="trending-up"></i>
+          </div>
+          <div class="metric-data">
+            <span class="metric-num" id="mCcrCompletionRate">92%</span>
+            <span class="metric-label">Coverage Velocity</span>
+          </div>
+          <span class="metric-sub">Hours Handled vs Planned</span>
+        </div>
+      </div>
+
+      <!-- Sub-Tabs for Section 3 -->
+      <div class="subnav-bar">
+        <button class="subnav-btn active" data-sub="ccr-timetable-view">
+          <i data-lucide="calendar-days"></i>
+          <span>Master Timetable Grid</span>
+        </button>
+        <button class="subnav-btn" data-sub="ccr-progress-view">
+          <i data-lucide="clipboard-check"></i>
+          <span>Course Coverage Logs (CCR)</span>
+        </button>
+        <button class="subnav-btn" data-sub="ccr-syllabus-view">
+          <i data-lucide="list-checks"></i>
+          <span>Curriculum Syllabus Matrix</span>
+        </button>
+        <button class="subnav-btn" data-sub="ccr-faculty-view">
+          <i data-lucide="user-check"></i>
+          <span>CCR Faculty & Coordinators (41)</span>
+        </button>
+      </div>
+
+      <!-- View 3.1: Master Timetable Grid -->
+      <div class="sub-view-pane active" id="ccr-timetable-view">
+        <div class="filter-toolbar">
+          <div class="search-box">
+            <i data-lucide="search"></i>
+            <input type="text" id="ccrTimetableSearch" placeholder="Filter timetable by subject code, room, or faculty...">
+          </div>
+
+          <div class="filters-group">
+            <div class="filter-item">
+              <label for="ccrClassFilter">Class Section:</label>
+              <select id="ccrClassFilter" class="custom-select">
+                <option value="3rd Year CSE-A">3rd Year CSE-A (Default)</option>
+                <option value="1st Year Sec-A">1st Year Sec-A</option>
+                <option value="1st Year Sec-B">1st Year Sec-B</option>
+                <option value="1st Year Sec-C">1st Year Sec-C</option>
+                <option value="1st Year Sec-D">1st Year Sec-D</option>
+                <option value="1st Year Sec-E">1st Year Sec-E</option>
+                <option value="1st Year Sec-F">1st Year Sec-F</option>
+                <option value="1st Year Sec-G">1st Year Sec-G</option>
+              </select>
+            </div>
+            <div class="filter-item">
+              <label for="ccrDayFilter">Day of Week:</label>
+              <select id="ccrDayFilter" class="custom-select">
+                <option value="ALL">All Days (Mon–Fri Grid)</option>
+                <option value="Monday">Monday</option>
+                <option value="Tuesday">Tuesday</option>
+                <option value="Wednesday">Wednesday</option>
+                <option value="Thursday">Thursday</option>
+                <option value="Friday">Friday</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Weekly Timetable Matrix Container -->
+        <div class="timetable-matrix-container" id="ccrTimetableMatrixContainer">
+          <div class="loading-state">
+            <div class="spinner"></div>
+            <p>Loading master class timetable matrix...</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- View 3.2: Course Coverage Progress Logs -->
+      <div class="sub-view-pane" id="ccr-progress-view">
+        <div class="filter-toolbar">
+          <div class="search-box wide">
+            <i data-lucide="search"></i>
+            <input type="text" id="ccrProgressSearch" placeholder="Search coverage logs by topic keywords, faculty, or syllabus...">
+          </div>
+
+          <div class="filters-group">
+            <div class="filter-item">
+              <label for="ccrProgressSubjectFilter">Subject Code:</label>
+              <select id="ccrProgressSubjectFilter" class="custom-select">
+                <option value="ALL">All Subjects</option>
+              </select>
+            </div>
+            <div class="filter-item">
+              <label for="ccrProgressClassFilter">Class:</label>
+              <select id="ccrProgressClassFilter" class="custom-select">
+                <option value="ALL">All Classes</option>
+              </select>
+            </div>
+            <div class="filter-item">
+              <label for="ccrProgressWeekFilter">Week:</label>
+              <select id="ccrProgressWeekFilter" class="custom-select">
+                <option value="ALL">All Weeks</option>
+                <option value="12">Week 12</option>
+                <option value="11">Week 11</option>
+                <option value="10">Week 10</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Progress Logs Grid -->
+        <div class="progress-logs-container" id="ccrProgressLogsContainer">
+          <div class="loading-state">
+            <div class="spinner"></div>
+            <p>Loading weekly course coverage reports...</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- View 3.3: Curriculum Syllabus Matrix -->
+      <div class="sub-view-pane" id="ccr-syllabus-view">
+        <div class="filter-toolbar">
+          <div class="search-box">
+            <i data-lucide="search"></i>
+            <input type="text" id="ccrSyllabusSearch" placeholder="Search syllabus topic title, topic ID, or unit...">
+          </div>
+
+          <div class="filters-group">
+            <div class="filter-item">
+              <label for="ccrSyllabusSubjectFilter">Subject Code:</label>
+              <select id="ccrSyllabusSubjectFilter" class="custom-select">
+                <option value="ALL">All Subjects</option>
+              </select>
+            </div>
+            <div class="filter-item">
+              <label for="ccrSyllabusUnitFilter">Unit:</label>
+              <select id="ccrSyllabusUnitFilter" class="custom-select">
+                <option value="ALL">All Units</option>
+                <option value="Unit 1">Unit 1</option>
+                <option value="Unit 2">Unit 2</option>
+                <option value="Unit 3">Unit 3</option>
+                <option value="Unit 4">Unit 4</option>
+                <option value="Unit 5">Unit 5</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="table-container">
+          <table class="data-table" id="ccrSyllabusTable">
+            <thead>
+              <tr>
+                <th>Subject Code</th>
+                <th>Unit</th>
+                <th>Topic ID</th>
+                <th>Topic Title & Syllabus Content</th>
+                <th>Coverage Status</th>
+              </tr>
+            </thead>
+            <tbody id="ccrSyllabusTableBody">
+              <!-- Dynamically populated -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- View 3.4: CCR Faculty & Coordinators Directory -->
+      <div class="sub-view-pane" id="ccr-faculty-view">
+        <div class="filter-toolbar">
+          <div class="search-box">
+            <i data-lucide="search"></i>
+            <input type="text" id="ccrFacultySearch" placeholder="Filter faculty by name, email, department, or assigned class...">
+          </div>
+
+          <div class="filters-group">
+            <div class="filter-item">
+              <label for="ccrFacultyRoleFilter">System Role:</label>
+              <select id="ccrFacultyRoleFilter" class="custom-select">
+                <option value="ALL">All Roles</option>
+                <option value="HOD">HODs</option>
+                <option value="STAFF">Teaching Staff</option>
+                <option value="ADMIN">System Admins</option>
+                <option value="CC">Class Coordinators Only</option>
+              </select>
+            </div>
+            <div class="filter-item">
+              <label for="ccrFacultyDeptFilter">Department:</label>
+              <select id="ccrFacultyDeptFilter" class="custom-select">
+                <option value="ALL">All Departments</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="table-container">
+          <table class="data-table" id="ccrFacultyTable">
+            <thead>
+              <tr>
+                <th>Faculty Name</th>
+                <th>Email Address</th>
+                <th>Department</th>
+                <th>Role in CCMS</th>
+                <th>Class Coordinator</th>
+                <th>Assigned Class</th>
+                <th>Weekly Timetable Slots</th>
+                <th>Coverage Logs Filed</th>
+              </tr>
+            </thead>
+            <tbody id="ccrFacultyTableBody">
+              <!-- Dynamically populated -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- SECTION 4: TRI-SYSTEM CENTRAL INTELLIGENCE                            -->
+    <!-- ===================================================================== -->
+    <section class="section-pane" id="cross-section">
+      <div class="section-hero cross-hero">
+        <div class="hero-left">
+          <div class="hero-tag cross-tag">
+            <i data-lucide="git-merge"></i>
+            <span>TRI-DATABASE CORRELATION INTELLIGENCE</span>
+          </div>
+          <h2>Institutional Readiness & Syllabus Alignment Matrix</h2>
+          <p>
+            Automated correlation bridging ERP academic classes, CCR Timetable & Course Coverage progress, and MongoDB Question Banks.
+            Audits syllabus velocity and examination readiness across all 21 academic departments.
+          </p>
+        </div>
+      </div>
+
+      <div class="cross-table-container" id="crossIntelContainer">
+        <div class="loading-state">
+          <div class="spinner"></div>
+          <p>Correlating ERP, QP Gen, and CCR databases...</p>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Modals -->
+  <!-- Class Detail Modal (Full Roster of Students) -->
+  <div class="modal-backdrop" id="classModalBackdrop">
+    <div class="modal-card wide-modal">
+      <div class="modal-header">
+        <div class="modal-title-block">
+          <h3 id="modalClassTitle">Class Student Roster</h3>
+          <span class="modal-subtitle" id="modalClassSubtitle">Allocated Students</span>
+        </div>
+        <button class="modal-close-btn" id="closeClassModalBtn"><i data-lucide="x"></i></button>
+      </div>
+      <div class="modal-body" id="modalClassBody">
+        <div class="table-container">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Reg Number</th>
+                <th>Student Name</th>
+                <th>Parent Phone</th>
+                <th>Student Phone</th>
+                <th>Address</th>
+                <th>Attendance</th>
+              </tr>
+            </thead>
+            <tbody id="modalClassStudentsBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Question Detail Modal -->
+  <div class="modal-backdrop" id="questionModalBackdrop">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-title-block">
+          <h3 id="modalQSubject">Question Details</h3>
+          <span class="modal-subtitle" id="modalQMeta">Metadata</span>
+        </div>
+        <button class="modal-close-btn" id="closeQModalBtn"><i data-lucide="x"></i></button>
+      </div>
+      <div class="modal-body" id="modalQBody">
+        <div class="question-detail-content">
+          <div class="q-full-text" id="modalQText"></div>
+          <div class="q-props-grid" id="modalQProps"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Staff Uploaded QBs Modal -->
+  <div class="modal-backdrop" id="staffQbModalBackdrop">
+    <div class="modal-card wide-modal">
+      <div class="modal-header">
+        <div class="modal-title-block">
+          <h3 id="modalStaffQbTitle">Staff Uploaded Question Banks</h3>
+          <span class="modal-subtitle" id="modalStaffQbSubtitle">Word Question Bank Files (.docx)</span>
+        </div>
+        <button class="modal-close-btn" id="closeStaffQbModalBtn"><i data-lucide="x"></i></button>
+      </div>
+      <div class="modal-body">
+        <div class="table-container">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Subject Code</th>
+                <th>Subject Name</th>
+                <th>Regulation</th>
+                <th>Semester</th>
+                <th>Uploaded Document (.docx)</th>
+              </tr>
+            </thead>
+            <tbody id="modalStaffQbBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-container" id="toastContainer"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

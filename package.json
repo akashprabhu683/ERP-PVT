@@ -24,6 +24,8 @@
     "prisma:generate": "npm run prisma:generate --workspace=@campus-erp/backend",
     "prisma:seed": "npm run prisma:seed --workspace=@campus-erp/backend",
     "prisma:deploy": "npm run prisma:deploy --workspace=@campus-erp/backend",
-    "db:check": "npm run db:check --workspace=@campus-erp/backend"
+    "db:check": "npm run db:check --workspace=@campus-erp/backend",
+    "superadmin:start": "npm start --prefix overall-admin",
+    "superadmin:dev": "npm run dev --prefix overall-admin"
   }
 }
