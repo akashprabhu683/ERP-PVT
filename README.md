@@ -1,186 +1,170 @@
-# Campus ERP — Faculty Attendance Mobile Module 📱🎓
+# Campus ERP — Faculty Attendance Management Module
 
-A modern, server-driven mobile attendance application tailored for university faculties, built with **React Native (Expo + TypeScript)** and powered by **Supabase (PostgreSQL)**.
+A collaborative faculty attendance module developed as part of a wider institutional ERP ecosystem. The current repository contains a React Native application, a Fastify API backend, and a PostgreSQL database layer managed with Prisma.
 
-Designed for high-speed, single-handed classroom roll-calls using an intuitive **Tinder-style swipe deck**, a **visual 3-step class selector**, and an offline-first architecture equipped with a **Dual-Mode OTA Update System**.
+> **Project status:** In development and testing. The repository contains both API-backed and mock-backed frontend workflows. It is not presented as a production-ready institutional deployment.
 
----
+## Scope
 
-## 🚀 Key Features
+This repository focuses on the **Faculty Attendance Management Module**. It is not the complete Jaya Group ERP, QPGen system, CCR/CCMS platform, or every branch-level application. The `overall-admin/` directory is an additional integration application in this repository; its presence does not imply that all external institutional systems or branch repositories are fully integrated.
 
-### 1. 4-Tab Mobile Navigation
-* **🏠 Home**:
-  * Dynamic faculty greeting (*Dr. Rajesh Sharma, CSE*).
-  * Quick academic date and department banner.
-  * Hero **[ 🚀 Take Attendance Now ]** button for immediate roll-call access.
-  * **Today's Activity Feed**: Live feed of classes marked today with attendance percentages and instant roster inspection.
-* **📋 Attendance**:
-  * **Visual 3-Step Card Drilldown**:
-    * **Step 1**: 4 Academic Year Cards (1st Year, 2nd Year, 3rd Year, 4th Year)
-    * **Step 2**: Department Cards (Computer Science, IT, ECE, Mechanical)
-    * **Step 3**: Class Cards (**Class A**, **Class B** — *clean & class-based, no subjects*)
-  * Tapping any class card launches the **Tinder Swipe Deck**!
-* **📜 History**:
-  * Chronological log of past conducted attendance sessions.
-  * Year filtering (*All, 1st, 2nd, 3rd, 4th Year*).
-  * Student roster drilldown modal (Present vs Absent lists).
-  * CSV register export trigger.
-* **👤 Profile**:
-  * Faculty identity, employee ID, and department info.
-  * Supabase cloud sync status with manual **[ Sync Now ]** button.
-  * Dual-Mode OTA update testing controls.
-  * Demo database reset option.
+## Technology Stack
 
----
+| Layer | Technologies |
+|---|---|
+| Mobile / cross-platform frontend | React Native, Expo, TypeScript |
+| API backend | Node.js, Fastify, TypeScript, Zod |
+| Database | PostgreSQL, Prisma |
+| Authentication | JWT, bcrypt |
+| Client-side persistence | AsyncStorage |
+| Additional integration portal | Express.js in `overall-admin/` |
 
-### 2. Classroom Tinder-Style Swipe Deck
-* **Full-Screen Immersion**: Student photo, bold Registration Number (`22CS001`), and Name.
-* **Binary Gestures & Actions**:
-  * 👉 **Swipe Right**: Mark **Present** (Green `PRESENT` stamp + positive rotation physics).
-  * 👈 **Swipe Left**: Mark **Absent** (Red `ABSENT` stamp + negative rotation physics).
-  * ⏪ **Undo Button**: Instant rollback to previous card to fix mis-swipes.
-  * 🔘 **Bottom Thumb Buttons**: `[ ⏪ Undo ]`  •  `[ 🔴 Absent ]`  •  `[ 🟢 Present ]` for easy one-handed operation.
-  * 📳 **Haptic Feedback**: Crisp single click for Present, double vibration for Absent.
-  * 🔍 **Jump to Student Drawer**: Search any student by registration number or name to quickly flip their status for late arrivals.
+## Functional Areas
 
----
+The application is organized around institutional roles:
 
-### 3. Pre-Submission Review & Verification Sheet
-* Auto-triggers once the last student card is swiped.
-* Summary header: `Total Enrolled`, `Present Count`, `Absent Count`, and `% Rate`.
-* Shows a list of **only Absent Students**.
-* **1-Tap Correction**: Tap *"Mark Present"* to fix any accidental mistake with a single touch.
-* Optional remarks input per absent student (e.g. *Medical, Fever*).
-* **[ Confirm & Submit Attendance ]**: Saves session atomically to storage and syncs to Supabase.
+- **Faculty:** teaching assignments, attendance marking, submission and attendance history.
+- **Class Coordinator (CC):** class roster and attendance oversight, with restricted correction workflows.
+- **Head of Department (HOD):** membership approval, attendance review, rejection and resubmission workflows, and department-level administration.
+- **Principal:** read-only attendance and institutional oversight.
+- **Super Admin:** broader administrative and configuration workflows.
 
----
+Backend route groups currently include authentication, departments, classes/rosters, attendance sessions, HOD reviews, membership approvals, student transfers, substitutions and audit events.
 
-### 4. Dual-Mode OTA Update System (No APK Rebuilding)
-Push code updates directly to faculties' phones without rebuilding native packages or waiting on app stores:
+**Integration note:** not every frontend screen is connected to the live API yet. Some faculty, CC, HOD and Principal screens still use mock services or mixed mock/API data. Database models and backend endpoints should not be interpreted as proof that the corresponding end-to-end user journey is complete.
 
-| Command | Update Type | Faculty Experience |
-|---|---|---|
-| `npm run update` | **Normal Update** | Downloads silently in background. Gentle banner appears: `✨ Update ready (v1.0.1) [ Restart ]`. Activates on next launch with **0% classroom interruption**. |
-| `npm run update:critical` | **Critical Hotfix** | Forces a clean 1-second full-screen overlay: *"Applying critical update..."*. Downloads and reloads immediately in ~1–2 seconds. |
+## Attendance Rules Represented in the Codebase
 
----
+The domain and service layers include rules such as:
 
-### 5. Server-Driven Database Architecture (Supabase / PostgreSQL)
-* **PostgreSQL Schema (8 Tables)**: Defined in [`supabase/schema.sql`](file:///c:/Users/Deepak/Projects/ERP/supabase/schema.sql) with tables:
-  * `departments`
-  * `faculties` (Employee ID, name, designation, department)
-  * `classes` (Years 1 to 4)
-  * `students` (Registration numbers `reg_no`, CDN avatars)
-  * `attendance_sessions`
-  * `attendance_records` (with constraint `status IN ('P', 'A')`)
-  * `attendance_audit_logs`
-  * `erp_app_config` (Dynamic server settings)
-* **Offline-First Resilience**: Uses `@react-native-async-storage/async-storage` for local caching so faculties can take attendance in basement classrooms without internet, syncing automatically once online.
+- Eight teaching periods in the centralized schedule.
+- Present, Absent and On Duty (OD) attendance statuses; OD is counted as present in attendance-rate calculations.
+- Roster-completion validation before submission.
+- Attendance lifecycle states for submission, HOD review, rejection, resubmission, acceptance and finalization.
+- A two-round CC correction allowance, with no-op changes excluded from the allowance.
+- Finalized attendance records are protected from further edits.
+- Principal-level read-only restrictions.
 
----
+Some rules are only partially connected or enforced in the current API flow. In particular, grace-period enforcement, effective timetable resolution, substitute-faculty authorization and consistent department-level authorization remain areas for development and verification.
 
-## 📁 Project Structure
+## Architecture
 
-```
-c:/Users/Deepak/Projects/ERP/
-├── App.tsx                          # Root navigation & Supabase provider
-├── app.json                         # Expo configuration
-├── package.json                     # Scripts: start, web, update, update:critical
-├── tsconfig.json                    # TypeScript configuration
-├── scripts/
-│   └── publish-update.js            # Dual-Mode OTA publisher script
-├── supabase/
-│   └── schema.sql                   # Complete PostgreSQL migration for Supabase
-└── src/
-    ├── config/
-    │   └── supabase.ts              # Supabase client initialization
-    ├── context/
-    │   └── AttendanceContext.tsx    # App state, persistence & OTA updates
-    ├── data/
-    │   └── seedData.ts              # Initial departments, classes, students & sessions
-    ├── services/
-    │   ├── attendanceStorage.ts     # Offline-first storage & Supabase sync
-    │   └── otaUpdateService.ts      # Dual-mode OTA update manager
-    ├── theme/
-    │   └── colors.ts                # ERP academic design tokens
-    ├── types/
-    │   └── attendance.ts            # Type definitions
-    ├── components/
-    │   ├── common/
-    │   │   └── Header.tsx           # Reusable header component
-    │   ├── attendance/
-    │   │   ├── YearCard.tsx         # Step 1: Academic Year card
-    │   │   ├── DepartmentCard.tsx   # Step 2: Department card
-    │   │   ├── ClassCard.tsx        # Step 3: Class card
-    │   │   ├── TinderDeck.tsx       # PanResponder swipe card stack
-    │   │   ├── ThumbControls.tsx    # Bottom 3-button controls
-    │   │   ├── JumpToRollModal.tsx  # Search modal for late arrivals
-    │   │   └── ReviewSheet.tsx      # Absentee recap & submit sheet
-    │   └── update/
-    │       └── UpdateBanner.tsx     # Dual-mode update banner & overlay
-    └── screens/
-        ├── HomeScreen.tsx           # Tab 1: Home dashboard & today's activity
-        ├── AttendanceScreen.tsx     # Tab 2: 3-step drilldown & Tinder deck
-        ├── HistoryScreen.tsx        # Tab 3: Lecture session logs & CSV export
-        ├── ProfileScreen.tsx        # Tab 4: Faculty settings, sync & OTA testing
-        └── SessionDetailModal.tsx   # Past session roster inspector
+```text
+ERP-PVT/
+├── frontend/                 # Expo + React Native application
+│   └── src/
+│       ├── screens/          # Faculty, CC, HOD, Principal and Admin screens
+│       ├── services/         # API adapters and remaining mock services
+│       └── ...
+├── backend/                  # Fastify API
+│   ├── prisma/               # Prisma schema, migrations and seed
+│   └── src/
+│       ├── routes/           # REST API route plugins
+│       ├── domain/           # Schedule, calculation, lifecycle and edit rules
+│       ├── middleware/       # Authentication and authorization helpers
+│       └── storage/          # Repository and database integration
+├── overall-admin/            # Additional Express-based integration portal
+├── scripts/                  # Integration test scripts
+├── .env.example
+└── package.json              # npm workspaces and root scripts
 ```
 
----
+## Getting Started
 
-## 🛠️ Getting Started
+### Prerequisites
 
-### 1. Installation
-Clone the repository and install dependencies:
+- Node.js compatible with the workspace dependencies (Node.js 22 recommended)
+- npm
+- PostgreSQL
+- Git
+
+### 1. Clone the repository
+
 ```bash
-git clone https://github.com/deepak-raven/ERP.git
-cd ERP
+git clone https://github.com/akashprabhu683/ERP-PVT.git
+cd ERP-PVT
 npm install
 ```
 
-### 2. Environment Configuration
-Create a `.env` file in the root directory (based on `.env.example`):
-```env
-EXPO_PUBLIC_SUPABASE_URL=https://your-project-id.supabase.co
-EXPO_PUBLIC_SUPABASE_ANON_KEY=your-anon-public-key
+### 2. Configure environment variables
+
+Create local environment files using the supplied examples:
+
+- Root: `.env.example`
+- Backend: `backend/.env.example`
+- Frontend: `frontend/.env.example`
+
+Configure a local PostgreSQL database and use unique, strong secrets for JWT and refresh-token signing. Do not commit real `.env` files, credentials, API keys or production connection strings.
+
+### 3. Configure the database
+
+Set `DATABASE_URL` in the backend environment, then generate Prisma Client and apply the required migrations:
+
+```bash
+npm run prisma:generate
+npm run prisma:deploy
+npm run prisma:seed
 ```
-*(Note: If keys are omitted, the application runs automatically in offline demo mode with rich preloaded seed data).*
 
-### 3. Database Migration
-To set up your Supabase database:
-1. Open your [Supabase Dashboard](https://app.supabase.com).
-2. Go to the **SQL Editor**.
-3. Copy and run the SQL script from [`supabase/schema.sql`](file:///c:/Users/Deepak/Projects/ERP/supabase/schema.sql).
+For local schema development, use the Prisma migration workflow documented by the team.
 
-### 4. Running Locally
+### 4. Run the backend
 
-* **Start Expo Development Server**:
-  ```bash
-  npm run start
-  ```
-* **Preview in Web Browser**:
-  ```bash
-  npm run web
-  ```
-  *(Press `F12` and toggle device view for mobile screen ratios).*
-* **Preview on Physical Phone**:
-  * Open the **Expo Go** app on your phone (iOS / Android).
-  * Scan the QR code displayed in your terminal.
+```bash
+npm run dev:backend
+```
 
----
+The API defaults to port `4000`. The health endpoint is available at:
 
-## 📦 Deployment & OTA Updates
+```text
+http://localhost:4000/api/health
+```
 
-* **Publish Normal Update (Silent Background)**:
-  ```bash
-  npm run update
-  ```
-* **Publish Critical Hotfix (Immediate Forced Reload)**:
-  ```bash
-  npm run update:critical
-  ```
+### 5. Run the frontend
 
----
+In a separate terminal:
 
-## 📄 License
-This project is licensed under the MIT License.
+```bash
+npm run start
+```
+
+For a web preview:
+
+```bash
+npm run web
+```
+
+Set `EXPO_PUBLIC_BACKEND_URL` in the frontend environment to the API base URL used by your device or emulator. A physical phone cannot normally reach the development machine through `127.0.0.1`; use the machine's LAN address when testing on a device.
+
+## Available Scripts
+
+| Command | Purpose |
+|---|---|
+| `npm run dev:backend` | Start the backend in development mode |
+| `npm run server:start` | Start the backend server |
+| `npm run web` | Start the Expo web application |
+| `npm run android` | Start the Android development target |
+| `npm run test:integration` | Run root integration tests |
+| `npm run server:test` | Run backend HTTP/API tests |
+| `npm run test:frontend` | Run frontend test scripts |
+| `npm run prisma:generate` | Generate Prisma Client |
+| `npm run prisma:deploy` | Apply committed Prisma migrations |
+| `npm run prisma:seed` | Seed development data |
+| `npm run db:check` | Check database connectivity |
+
+The repository includes automated test scripts, but test results depend on the configured database, environment and test setup. Run the suites locally before relying on a particular branch's status.
+
+## Development and Security Notes
+
+- The backend repository layer includes an in-memory fallback for selected database connection failures. This is a development resilience mechanism, not a substitute for durable production persistence. Verify the active storage mode and fail safely before any institutional deployment.
+- Review department-level authorization, substitute attendance authorization, timetable validation and transaction boundaries as part of ongoing testing.
+- The additional `overall-admin/` application has a separate security and integration scope; it should receive an independent authentication, authorization and deployment review before exposure to institutional data.
+- Keep secrets outside Git. Use the example environment files only as templates and rotate any credential that may have been committed previously.
+
+## Contribution Context
+
+This is a collaborative project. Contributions have included attendance-rule design, frontend/API integration, database architecture and subsequent role-specific interfaces and administrative integrations by other contributors. Individual contributions should be attributed through the repository's commit history.
+
+## License
+
+MIT
